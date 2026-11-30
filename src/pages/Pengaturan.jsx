@@ -26,7 +26,7 @@ import {
   Store,
   UserCheck
 } from 'lucide-react';
-import { apiUpdateProfile } from '../services/api';
+import { apiUpdateProfile, apiDeleteAccount } from '../services/api';
 import { useTheme } from '../context/ThemeContext';
 
 const Pengaturan = ({ user, onUpdateUser, onLogout }) => {
@@ -50,6 +50,10 @@ const Pengaturan = ({ user, onUpdateUser, onLogout }) => {
   const [savingProfile, setSavingProfile] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState(false);
   const [profileMsg, setProfileMsg] = useState(null);
+  const [showDeleteAccountBox, setShowDeleteAccountBox] = useState(false);
+  const [deleteAccountConfirm, setDeleteAccountConfirm] = useState('');
+  const [deletingAccount, setDeletingAccount] = useState(false);
+  const [deleteAccountError, setDeleteAccountError] = useState('');
 
   // Clean neutral referral code generator that NEVER uses user name or room number
   const getCleanRefCode = (u) => {
@@ -1162,6 +1166,158 @@ const Pengaturan = ({ user, onUpdateUser, onLogout }) => {
                 <LogOut size={16} />
                 <span>Keluar dari Akun</span>
               </button>
+            )}
+          </div>
+
+          {/* Danger Zone: Hapus Akun Permanen */}
+          <div style={{
+            background: isLight ? '#fff1f2' : 'rgba(127, 29, 29, 0.22)',
+            border: isLight ? '1.5px solid #fda4af' : '1.5px solid rgba(248, 113, 113, 0.45)',
+            padding: '16px 20px',
+            borderRadius: '14px',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '12px'
+          }}>
+            <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '12px' }}>
+              <div style={{ flex: '1 1 260px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontWeight: 800, fontSize: '0.95rem', color: isLight ? '#be123c' : '#fca5a5' }}>
+                  <Trash2 size={17} />
+                  <span>Hapus Akun Permanen dari Database KostKu</span>
+                </div>
+                <p style={{ margin: '4px 0 0', fontSize: '0.78rem', color: isLight ? '#881337' : '#fecdd3', lineHeight: 1.45 }}>
+                  Menghapus akun Anda beserta data warung/properti yang dimiliki dari database KostKu. Tindakan ini tidak dapat dibatalkan.
+                </p>
+              </div>
+              {!showDeleteAccountBox && (
+                <button
+                  type="button"
+                  data-testid="open-delete-account-btn"
+                  onClick={() => {
+                    setDeleteAccountConfirm('');
+                    setDeleteAccountError('');
+                    setShowDeleteAccountBox(true);
+                  }}
+                  style={{
+                    padding: '9px 16px',
+                    borderRadius: '10px',
+                    border: 'none',
+                    background: '#dc2626',
+                    color: '#ffffff',
+                    fontSize: '0.82rem',
+                    fontWeight: 800,
+                    cursor: 'pointer',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '6px'
+                  }}
+                >
+                  <Trash2 size={15} />
+                  <span>Hapus Akun</span>
+                </button>
+              )}
+            </div>
+
+            {showDeleteAccountBox && (
+              <div style={{
+                background: isLight ? '#ffffff' : 'rgba(15, 23, 42, 0.75)',
+                border: `1px solid ${isLight ? '#fecdd3' : 'rgba(248, 113, 113, 0.35)'}`,
+                borderRadius: '12px',
+                padding: '14px',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '10px'
+              }}>
+                <label
+                  htmlFor="delete-account-confirm-input"
+                  style={{ fontSize: '0.78rem', fontWeight: 700, color: isLight ? '#0f172a' : '#f8fafc' }}
+                >
+                  Ketik <strong>HAPUS</strong> atau email akun Anda ({user?.email || 'email akun'}) untuk konfirmasi penghapusan permanen:
+                </label>
+                <input
+                  id="delete-account-confirm-input"
+                  data-testid="delete-account-confirm-input"
+                  type="text"
+                  value={deleteAccountConfirm}
+                  onChange={(e) => setDeleteAccountConfirm(e.target.value)}
+                  placeholder="Ketik HAPUS"
+                  className="input-field"
+                />
+                {deleteAccountError && (
+                  <div style={{ fontSize: '0.78rem', fontWeight: 700, color: '#dc2626' }}>
+                    {deleteAccountError}
+                  </div>
+                )}
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', justifyContent: 'flex-end' }}>
+                  <button
+                    type="button"
+                    disabled={deletingAccount}
+                    onClick={() => {
+                      setShowDeleteAccountBox(false);
+                      setDeleteAccountConfirm('');
+                      setDeleteAccountError('');
+                    }}
+                    className="btn btn-secondary"
+                    style={{ padding: '8px 14px', fontSize: '0.8rem' }}
+                  >
+                    Batal
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="confirm-delete-account-btn"
+                    disabled={deletingAccount}
+                    onClick={async () => {
+                      const typed = deleteAccountConfirm.trim();
+                      const emailMatch = user?.email && typed.toLowerCase() === String(user.email).trim().toLowerCase();
+                      const phraseMatch = typed.toUpperCase() === 'HAPUS' || typed.toUpperCase() === 'HAPUS AKUN';
+                      if (!emailMatch && !phraseMatch) {
+                        setDeleteAccountError('Ketik "HAPUS" atau alamat email akun Anda dengan benar untuk konfirmasi.');
+                        return;
+                      }
+                      try {
+                        setDeletingAccount(true);
+                        setDeleteAccountError('');
+                        await apiDeleteAccount({
+                          id: user?.id,
+                          email: user?.email,
+                          confirmText: phraseMatch ? 'HAPUS' : typed
+                        });
+                        try {
+                          localStorage.removeItem('kostUser');
+                          localStorage.removeItem('kostName');
+                          localStorage.removeItem('kostku_register_draft_v1');
+                          sessionStorage.removeItem('kostku_register_session_v1');
+                        } catch (_) {}
+                        if (typeof onLogout === 'function') {
+                          onLogout();
+                        } else {
+                          window.location.replace('/login');
+                        }
+                      } catch (err) {
+                        setDeleteAccountError(err?.message || 'Gagal menghapus akun dari database.');
+                      } finally {
+                        setDeletingAccount(false);
+                      }
+                    }}
+                    style={{
+                      padding: '8px 16px',
+                      borderRadius: '10px',
+                      border: 'none',
+                      background: deletingAccount ? '#94a3b8' : '#b91c1c',
+                      color: '#ffffff',
+                      fontSize: '0.8rem',
+                      fontWeight: 800,
+                      cursor: deletingAccount ? 'wait' : 'pointer',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '6px'
+                    }}
+                  >
+                    <Trash2 size={14} />
+                    <span>{deletingAccount ? 'Menghapus Akun...' : 'Ya, Hapus Akun Permanen'}</span>
+                  </button>
+                </div>
+              </div>
             )}
           </div>
         </div>

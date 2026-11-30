@@ -2891,6 +2891,91 @@ app.put('/api/user/profile', (req, res) => {
   res.json({ message: 'Profil berhasil diperbarui', user: safe });
 });
 
+// Endpoint: Permanent Self-Service Account Deletion (User, Owned Stores, Owned Kosts)
+const handleDeleteAccount = (req, res) => {
+  const body = req.body && typeof req.body === 'object' ? req.body : {};
+  const targetId = String(body.id || req.query.id || req.headers['x-user-id'] || '').trim();
+  const headerUserId = String(req.headers['x-user-id'] || '').trim();
+  const confirmEmail = String(body.confirmEmail || body.email || '').trim().toLowerCase();
+  const confirmText = String(body.confirmText || '').trim().toUpperCase();
+
+  if (!targetId) {
+    return res.status(400).json({ error: 'ID akun wajib disertakan.' });
+  }
+  if (headerUserId && headerUserId !== targetId) {
+    return res.status(403).json({ error: 'Tidak memiliki izin untuk menghapus akun pengguna lain.' });
+  }
+
+  const db = getDB();
+  const userIdx = (db.users || []).findIndex(u => u && String(u.id) === targetId);
+  if (userIdx === -1) {
+    return res.status(404).json({ error: 'Akun tidak ditemukan di database KostKu.' });
+  }
+
+  const targetUser = db.users[userIdx];
+  const userEmail = String(targetUser.email || '').trim().toLowerCase();
+  const emailVerified = Boolean(confirmEmail && userEmail && confirmEmail === userEmail);
+  const phraseVerified = confirmText === 'HAPUS' || confirmText === 'HAPUS AKUN';
+  if (!emailVerified && !phraseVerified) {
+    return res.status(400).json({ error: 'Konfirmasi penghapusan akun diperlukan (email akun atau ketik HAPUS).' });
+  }
+
+  // Delete owned warung/stores & wallets
+  const ownedStoreIds = new Set(
+    (db.merchants || [])
+      .filter(m => m && (String(m.ownerUserId || '') === targetId || (targetUser.merchantId && String(m.id) === String(targetUser.merchantId))))
+      .map(m => String(m.id))
+  );
+  if (ownedStoreIds.size > 0) {
+    db.merchants = (db.merchants || []).filter(m => !m || !ownedStoreIds.has(String(m.id)));
+    if (db.merchant_wallets) {
+      ownedStoreIds.forEach(sid => { delete db.merchant_wallets[sid]; });
+    }
+    if (Array.isArray(db.pos_products)) {
+      db.pos_products = db.pos_products.filter(p => !p || !ownedStoreIds.has(String(p.storeId || '')));
+    }
+    if (Array.isArray(db.pos_tables)) {
+      db.pos_tables = db.pos_tables.filter(t => !t || !ownedStoreIds.has(String(t.storeId || '')));
+    }
+    if (db.settings?.posStore && ownedStoreIds.has(String(db.settings.posStore.merchantId || db.settings.posStore.uid || ''))) {
+      db.settings.posStore = {
+        uid: '',
+        merchantId: '',
+        storeName: '',
+        location: '',
+        address: '',
+        city: '',
+        phone: '',
+        saldoNota: 0,
+        kuotaNota: 0,
+        isValidated: false
+      };
+    }
+  }
+  if (db.pos_user_active_store) {
+    delete db.pos_user_active_store[targetId];
+  }
+
+  // Delete owned kosts (for owner role)
+  db.kosts = (db.kosts || []).filter(k => !k || String(k.ownerId || '') !== targetId);
+  if (Array.isArray(db.staff)) {
+    db.staff = db.staff.filter(s => !s || (String(s.id || '') !== targetId && String(s.ownerId || '') !== targetId));
+  }
+
+  db.users.splice(userIdx, 1);
+  writeDB(db);
+
+  res.json({
+    success: true,
+    deletedUserId: targetId,
+    deletedStoresCount: ownedStoreIds.size,
+    message: 'Akun beserta data warung/kost terkait berhasil dihapus permanen dari database KostKu.'
+  });
+};
+
+app.delete('/api/user/account', handleDeleteAccount);
+app.post('/api/user/delete-account', handleDeleteAccount);
+
 // Endpoint: Get Settings
 app.get('/api/settings', (req, res) => {
   const { kostUid } = req.query;
@@ -6311,9 +6396,9 @@ app.post('/api/merchants', (req, res) => {
   const validCommission = Math.min(500, Math.max(0, Number(commissionOwner) >= 0 ? Number(commissionOwner) : 500));
   const validPlatformFee = Math.min(500, Math.max(0, Number(platformFee) >= 0 ? Number(platformFee) : 200));
 
-  // Two-Sided Referral: 500 Kuota Nota (Rp 50.000 saldo non-withdrawable) jika pakai referral, 50 jika tanpa
-  const initialSaldoNota = bonusAwarded ? 50000 : (Number(req.body.saldoNota) > 0 ? Number(req.body.saldoNota) : 5000);
-  const initialKuotaNota = bonusAwarded ? 500 : (Number(req.body.kuotaNota) > 0 ? Number(req.body.kuotaNota) : 50);
+  // Two-Sided Referral: 500 Kuota Nota (Rp 50.000) jika pakai referral, Rp 0 (klaim kode di kasir) jika tanpa
+  const initialSaldoNota = bonusAwarded ? 50000 : (Number(req.body.saldoNota) > 0 ? Number(req.body.saldoNota) : 0);
+  const initialKuotaNota = bonusAwarded ? 500 : (Number(req.body.kuotaNota) > 0 ? Number(req.body.kuotaNota) : 0);
 
   const newMerchant = {
     id: 'PTR-' + Date.now(),

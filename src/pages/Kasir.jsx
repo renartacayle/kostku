@@ -110,7 +110,8 @@ import {
   apiLookupPoolCustomer,
   apiPreviewPoolCheckout,
   apiCreateMerchant,
-  apiSuggestMerchant
+  apiSuggestMerchant,
+  apiDeleteAccount
 } from '../services/api';
 import KasirAnalyticsModal from '../components/kasir/KasirAnalyticsModal';
 import KasirInventoryModal from '../components/kasir/KasirInventoryModal';
@@ -405,6 +406,14 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
     kasirOnly: false
   });
   const [showPosTopupModal, setShowPosTopupModal] = useState(false);
+  const [showClaimNotaModal, setShowClaimNotaModal] = useState(false);
+  const [claimNotaCodeInput, setClaimNotaCodeInput] = useState('');
+  const [claimingNotaCode, setClaimingNotaCode] = useState(false);
+  const [claimNotaFeedback, setClaimNotaFeedback] = useState(null);
+  const [showDeleteAccountModal, setShowDeleteAccountModal] = useState(false);
+  const [deleteAccountConfirmInput, setDeleteAccountConfirmInput] = useState('');
+  const [deletingAccount, setDeletingAccount] = useState(false);
+  const [deleteAccountError, setDeleteAccountError] = useState('');
   const [posTopupAmount, setPosTopupAmount] = useState(10000);
   const [posTopupLoading, setPosTopupLoading] = useState(false);
   const [tripayTopupData, setTripayTopupData] = useState(null);
@@ -1585,23 +1594,170 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
     try {
       const ownerQs = `ownerId=${encodeURIComponent(user?.id || user?.uid || effectiveAccountId)}`;
       const res = await fetch(`/api/pos/stores/${encodeURIComponent(targetStoreId)}?${ownerQs}`, {
-        method: 'DELETE'
+        method: 'DELETE',
+        headers: {
+          ...(user?.id ? { 'x-user-id': String(user.id) } : {})
+        }
       });
       const data = await parseJsonSafe(res);
       if (!res.ok) {
-        setStoreSaveMsg(`Gagal: ${data?.error || 'Tidak dapat menghapus toko'}`);
+        setStoreSaveMsg(`Gagal: ${data?.error || 'Tidak dapat menghapus warung'}`);
         return;
       }
       setDeletingStoreId(null);
+      if (data?.deletedLastStore || data?.needsUmkmRegistration) {
+        if (typeof onUpdateUser === 'function') {
+          onUpdateUser(data.updatedUser || { merchantId: '', storeName: '', umkmRegistered: false });
+        }
+        setStoreInfo(prev => ({
+          ...prev,
+          merchantId: '',
+          uid: '',
+          storeName: '',
+          isValidated: false,
+          saldoNota: 0,
+          kuotaNota: 0,
+          allOwnerStores: []
+        }));
+        setProducts([]);
+        setOrders([]);
+        setNeedsUmkmRegistration(true);
+        setStoreSwitchMsg(`Warung "${targetStoreName}" berhasil dihapus.`);
+        return;
+      }
       if (data?.store) {
         setStoreInfo(prev => ({ ...prev, ...data.store }));
       }
-      setStoreSwitchMsg(`Toko "${targetStoreName}" berhasil dihapus.`);
+      setStoreSwitchMsg(`Warung "${targetStoreName}" berhasil dihapus.`);
       setTimeout(() => setStoreSwitchMsg(''), 4000);
       await fetchData();
       loadAnalytics();
     } catch (err) {
-      setStoreSaveMsg(`Gagal menghapus toko: ${err.message}`);
+      setStoreSaveMsg(`Gagal menghapus warung: ${err.message}`);
+    }
+  };
+
+  const maybePromptClaimNotaModal = (storeObj) => {
+    try {
+      if (isDemoKasir || !storeObj) return;
+      const stId = String(storeObj.merchantId || storeObj.uid || storeObj.id || '').trim();
+      const saldo = Number(storeObj.saldoNota ?? 0);
+      if (!stId || saldo > 0) return;
+      const seenKey = `kostku_claim_nota_prompted_${stId}`;
+      if (!localStorage.getItem(seenKey)) {
+        localStorage.setItem(seenKey, '1');
+        setClaimNotaFeedback(null);
+        setClaimNotaCodeInput('');
+        setShowClaimNotaModal(true);
+      }
+    } catch (_) {}
+  };
+
+  const handleClaimNotaCode = async (e) => {
+    if (e) e.preventDefault();
+    const cleanCode = String(claimNotaCodeInput || '').trim().toUpperCase();
+    if (!cleanCode) {
+      setClaimNotaFeedback({ type: 'error', message: 'Masukkan kode klaim saldo nota terlebih dahulu.' });
+      return;
+    }
+    const targetStoreId = storeInfo.merchantId || storeInfo.uid || '';
+    const ownerVal = user?.id || user?.uid || effectiveAccountId || '';
+    try {
+      setClaimingNotaCode(true);
+      setClaimNotaFeedback(null);
+      let res = await fetch('/api/pos/claim-nota-code', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(ownerVal ? { 'x-user-id': String(ownerVal) } : {})
+        },
+        body: JSON.stringify({
+          code: cleanCode,
+          storeId: targetStoreId,
+          merchantId: targetStoreId,
+          ownerUserId: ownerVal
+        })
+      });
+      let data = await parseJsonSafe(res);
+      if (res.status === 404) {
+        // Fallback check against custom owner redeem codes if not found in promo/referral registry
+        const fallbackRes = await fetch('/api/pos/redeem-code/claim', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ code: cleanCode, storeId: targetStoreId })
+        });
+        const fallbackData = await parseJsonSafe(fallbackRes);
+        if (fallbackRes.ok && fallbackData?.success) {
+          res = fallbackRes;
+          data = {
+            ...fallbackData,
+            saldoNota: fallbackData.newSaldoNota,
+            kuotaNota: fallbackData.newKuotaNota,
+            addedQuota: fallbackData.bonusNota
+          };
+        }
+      }
+      if (!res.ok || !data?.success) {
+        setClaimNotaFeedback({ type: 'error', message: data?.error || 'Kode tidak valid atau sudah pernah diklaim.' });
+        return;
+      }
+      const nextSaldo = Number(data.saldoNota ?? data.newSaldoNota ?? storeInfo.saldoNota ?? 0);
+      const nextKuota = Number(data.kuotaNota ?? data.newKuotaNota ?? storeInfo.kuotaNota ?? 0);
+      setStoreInfo(prev => ({
+        ...prev,
+        ...(data.store || {}),
+        saldoNota: nextSaldo,
+        kuotaNota: nextKuota,
+        allOwnerStores: Array.isArray(data.store?.allOwnerStores) && data.store.allOwnerStores.length > 0
+          ? data.store.allOwnerStores
+          : (prev.allOwnerStores || []).map(st =>
+              String(st.id || st.merchantId) === String(targetStoreId)
+                ? { ...st, saldoNota: nextSaldo, kuotaNota: nextKuota }
+                : st
+            )
+      }));
+      setClaimNotaCodeInput('');
+      setClaimNotaFeedback({ type: 'success', message: data.message || `Berhasil klaim kode ${cleanCode}!` });
+      try { playChime(880, 0.12); } catch (_) {}
+    } catch (err) {
+      setClaimNotaFeedback({ type: 'error', message: `Gagal mengklaim kode: ${err.message}` });
+    } finally {
+      setClaimingNotaCode(false);
+    }
+  };
+
+  const handleDeleteAccountFromKasir = async () => {
+    const typed = deleteAccountConfirmInput.trim();
+    const emailMatch = user?.email && typed.toLowerCase() === String(user.email).trim().toLowerCase();
+    const phraseMatch = typed.toUpperCase() === 'HAPUS' || typed.toUpperCase() === 'HAPUS AKUN';
+    if (!emailMatch && !phraseMatch) {
+      setDeleteAccountError('Ketik "HAPUS" atau email akun Anda untuk konfirmasi penghapusan.');
+      return;
+    }
+    try {
+      setDeletingAccount(true);
+      setDeleteAccountError('');
+      await apiDeleteAccount({
+        id: user?.id,
+        email: user?.email,
+        confirmText: phraseMatch ? 'HAPUS' : typed
+      });
+      try {
+        localStorage.removeItem('kostUser');
+        localStorage.removeItem('kostName');
+        localStorage.removeItem('kostku_register_draft_v1');
+        sessionStorage.removeItem('kostku_register_session_v1');
+      } catch (_) {}
+      setShowDeleteAccountModal(false);
+      if (typeof onLogout === 'function') {
+        onLogout();
+      } else {
+        window.location.replace('/login');
+      }
+    } catch (err) {
+      setDeleteAccountError(err?.message || 'Gagal menghapus akun dari database KostKu.');
+    } finally {
+      setDeletingAccount(false);
     }
   };
 
@@ -2089,8 +2245,8 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
             kasirOnly: false,
             isMitra: true,
             billingTier: 'TIER_1_FLAT',
-            saldoNota: 5000,
-            kuotaNota: 200,
+            saldoNota: 0,
+            kuotaNota: 0,
             notaFeeBearer: 'store',
             notaFeePerNotaIdr: 25,
             branches: []
@@ -2213,6 +2369,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
           longitude: st.longitude ?? '',
           storeMode: 'mitra'
         });
+        maybePromptClaimNotaModal(st);
         const targetWalletUid = st.uid || 'pos';
         apiGetAccountWallet(targetWalletUid).then(wRes => {
           if (wRes?.wallet) setWalletData(wRes.wallet);
@@ -5984,6 +6141,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
         longitude: regStore.longitude ?? '',
         storeMode: 'mitra'
       });
+      maybePromptClaimNotaModal(regStore);
     }
     if (regProducts.length > 0) {
       setProducts(regProducts);
@@ -6606,22 +6764,45 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
                 <div style={{ fontSize: '0.78rem', fontWeight: 900, color: textPrimary }}>{storeKuotaNota} lembar</div>
               </div>
             </div>
-            <button
-              type="button"
-              onClick={() => setShowPosTopupModal(true)}
-              style={{
-                padding: '4px 8px',
-                borderRadius: '6px',
-                background: '#2563eb',
-                color: '#ffffff',
-                border: 'none',
-                fontSize: '0.65rem',
-                fontWeight: 800,
-                cursor: 'pointer'
-              }}
-            >
-              +Top Up
-            </button>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '4px', flexShrink: 0 }}>
+              <button
+                type="button"
+                data-testid="sidebar-claim-nota-code-btn"
+                onClick={() => {
+                  setClaimNotaFeedback(null);
+                  setShowClaimNotaModal(true);
+                }}
+                style={{
+                  padding: '4px 7px',
+                  borderRadius: '6px',
+                  background: isLight ? '#fdf2f8' : 'rgba(236, 72, 153, 0.2)',
+                  color: isLight ? '#be185d' : '#f472b6',
+                  border: `1px solid ${isLight ? '#fbcfe8' : 'rgba(236, 72, 153, 0.4)'}`,
+                  fontSize: '0.64rem',
+                  fontWeight: 800,
+                  cursor: 'pointer'
+                }}
+                title="Klaim Kode Saldo Nota"
+              >
+                Klaim
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowPosTopupModal(true)}
+                style={{
+                  padding: '4px 8px',
+                  borderRadius: '6px',
+                  background: '#2563eb',
+                  color: '#ffffff',
+                  border: 'none',
+                  fontSize: '0.65rem',
+                  fontWeight: 800,
+                  cursor: 'pointer'
+                }}
+              >
+                +Top Up
+              </button>
+            </div>
           </div>
 
           {/* Utility Bar: Theme, Audio, Refresh */}
@@ -16731,7 +16912,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
               kuotaNota: storeKuotaNota
             }];
         const activeOwnerStore = ownerStores.find(s => String(s.id) === String(storeInfo.merchantId)) || ownerStores[0];
-        const canDeleteActiveStore = ownerStores.length > 1;
+        const canDeleteActiveStore = Boolean(storeInfo.merchantId && activeOwnerStore?.id);
         const isDeletingActiveStore = deletingStoreId === activeOwnerStore?.id;
 
         return (
@@ -16873,7 +17054,8 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
                     <div style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
                       <button
                         type="button"
-                        onClick={() => handleDeletePosStore(activeOwnerStore.id, activeOwnerStore.name)}
+                        data-testid="confirm-delete-store-btn"
+                        onClick={() => handleDeletePosStore(activeOwnerStore.id, activeOwnerStore.name || activeOwnerStore.storeName)}
                         style={{
                           padding: '7px 10px',
                           borderRadius: '8px',
@@ -16885,7 +17067,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
                           cursor: 'pointer'
                         }}
                       >
-                        Hapus Cabang
+                        {ownerStores.length > 1 ? 'Ya, Hapus Cabang' : 'Ya, Hapus Warung'}
                       </button>
                       <button
                         type="button"
@@ -17431,6 +17613,131 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
               bgCard={bgCard}
               borderColor={borderColor}
             />
+
+            {/* Danger Zone: Hapus Warung & Hapus Akun Permanen */}
+            <div style={{
+              background: isLight ? '#fff1f2' : 'rgba(127, 29, 29, 0.2)',
+              border: isLight ? '1.5px solid #fda4af' : '1.5px solid rgba(248, 113, 113, 0.45)',
+              borderRadius: '18px',
+              padding: '16px',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '12px'
+            }}>
+              <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '12px' }}>
+                <div style={{ flex: '1 1 260px' }}>
+                  <h3 style={{ margin: 0, fontSize: '0.92rem', fontWeight: 800, color: isLight ? '#be123c' : '#fca5a5', display: 'flex', alignItems: 'center', gap: '7px' }}>
+                    <Trash2 size={16} />
+                    <span>Kelola Penghapusan Warung &amp; Akun</span>
+                  </h3>
+                  <p style={{ margin: '4px 0 0', fontSize: '0.74rem', color: isLight ? '#881337' : '#fecdd3', lineHeight: 1.45 }}>
+                    Anda dapat menghapus warung aktif ini untuk mengatur ulang toko, atau menghapus akun Anda secara permanen dari database KostKu.
+                  </p>
+                </div>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+                  {activeOwnerStore?.id && storeInfo.merchantId && (
+                    <button
+                      type="button"
+                      data-testid="danger-delete-store-btn"
+                      onClick={() => setDeletingStoreId(activeOwnerStore.id)}
+                      style={{
+                        padding: '8px 13px',
+                        borderRadius: '10px',
+                        border: `1px solid ${isLight ? '#f43f5e' : 'rgba(248, 113, 113, 0.5)'}`,
+                        background: isLight ? '#ffffff' : 'rgba(239, 68, 68, 0.14)',
+                        color: isLight ? '#be123c' : '#fca5a5',
+                        fontSize: '0.76rem',
+                        fontWeight: 800,
+                        cursor: 'pointer',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '5px'
+                      }}
+                    >
+                      <Trash2 size={14} />
+                      <span>Hapus Warung Ini</span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    data-testid="danger-delete-account-btn"
+                    onClick={() => {
+                      setDeleteAccountConfirmInput('');
+                      setDeleteAccountError('');
+                      setShowDeleteAccountModal(true);
+                    }}
+                    style={{
+                      padding: '8px 14px',
+                      borderRadius: '10px',
+                      border: 'none',
+                      background: '#dc2626',
+                      color: '#ffffff',
+                      fontSize: '0.76rem',
+                      fontWeight: 800,
+                      cursor: 'pointer',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '5px'
+                    }}
+                  >
+                    <Trash2 size={14} />
+                    <span>Hapus Akun Permanen</span>
+                  </button>
+                </div>
+              </div>
+
+              {deletingStoreId && activeOwnerStore?.id === deletingStoreId && (
+                <div style={{
+                  padding: '10px 12px',
+                  borderRadius: '12px',
+                  background: isLight ? '#ffffff' : 'rgba(15, 23, 42, 0.8)',
+                  border: `1px solid ${isLight ? '#fecdd3' : 'rgba(248, 113, 113, 0.35)'}`,
+                  display: 'flex',
+                  flexWrap: 'wrap',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: '8px'
+                }}>
+                  <span style={{ fontSize: '0.76rem', fontWeight: 700, color: isLight ? '#9f1239' : '#fecdd3' }}>
+                    Konfirmasi hapus warung <strong>{activeOwnerStore.name || activeOwnerStore.storeName}</strong> secara permanen?
+                  </span>
+                  <div style={{ display: 'flex', gap: '6px' }}>
+                    <button
+                      type="button"
+                      onClick={() => setDeletingStoreId(null)}
+                      style={{
+                        padding: '6px 12px',
+                        borderRadius: '8px',
+                        border: `1px solid ${borderColor}`,
+                        background: 'transparent',
+                        color: textSecondary,
+                        fontSize: '0.74rem',
+                        fontWeight: 700,
+                        cursor: 'pointer'
+                      }}
+                    >
+                      Batal
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDeletePosStore(activeOwnerStore.id, activeOwnerStore.name || activeOwnerStore.storeName)}
+                      style={{
+                        padding: '6px 12px',
+                        borderRadius: '8px',
+                        border: 'none',
+                        background: '#b91c1c',
+                        color: '#ffffff',
+                        fontSize: '0.74rem',
+                        fontWeight: 800,
+                        cursor: 'pointer'
+                      }}
+                    >
+                      Ya, Hapus Permanen
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
           </main>
         );
       })()}
@@ -20301,6 +20608,280 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
                 </div>
               </div>
             )}
+          </div>
+        </div>
+      )}
+
+      {/* ── MODAL POP-UP KLAIM KODE SALDO NOTA WARUNG ── */}
+      {showClaimNotaModal && (
+        <div
+          data-testid="claim-nota-code-modal"
+          style={{
+            position: 'fixed',
+            inset: 0,
+            background: 'rgba(0, 0, 0, 0.72)',
+            backdropFilter: 'blur(8px)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            zIndex: 155,
+            padding: '1rem'
+          }}
+        >
+          <div style={{
+            background: isLight ? '#ffffff' : '#0f172a',
+            border: isLight ? '1.5px solid #f9a8d4' : '1.5px solid rgba(236, 72, 153, 0.45)',
+            borderRadius: '24px',
+            maxWidth: '430px',
+            width: '100%',
+            padding: '1.45rem',
+            boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.65)',
+            boxSizing: 'border-box'
+          }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '1rem' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                <div style={{
+                  width: '40px',
+                  height: '40px',
+                  borderRadius: '12px',
+                  background: 'linear-gradient(135deg, #ec4899 0%, #db2777 100%)',
+                  color: '#ffffff',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  flexShrink: 0
+                }}>
+                  <Gift size={20} />
+                </div>
+                <div>
+                  <h3 style={{ margin: 0, fontSize: '1.08rem', fontWeight: 900, color: textPrimary }}>
+                    Klaim Kode Saldo Nota
+                  </h3>
+                  <p style={{ margin: '2px 0 0', fontSize: '0.75rem', color: textSecondary }}>
+                    Saldo nota awal warung Anda saat ini <strong>Rp {storeSaldoNota.toLocaleString('id-ID')}</strong> ({storeKuotaNota} nota).
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                aria-label="Tutup pop-up klaim kode"
+                onClick={() => setShowClaimNotaModal(false)}
+                style={{ background: 'none', border: 'none', color: textSecondary, cursor: 'pointer', padding: '4px' }}
+              >
+                <X size={20} />
+              </button>
+            </div>
+
+            <form onSubmit={handleClaimNotaCode} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+              <div style={{
+                padding: '10px 12px',
+                borderRadius: '12px',
+                background: isLight ? '#fdf2f8' : 'rgba(236, 72, 153, 0.1)',
+                border: `1px solid ${isLight ? '#fbcfe8' : 'rgba(236, 72, 153, 0.3)'}`,
+                fontSize: '0.75rem',
+                color: isLight ? '#9d174d' : '#f9a8d4',
+                lineHeight: 1.45
+              }}>
+                Masukkan kode promo pembukaan warung, kode voucher owner, atau kode referral mitra KostKu untuk mengisi kuota nota gratis.
+              </div>
+
+              <div>
+                <label
+                  htmlFor="claim-nota-code-input"
+                  style={{ display: 'block', fontSize: '0.76rem', fontWeight: 700, color: textPrimary, marginBottom: '5px' }}
+                >
+                  Kode Promo / Referral Saldo Nota
+                </label>
+                <input
+                  id="claim-nota-code-input"
+                  data-testid="claim-nota-code-input"
+                  type="text"
+                  autoFocus
+                  placeholder="Contoh: KOSTKU500"
+                  value={claimNotaCodeInput}
+                  onChange={(e) => setClaimNotaCodeInput(e.target.value.toUpperCase())}
+                  style={{
+                    width: '100%',
+                    padding: '11px 12px',
+                    borderRadius: '12px',
+                    border: `1.5px solid ${isLight ? '#cbd5e1' : 'rgba(148, 163, 184, 0.35)'}`,
+                    background: isLight ? '#f8fafc' : '#1e293b',
+                    color: textPrimary,
+                    fontSize: '0.92rem',
+                    fontWeight: 800,
+                    letterSpacing: '0.6px',
+                    textTransform: 'uppercase',
+                    boxSizing: 'border-box'
+                  }}
+                />
+              </div>
+
+              {claimNotaFeedback && (
+                <div style={{
+                  padding: '9px 12px',
+                  borderRadius: '10px',
+                  fontSize: '0.76rem',
+                  fontWeight: 700,
+                  background: claimNotaFeedback.type === 'success' ? (isLight ? '#dcfce7' : 'rgba(16, 185, 129, 0.2)') : (isLight ? '#fee2e2' : 'rgba(239, 68, 68, 0.2)'),
+                  color: claimNotaFeedback.type === 'success' ? (isLight ? '#15803d' : '#86efac') : (isLight ? '#b91c1c' : '#fca5a5'),
+                  border: `1px solid ${claimNotaFeedback.type === 'success' ? '#86efac' : '#fca5a5'}`
+                }}>
+                  {claimNotaFeedback.message}
+                </div>
+              )}
+
+              <div style={{ display: 'flex', gap: '8px', marginTop: '2px' }}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowClaimNotaModal(false);
+                    setShowPosTopupModal(true);
+                  }}
+                  style={{
+                    flex: 1,
+                    padding: '10px',
+                    borderRadius: '12px',
+                    border: `1px solid ${borderColor}`,
+                    background: 'transparent',
+                    color: textSecondary,
+                    fontWeight: 700,
+                    fontSize: '0.78rem',
+                    cursor: 'pointer'
+                  }}
+                >
+                  Top Up TriPay
+                </button>
+                <button
+                  type="submit"
+                  data-testid="claim-nota-submit-btn"
+                  disabled={claimingNotaCode || !claimNotaCodeInput.trim()}
+                  style={{
+                    flex: 1.7,
+                    padding: '11px 14px',
+                    borderRadius: '12px',
+                    border: 'none',
+                    background: claimingNotaCode ? '#94a3b8' : 'linear-gradient(135deg, #ec4899 0%, #db2777 100%)',
+                    color: '#ffffff',
+                    fontWeight: 800,
+                    fontSize: '0.84rem',
+                    cursor: claimingNotaCode ? 'wait' : 'pointer',
+                    boxShadow: '0 4px 12px rgba(236, 72, 153, 0.35)'
+                  }}
+                >
+                  {claimingNotaCode ? 'Memproses...' : 'Klaim Kode Sekarang'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* ── MODAL KONFIRMASI HAPUS AKUN PERMANEN ── */}
+      {showDeleteAccountModal && (
+        <div
+          data-testid="kasir-delete-account-modal"
+          style={{
+            position: 'fixed',
+            inset: 0,
+            background: 'rgba(0, 0, 0, 0.78)',
+            backdropFilter: 'blur(8px)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            zIndex: 165,
+            padding: '1rem'
+          }}
+        >
+          <div style={{
+            background: isLight ? '#ffffff' : '#0f172a',
+            border: isLight ? '1.5px solid #fda4af' : '1.5px solid rgba(248, 113, 113, 0.5)',
+            borderRadius: '22px',
+            maxWidth: '430px',
+            width: '100%',
+            padding: '1.45rem',
+            boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.7)',
+            boxSizing: 'border-box',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '12px'
+          }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <h3 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 900, color: isLight ? '#be123c' : '#fca5a5', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <Trash2 size={18} />
+                <span>Hapus Akun Permanen</span>
+              </h3>
+              <button
+                type="button"
+                aria-label="Tutup modal hapus akun"
+                onClick={() => setShowDeleteAccountModal(false)}
+                style={{ background: 'none', border: 'none', color: textSecondary, cursor: 'pointer', padding: '4px' }}
+              >
+                <X size={20} />
+              </button>
+            </div>
+            <p style={{ margin: 0, fontSize: '0.78rem', color: textSecondary, lineHeight: 1.5 }}>
+              Akun <strong>{user?.email || user?.name}</strong> beserta seluruh warung dan data terkait akan dihapus permanen dari database KostKu. Ketik <strong>HAPUS</strong> atau email akun Anda untuk melanjutkan.
+            </p>
+            <input
+              type="text"
+              data-testid="kasir-delete-account-confirm-input"
+              placeholder="Ketik HAPUS"
+              value={deleteAccountConfirmInput}
+              onChange={(e) => setDeleteAccountConfirmInput(e.target.value)}
+              style={{
+                width: '100%',
+                padding: '10px 12px',
+                borderRadius: '10px',
+                border: `1.5px solid ${isLight ? '#fda4af' : 'rgba(248, 113, 113, 0.45)'}`,
+                background: isLight ? '#fff1f2' : '#1e293b',
+                color: textPrimary,
+                fontSize: '0.86rem',
+                fontWeight: 700,
+                boxSizing: 'border-box'
+              }}
+            />
+            {deleteAccountError && (
+              <div style={{ fontSize: '0.76rem', fontWeight: 700, color: '#dc2626' }}>
+                {deleteAccountError}
+              </div>
+            )}
+            <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end' }}>
+              <button
+                type="button"
+                disabled={deletingAccount}
+                onClick={() => setShowDeleteAccountModal(false)}
+                style={{
+                  padding: '9px 14px',
+                  borderRadius: '10px',
+                  border: `1px solid ${borderColor}`,
+                  background: 'transparent',
+                  color: textSecondary,
+                  fontWeight: 700,
+                  fontSize: '0.8rem',
+                  cursor: 'pointer'
+                }}
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                data-testid="kasir-confirm-delete-account-btn"
+                disabled={deletingAccount}
+                onClick={handleDeleteAccountFromKasir}
+                style={{
+                  padding: '9px 16px',
+                  borderRadius: '10px',
+                  border: 'none',
+                  background: deletingAccount ? '#94a3b8' : '#b91c1c',
+                  color: '#ffffff',
+                  fontWeight: 800,
+                  fontSize: '0.8rem',
+                  cursor: deletingAccount ? 'wait' : 'pointer'
+                }}
+              >
+                {deletingAccount ? 'Menghapus...' : 'Ya, Hapus Akun Permanen'}
+              </button>
+            </div>
           </div>
         </div>
       )}

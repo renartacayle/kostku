@@ -46,7 +46,18 @@ async function runPosTests() {
     assert.strictEqual(regRes.success, true);
     const liveStoreId = regRes.store.merchantId || regRes.store.uid || regRes.store.id;
     assert(liveStoreId, 'Live store ID must be assigned');
-    console.log('✅ 0. Registered live tenant store:', regRes.store.storeName || regRes.store.name, liveStoreId);
+    assert.strictEqual(regRes.store.saldoNota, 0, 'Initial saldoNota must be 0 before claiming code');
+    assert.strictEqual(regRes.store.kuotaNota, 0, 'Initial kuotaNota must be 0 before claiming code');
+
+    const claimRes = await fetch(`${baseUrl}/api/pos/claim-nota-code`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-user-id': liveOwnerId },
+      body: JSON.stringify({ code: 'KOSTKU500', storeId: liveStoreId, ownerUserId: liveOwnerId })
+    }).then(r => r.json());
+    assert.strictEqual(claimRes.success, true);
+    assert.strictEqual(claimRes.saldoNota, 12500);
+    assert.strictEqual(claimRes.kuotaNota, 500);
+    console.log('✅ 0. Registered live tenant store (saldoNota awal 0 -> klaim KOSTKU500 -> 12500):', regRes.store.storeName || regRes.store.name, liveStoreId);
 
     // 1. Get Scoped Products for Live Store
     const resProducts = await fetch(`${baseUrl}/api/pos/products?storeId=${encodeURIComponent(liveStoreId)}`).then(r => r.json());
@@ -207,7 +218,17 @@ async function runPosTests() {
     assert.strictEqual(payRoomRes.status, 400);
     console.log('✅ 8. Disabled ROOM_BILL payment method correctly rejected (HTTP 400).');
 
-    console.log('🎉 ALL 8 LIVE MULTI-TENANT POS TESTS PASSED WITH 100% SUCCESS!');
+    // 9. Delete live warung (including when it is the owner's only store)
+    const delWarungRes = await fetch(`${baseUrl}/api/pos/stores/${encodeURIComponent(liveStoreId)}?ownerId=${encodeURIComponent(liveOwnerId)}`, {
+      method: 'DELETE',
+      headers: { 'x-user-id': liveOwnerId }
+    }).then(r => r.json());
+    assert.strictEqual(delWarungRes.success, true);
+    assert.strictEqual(delWarungRes.deletedLastStore, true);
+    assert.strictEqual(delWarungRes.needsUmkmRegistration, true);
+    console.log('✅ 9. Deleted live warung (even when only 1 store left) successfully.');
+
+    console.log('🎉 ALL 9 LIVE MULTI-TENANT POS TESTS PASSED WITH 100% SUCCESS!');
   } finally {
     await new Promise(r => server.close(r));
     if (hasDb && fs.existsSync(backupPath)) {

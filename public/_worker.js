@@ -1115,11 +1115,37 @@ async function saveUserToKv(env, userObj) {
   if (!env?.KOSTKU_KV || !userObj) return;
   const cleanEmail = String(userObj.email || '').trim().toLowerCase();
   const cleanPhone = normalizePhoneKey(userObj.phone);
+  const cleanRef = String(userObj.referralCode || '').trim().toUpperCase();
   const ops = [];
   if (userObj.id) ops.push(kvPutJson(env, `user:id:${userObj.id}`, userObj));
   if (cleanEmail) ops.push(kvPutJson(env, `user:email:${cleanEmail}`, userObj));
   if (cleanPhone.length >= 8) ops.push(kvPutJson(env, `user:phone:${cleanPhone}`, userObj));
+  if (cleanRef && cleanRef.length >= 4) ops.push(kvPutJson(env, `user:ref:${cleanRef}`, { id: userObj.id }));
   await Promise.all(ops);
+}
+
+async function deleteUserFromKv(env, userObj) {
+  if (!env?.KOSTKU_KV || !userObj) return;
+  const cleanEmail = String(userObj.email || '').trim().toLowerCase();
+  const cleanPhone = normalizePhoneKey(userObj.phone);
+  const cleanRef = String(userObj.referralCode || '').trim().toUpperCase();
+  const ops = [];
+  if (userObj.id) ops.push(env.KOSTKU_KV.delete(`user:id:${userObj.id}`).catch(() => {}));
+  if (cleanEmail) ops.push(env.KOSTKU_KV.delete(`user:email:${cleanEmail}`).catch(() => {}));
+  if (cleanPhone.length >= 8) ops.push(env.KOSTKU_KV.delete(`user:phone:${cleanPhone}`).catch(() => {}));
+  if (cleanRef) ops.push(env.KOSTKU_KV.delete(`user:ref:${cleanRef}`).catch(() => {}));
+  await Promise.all(ops);
+}
+
+async function deleteMerchantStoreKeysFromKv(env, storeId) {
+  if (!env?.KOSTKU_KV || !storeId) return;
+  await Promise.all([
+    env.KOSTKU_KV.delete(`merchant:id:${storeId}`).catch(() => {}),
+    env.KOSTKU_KV.delete(`pos:products:store:${storeId}`).catch(() => {}),
+    env.KOSTKU_KV.delete(`pos:tables:store:${storeId}`).catch(() => {}),
+    env.KOSTKU_KV.delete(`pos:extras:store:${storeId}`).catch(() => {}),
+    env.KOSTKU_KV.delete(`pos:inventory:store:${storeId}`).catch(() => {})
+  ]);
 }
 
 async function findUserInKv(env, { id = '', email = '', loginId = '' } = {}) {
@@ -1585,8 +1611,8 @@ function buildEdgeMitraMerchantObj({ ownerUserId, ownerName = '', storeName, bod
     kasirWebOnline: false,
     lastKasirHeartbeatAt: null,
     status: 'active',
-    saldoNota: 5000,
-    kuotaNota: isTier2 ? 50 : 200,
+    saldoNota: 0,
+    kuotaNota: 0,
     notaFeePerNotaIdr: isTier2 ? 100 : 25,
     notaFeeBearer: 'store',
     products: [],
@@ -3071,6 +3097,113 @@ async function handleApi(request, url, env) {
     }), { headers: corsHeaders });
   }
 
+  // ── User Account Permanent Deletion ──────────────────────────────
+  if ((path === '/user/account' && method === 'DELETE') || (path === '/user/delete-account' && method === 'POST')) {
+    const body = await request.json().catch(() => ({}));
+    const headerUserId = String(request.headers.get('x-user-id') || '').trim();
+    const targetId = String(body.id || url.searchParams.get('id') || headerUserId || '').trim();
+    const confirmEmail = String(body.confirmEmail || body.email || '').trim().toLowerCase();
+    const confirmText = String(body.confirmText || '').trim().toUpperCase();
+
+    if (!targetId) {
+      return new Response(JSON.stringify({ error: 'ID akun wajib disertakan.' }), { status: 400, headers: corsHeaders });
+    }
+    if (headerUserId && headerUserId !== targetId) {
+      return new Response(JSON.stringify({ error: 'Tidak memiliki izin untuk menghapus akun pengguna lain.' }), { status: 403, headers: corsHeaders });
+    }
+
+    let user = (activeState.edgeUsers || []).find(u => u && String(u.id) === targetId) || null;
+    if (!user && !activeState.isDemo && env?.KOSTKU_KV) {
+      user = await findUserInKv(env, { id: targetId });
+    }
+    if (!user) {
+      return new Response(JSON.stringify({ error: 'Akun tidak ditemukan di database KostKu.' }), { status: 404, headers: corsHeaders });
+    }
+
+    const userEmail = String(user.email || '').trim().toLowerCase();
+    const emailVerified = Boolean(confirmEmail && userEmail && confirmEmail === userEmail);
+    const phraseVerified = confirmText === 'HAPUS' || confirmText === 'HAPUS AKUN';
+    if (!emailVerified && !phraseVerified) {
+      return new Response(JSON.stringify({ error: 'Konfirmasi penghapusan akun diperlukan (email akun atau ketik HAPUS).' }), { status: 400, headers: corsHeaders });
+    }
+
+    // Delete owned merchants / warung in memory and KV
+    if (!activeState.isDemo && env?.KOSTKU_KV) {
+      const kvStores = await getOwnerMerchantsFromKv(env, targetId);
+      for (const st of kvStores) {
+        if (st?.id && !(activeState.registeredMerchants || []).some(m => m && String(m.id) === String(st.id))) {
+          (activeState.registeredMerchants = activeState.registeredMerchants || []).push(st);
+        }
+      }
+    }
+    const ownedStores = (activeState.registeredMerchants || []).filter(m =>
+      m && (String(m.ownerUserId || '') === targetId || (user.merchantId && String(m.id) === String(user.merchantId)))
+    );
+    const ownedStoreIds = new Set(ownedStores.map(m => String(m.id)));
+    if (ownedStoreIds.size > 0) {
+      activeState.registeredMerchants = (activeState.registeredMerchants || []).filter(m => !m || !ownedStoreIds.has(String(m.id)));
+      ownedStoreIds.forEach(sid => {
+        if (activeState.merchantWallets) delete activeState.merchantWallets[sid];
+      });
+      if (Array.isArray(activeState.posProducts)) {
+        activeState.posProducts = activeState.posProducts.filter(p => !p || !ownedStoreIds.has(String(p.storeId || '')));
+      }
+      if (Array.isArray(activeState.posTables)) {
+        activeState.posTables = activeState.posTables.filter(t => !t || !ownedStoreIds.has(String(t.storeId || '')));
+      }
+      if (activeState.posStore && ownedStoreIds.has(String(activeState.posStore.merchantId || activeState.posStore.uid || ''))) {
+        Object.assign(activeState.posStore, {
+          uid: '',
+          merchantId: '',
+          activeBranch: '',
+          storeName: '',
+          name: '',
+          saldoNota: 0,
+          kuotaNota: 0,
+          isValidated: false
+        });
+      }
+    }
+
+    // Delete owned kosts in memory and KV
+    if (!activeState.isDemo && env?.KOSTKU_KV) {
+      const kvKosts = await getOwnerKostsFromKv(env, targetId);
+      for (const k of kvKosts) {
+        if (k?.uid && !(activeState.edgeKosts || []).some(ek => ek && String(ek.uid) === String(k.uid))) {
+          (activeState.edgeKosts = activeState.edgeKosts || []).push(k);
+        }
+      }
+    }
+    const ownedKosts = (activeState.edgeKosts || []).filter(k => k && String(k.ownerId || '') === targetId);
+    const ownedKostUids = new Set(ownedKosts.map(k => String(k.uid)));
+    if (ownedKostUids.size > 0) {
+      activeState.edgeKosts = (activeState.edgeKosts || []).filter(k => !k || !ownedKostUids.has(String(k.uid)));
+    }
+
+    // Remove user from RAM & purge KV records
+    activeState.edgeUsers = (activeState.edgeUsers || []).filter(u => !u || String(u.id) !== targetId);
+    if (!activeState.isDemo && env?.KOSTKU_KV) {
+      const kvDeleteOps = [
+        deleteUserFromKv(env, user),
+        env.KOSTKU_KV.delete(`merchant:owner:${targetId}`).catch(() => {}),
+        env.KOSTKU_KV.delete(`merchants:owner:${targetId}`).catch(() => {}),
+        env.KOSTKU_KV.delete(`kost:owner:${targetId}`).catch(() => {}),
+        env.KOSTKU_KV.delete(`kosts:owner:${targetId}`).catch(() => {})
+      ];
+      ownedStoreIds.forEach(sid => kvDeleteOps.push(deleteMerchantStoreKeysFromKv(env, sid)));
+      ownedKostUids.forEach(kUid => kvDeleteOps.push(env.KOSTKU_KV.delete(`kost:uid:${kUid}`).catch(() => {})));
+      await Promise.all(kvDeleteOps);
+    }
+
+    return new Response(JSON.stringify({
+      success: true,
+      deletedUserId: targetId,
+      deletedStoresCount: ownedStoreIds.size,
+      deletedKostsCount: ownedKostUids.size,
+      message: 'Akun beserta data warung/kost terkait berhasil dihapus permanen dari database KostKu.'
+    }), { headers: corsHeaders });
+  }
+
   // ── Merchants Catalog, Suggest Warung & Visibility Mode ──────────
   if (path === '/merchants' || path === '/merchants/create') {
     if (method === 'GET') {
@@ -3104,8 +3237,8 @@ async function handleApi(request, url, env) {
 
       let bonusAwarded = false;
       let bonusPoints = 0;
-      let initialSaldoNota = 5000;
-      let initialKuotaNota = 50;
+      let initialSaldoNota = 0;
+      let initialKuotaNota = 0;
 
       if (refCode) {
         const refUser = (activeState.edgeUsers || []).find(
@@ -4450,8 +4583,8 @@ async function handlePosApi(request, path, method, url, state, env = null) {
             syncEdgeStoreWallet(
               state,
               syncTarget.id,
-              syncTarget.saldoNota ?? 5000,
-              syncTarget.kuotaNota ?? 50,
+              syncTarget.saldoNota ?? 0,
+              syncTarget.kuotaNota ?? 0,
               syncTarget.notaFeePerNotaIdr ?? 25
             );
           }
@@ -5075,8 +5208,8 @@ async function handlePosApi(request, path, method, url, state, env = null) {
         isMitra: true,
         billingTier: 'TIER_1_FLAT',
         customerDiscountEnabled: false,
-        saldoNota: 5000,
-        kuotaNota: 200,
+        saldoNota: 0,
+        kuotaNota: 0,
         notaFeeBearer: 'store',
         notaFeePerNotaIdr: 25,
         branches: [],
@@ -5165,7 +5298,8 @@ async function handlePosApi(request, path, method, url, state, env = null) {
   const deleteStoreMatch = path.match(/^\/stores\/([^/]+)$/);
   if (deleteStoreMatch && method === 'DELETE') {
     const targetId = decodeURIComponent(deleteStoreMatch[1]);
-    let ownerId = url.searchParams.get('ownerId') || request.headers.get('x-user-id') || '';
+    const rawOwner = url.searchParams.get('ownerId') || request.headers.get('x-user-id') || '';
+    const ownerId = rawOwner ? await resolvePosOwnerId(state, env, rawOwner) : '';
     if (!state.isDemo && ownerId) {
       const kvList = await getOwnerMerchantsFromKv(env, ownerId);
       if (kvList.length > 0) {
@@ -5178,39 +5312,121 @@ async function handlePosApi(request, path, method, url, state, env = null) {
         ];
       }
     }
-    const targetStore = (state.registeredMerchants || []).find(m => m && String(m.id) === String(targetId));
+    let targetStore = (state.registeredMerchants || []).find(m => m && String(m.id) === String(targetId));
+    if (!targetStore && !state.isDemo && env?.KOSTKU_KV) {
+      targetStore = await kvGetJson(env, `merchant:id:${targetId}`);
+    }
     if (!targetStore) {
-      return new Response(JSON.stringify({ error: 'Ruko tidak ditemukan.' }), { status: 404, headers: corsHeaders });
+      return new Response(JSON.stringify({ error: 'Warung / toko tidak ditemukan.' }), { status: 404, headers: corsHeaders });
     }
-    const effectiveOwner = ownerId || targetStore.ownerUserId || '';
-    const ownerStores = (state.registeredMerchants || []).filter(m => m && String(m.ownerUserId || '') === String(effectiveOwner));
-    if (ownerStores.length <= 1) {
-      return new Response(JSON.stringify({ error: 'Tidak dapat menghapus satu-satunya ruko yang tersisa.' }), { status: 400, headers: corsHeaders });
+    if (!state.isDemo && ownerId && targetStore.ownerUserId && String(targetStore.ownerUserId) !== String(ownerId)) {
+      return new Response(JSON.stringify({ error: 'Anda tidak memiliki akses untuk menghapus warung ini.' }), { status: 403, headers: corsHeaders });
     }
+
+    const effectiveOwner = ownerId || String(targetStore.ownerUserId || '').trim();
     state.registeredMerchants = (state.registeredMerchants || []).filter(m => !m || String(m.id) !== String(targetId));
-    const remainingOwnerStores = (state.registeredMerchants || []).filter(m => m && String(m.ownerUserId || '') === String(effectiveOwner));
-    const nextActive = remainingOwnerStores[0] || state.posStore;
-    Object.assign(state.posStore, nextActive);
-    state.posStore.uid = nextActive.id;
-    state.posStore.merchantId = nextActive.id;
-    state.posStore.activeBranch = nextActive.id;
-    if (!state.isDemo && effectiveOwner) {
-      await Promise.all([
-        saveMerchantListToKv(env, effectiveOwner, remainingOwnerStores),
-        kvPutJson(env, `merchant:owner:${effectiveOwner}`, nextActive)
-      ]);
+    if (state.merchantWallets) delete state.merchantWallets[targetId];
+    if (Array.isArray(state.posProducts)) {
+      state.posProducts = state.posProducts.filter(p => !p || String(p.storeId || '') !== String(targetId));
     }
+    if (Array.isArray(state.posTables)) {
+      state.posTables = state.posTables.filter(t => !t || String(t.storeId || '') !== String(targetId));
+    }
+
+    const remainingOwnerStores = (state.registeredMerchants || []).filter(m =>
+      m && (!effectiveOwner || String(m.ownerUserId || '') === String(effectiveOwner))
+    );
+
+    if (remainingOwnerStores.length > 0) {
+      const nextActive = remainingOwnerStores[0];
+      Object.assign(state.posStore, nextActive);
+      state.posStore.uid = nextActive.id;
+      state.posStore.merchantId = nextActive.id;
+      state.posStore.activeBranch = nextActive.id;
+      if (!state.isDemo && env?.KOSTKU_KV) {
+        const ops = [deleteMerchantStoreKeysFromKv(env, targetId)];
+        if (effectiveOwner) {
+          ops.push(saveMerchantListToKv(env, effectiveOwner, remainingOwnerStores));
+          ops.push(kvPutJson(env, `merchant:owner:${effectiveOwner}`, nextActive));
+        }
+        await Promise.all(ops);
+      }
+      return new Response(JSON.stringify({
+        success: true,
+        deletedLastStore: false,
+        message: `Warung "${targetStore.storeName || targetStore.name}" berhasil dihapus.`,
+        store: {
+          ...nextActive,
+          uid: nextActive.id,
+          merchantId: nextActive.id,
+          allOwnerStores: remainingOwnerStores.map(s => ({
+            id: s.id, merchantId: s.id, uid: s.id, name: s.storeName || s.name, storeName: s.storeName || s.name,
+            location: s.location || '', saldoNota: Number(s.saldoNota ?? 0), kuotaNota: Number(s.kuotaNota ?? 0)
+          }))
+        }
+      }), { headers: corsHeaders });
+    }
+
+    // Deleted the last remaining warung -> reset owner merchant fields & KV keys cleanly
+    if (state.posStore && String(state.posStore.merchantId || state.posStore.uid || '') === String(targetId)) {
+      Object.assign(state.posStore, {
+        uid: '',
+        merchantId: '',
+        activeBranch: '',
+        storeName: '',
+        name: '',
+        location: '',
+        address: '',
+        saldoNota: 0,
+        kuotaNota: 0,
+        isValidated: false
+      });
+    }
+    let ownerUser = null;
+    if (effectiveOwner) {
+      ownerUser = (state.edgeUsers || []).find(u => u && String(u.id) === String(effectiveOwner)) || null;
+      if (!ownerUser && !state.isDemo && env?.KOSTKU_KV) {
+        ownerUser = await findUserInKv(env, { id: effectiveOwner });
+        if (ownerUser) (state.edgeUsers = state.edgeUsers || []).push(ownerUser);
+      }
+      if (ownerUser) {
+        ownerUser.merchantId = '';
+        ownerUser.storeName = '';
+        ownerUser.umkmRegistered = false;
+      }
+    }
+    if (!state.isDemo && env?.KOSTKU_KV) {
+      const ops = [deleteMerchantStoreKeysFromKv(env, targetId)];
+      if (effectiveOwner) {
+        ops.push(saveMerchantListToKv(env, effectiveOwner, []));
+        ops.push(env.KOSTKU_KV.delete(`merchant:owner:${effectiveOwner}`).catch(() => {}));
+        if (ownerUser) ops.push(saveUserToKv(env, ownerUser));
+      }
+      await Promise.all(ops);
+    }
+
     return new Response(JSON.stringify({
       success: true,
-      message: `Ruko "${targetStore.storeName || targetStore.name}" berhasil dihapus.`,
+      deletedLastStore: true,
+      needsUmkmRegistration: true,
+      message: `Warung "${targetStore.storeName || targetStore.name}" berhasil dihapus permanen.`,
+      updatedUser: ownerUser ? stripSensitiveUser(ownerUser) : undefined,
       store: {
-        ...nextActive,
-        uid: nextActive.id,
-        merchantId: nextActive.id,
-        allOwnerStores: remainingOwnerStores.map(s => ({
-          id: s.id, merchantId: s.id, uid: s.id, name: s.storeName || s.name, storeName: s.storeName || s.name,
-          location: s.location || '', saldoNota: Number(s.saldoNota ?? 0), kuotaNota: Number(s.kuotaNota ?? 0)
-        }))
+        hasRegisteredStore: false,
+        needsUmkmRegistration: true,
+        storeName: '',
+        location: '',
+        address: '',
+        city: '',
+        phone: ownerUser?.phone || '',
+        isValidated: false,
+        saldoNota: 0,
+        kuotaNota: 0,
+        uid: null,
+        merchantId: null,
+        activeBranch: null,
+        allOwnerStores: [],
+        branches: []
       }
     }), { headers: corsHeaders });
   }
@@ -5435,8 +5651,8 @@ async function handlePosApi(request, path, method, url, state, env = null) {
       billingTier: isTier2 ? 'TIER_2_LOYALTY' : 'TIER_1_FLAT',
       loyaltyPoolId: isTier2 ? (body.loyaltyPoolId || 'POOL-DEFAULT') : null,
       customerDiscountEnabled: Boolean(body.customerDiscountEnabled || isTier2),
-      saldoNota: 100000,
-      kuotaNota: isTier2 ? 1000 : 4000,
+      saldoNota: 0,
+      kuotaNota: 0,
       notaFeeBearer: 'store',
       notaFeePerNotaIdr: isTier2 ? 100 : 25,
       activeBranch: storeId,
@@ -5491,10 +5707,198 @@ async function handlePosApi(request, path, method, url, state, env = null) {
 
     return new Response(JSON.stringify({
       success: true,
-      message: 'UMKM Mitra berhasil didaftarkan!',
+      message: 'UMKM Mitra berhasil didaftarkan! Silakan klaim kode saldo nota di Kasir.',
       store: newStore,
       updatedUser: ownerUser ? stripSensitiveUser(ownerUser) : undefined,
       products: (state.posProducts || []).filter(p => String(p?.storeId || '') === String(newStore.id))
+    }), { headers: corsHeaders });
+  }
+
+  if (path === '/claim-nota-code' && method === 'POST') {
+    const body = await request.json().catch(() => ({}));
+    const rawCode = String(body.code || '').trim().toUpperCase();
+    if (!rawCode) {
+      return new Response(JSON.stringify({ error: 'Kode klaim saldo nota wajib diisi.' }), { status: 400, headers: corsHeaders });
+    }
+
+    const rawOwnerInput = String(body.ownerUserId || body.ownerId || request.headers.get('x-user-id') || '').trim();
+    const resolvedOwnerId = rawOwnerInput ? await resolvePosOwnerId(state, env, rawOwnerInput) : '';
+    const explicitId = String(body.storeId || body.merchantId || body.uid || '').trim();
+    const targetId = explicitId || (state.isDemo ? String(state.posStore.merchantId || state.posStore.id || '').trim() : '');
+    state.registeredMerchants = state.registeredMerchants || [];
+
+    let targetM = targetId
+      ? state.registeredMerchants.find(m => m && (String(m.id) === targetId || String(m.uid || '') === targetId))
+      : null;
+    if (!targetM && !state.isDemo && targetId && env?.KOSTKU_KV) {
+      const kvById = await kvGetJson(env, `merchant:id:${targetId}`);
+      if (kvById?.id) {
+        targetM = kvById;
+        if (!state.registeredMerchants.some(x => x && String(x.id) === String(kvById.id))) {
+          state.registeredMerchants.push(kvById);
+        }
+      }
+    }
+    if (!targetM && resolvedOwnerId) {
+      if (!state.isDemo && env?.KOSTKU_KV) {
+        const kvList = await getOwnerMerchantsFromKv(env, resolvedOwnerId);
+        for (const item of kvList) {
+          if (item?.id && !state.registeredMerchants.some(x => x && String(x.id) === String(item.id))) {
+            state.registeredMerchants.push(item);
+          }
+        }
+      }
+      const ownedList = state.registeredMerchants.filter(m => m && String(m.ownerUserId || '') === resolvedOwnerId);
+      targetM = (targetId && ownedList.find(m => String(m.id) === targetId)) || ownedList[0] || null;
+    }
+
+    if (!targetM) {
+      return new Response(JSON.stringify({ error: 'Warung / toko kasir tidak ditemukan.' }), { status: 404, headers: corsHeaders });
+    }
+    if (!state.isDemo && resolvedOwnerId && targetM.ownerUserId && String(targetM.ownerUserId) !== resolvedOwnerId) {
+      return new Response(JSON.stringify({ error: 'Anda tidak memiliki akses ke warung ini.' }), { status: 403, headers: corsHeaders });
+    }
+
+    const effectiveOwnerId = resolvedOwnerId || String(targetM.ownerUserId || '').trim();
+    let ownerUser = null;
+    if (effectiveOwnerId) {
+      ownerUser = (state.edgeUsers || []).find(u => u && String(u.id) === effectiveOwnerId) || null;
+      if (!ownerUser && !state.isDemo && env?.KOSTKU_KV) {
+        ownerUser = await findUserInKv(env, { id: effectiveOwnerId });
+        if (ownerUser) (state.edgeUsers = state.edgeUsers || []).push(ownerUser);
+      }
+    }
+
+    targetM.claimedNotaCodes = Array.isArray(targetM.claimedNotaCodes) ? targetM.claimedNotaCodes : [];
+    if (targetM.claimedNotaCodes.includes(rawCode)) {
+      return new Response(JSON.stringify({ error: `Kode "${rawCode}" sudah pernah diklaim pada warung ini.` }), { status: 400, headers: corsHeaders });
+    }
+
+    const STARTER_PROMO_AMOUNTS = {
+      KOSTKU500: 12500,
+      KASIRBARU: 12500,
+      WARUNG50: 5000
+    };
+
+    let addedAmount = 0;
+    let claimLabel = '';
+    let isStarterCode = false;
+    let referrerUserToCredit = null;
+
+    // 1. Check env.NOTA_PROMO_CODES or KV custom promo key
+    let customPromo = null;
+    if (env?.NOTA_PROMO_CODES) {
+      try {
+        const parsedEnvCodes = typeof env.NOTA_PROMO_CODES === 'string'
+          ? JSON.parse(env.NOTA_PROMO_CODES)
+          : env.NOTA_PROMO_CODES;
+        const entry = parsedEnvCodes?.[rawCode];
+        if (typeof entry === 'number') customPromo = { amount: entry, label: `Kode Promo ${rawCode}` };
+        else if (entry && Number(entry.amount) > 0) customPromo = entry;
+      } catch (_) {}
+    }
+    if (!customPromo && !state.isDemo && env?.KOSTKU_KV) {
+      const kvPromo = await kvGetJson(env, `nota:promo:${rawCode}`);
+      if (kvPromo && kvPromo.isActive !== false && Number(kvPromo.amount) > 0) {
+        customPromo = kvPromo;
+      }
+    }
+
+    if (customPromo && Number(customPromo.amount) > 0) {
+      addedAmount = Math.round(Number(customPromo.amount));
+      claimLabel = customPromo.label || `Kode Promo ${rawCode}`;
+    } else if (STARTER_PROMO_AMOUNTS[rawCode]) {
+      if (targetM.starterNotaClaimed || ownerUser?.starterNotaClaimed) {
+        return new Response(JSON.stringify({ error: 'Kuota promo pembukaan warung sudah pernah diklaim untuk akun/warung ini.' }), { status: 400, headers: corsHeaders });
+      }
+      addedAmount = STARTER_PROMO_AMOUNTS[rawCode];
+      claimLabel = `Bonus Aktivasi Warung (${rawCode})`;
+      isStarterCode = true;
+    } else {
+      // 2. Check referrer user referral code in memory & KV
+      let refUser = (state.edgeUsers || []).find(
+        u => u && u.referralCode && String(u.referralCode).toUpperCase() === rawCode && rawCode !== 'KOSTKU-DEMO' && rawCode !== 'KOSTKU-XXXX'
+      ) || null;
+      if (!refUser && !state.isDemo && env?.KOSTKU_KV) {
+        const refMap = await kvGetJson(env, `user:ref:${rawCode}`);
+        if (refMap?.id) {
+          refUser = await findUserInKv(env, { id: refMap.id });
+          if (refUser && !(state.edgeUsers || []).some(u => u && String(u.id) === String(refUser.id))) {
+            (state.edgeUsers = state.edgeUsers || []).push(refUser);
+          }
+        }
+      }
+      if (!refUser) {
+        return new Response(JSON.stringify({ error: `Kode "${rawCode}" tidak valid atau belum terdaftar.` }), { status: 404, headers: corsHeaders });
+      }
+      if (effectiveOwnerId && String(refUser.id) === effectiveOwnerId) {
+        return new Response(JSON.stringify({ error: 'Dilarang mengklaim kode referral milik akun sendiri.' }), { status: 400, headers: corsHeaders });
+      }
+      if (targetM.referralBonusClaimed) {
+        return new Response(JSON.stringify({ error: 'Bonus referral sudah pernah diklaim untuk warung ini.' }), { status: 400, headers: corsHeaders });
+      }
+      addedAmount = 50000;
+      claimLabel = `Bonus Referral Mitra (${rawCode})`;
+      referrerUserToCredit = refUser;
+    }
+
+    const tier = resolveEdgeStoreTier(state, targetM.id);
+    const feePerNota = Math.max(1, Number(targetM.notaFeePerNotaIdr ?? tier.notaFeePerNotaIdr ?? 25));
+    const currentSaldo = Math.max(0, Number(targetM.saldoNota ?? 0));
+    const nextSaldo = currentSaldo + addedAmount;
+    const addedQuota = Math.floor(addedAmount / feePerNota);
+    const nextQuota = Math.floor(nextSaldo / feePerNota);
+
+    targetM.saldoNota = nextSaldo;
+    targetM.kuotaNota = nextQuota;
+    targetM.claimedNotaCodes.push(rawCode);
+    if (isStarterCode) {
+      targetM.starterNotaClaimed = true;
+      if (ownerUser) ownerUser.starterNotaClaimed = true;
+    }
+    if (referrerUserToCredit) {
+      targetM.referralBonusClaimed = true;
+      targetM.referredByCode = rawCode;
+      referrerUserToCredit.loyalty_points = (Number(referrerUserToCredit.loyalty_points) || 0) + 500;
+    }
+
+    targetM.notaHistory = Array.isArray(targetM.notaHistory) ? targetM.notaHistory : [];
+    targetM.notaHistory.unshift({
+      id: `NOTA-CLAIM-${Date.now()}`,
+      type: 'promo_code_claim',
+      code: rawCode,
+      amount: addedAmount,
+      addedNota: addedQuota,
+      balanceAfter: nextSaldo,
+      description: `${claimLabel} (+Rp ${addedAmount.toLocaleString('id-ID')} / +${addedQuota} lembar nota)`,
+      createdAt: new Date().toISOString()
+    });
+
+    syncEdgeStoreWallet(state, targetM.id, nextSaldo, nextQuota, feePerNota);
+    if (state.isDemo || !state.posStore?.merchantId || String(state.posStore.merchantId) === String(targetM.id)) {
+      state.posStore.saldoNota = nextSaldo;
+      state.posStore.kuotaNota = nextQuota;
+    }
+    if (!state.isDemo && env?.KOSTKU_KV) {
+      const saveOps = [saveMerchantToKv(env, targetM, true)];
+      if (isStarterCode && ownerUser) saveOps.push(saveUserToKv(env, ownerUser));
+      if (referrerUserToCredit) saveOps.push(saveUserToKv(env, referrerUserToCredit));
+      await Promise.all(saveOps);
+    }
+
+    return new Response(JSON.stringify({
+      success: true,
+      code: rawCode,
+      addedAmount,
+      addedQuota,
+      saldoNota: nextSaldo,
+      kuotaNota: nextQuota,
+      store: {
+        ...targetM,
+        uid: targetM.uid || targetM.id,
+        merchantId: targetM.id
+      },
+      message: `Berhasil klaim kode "${rawCode}"! +Rp ${addedAmount.toLocaleString('id-ID')} (+${addedQuota} kuota nota) ditambahkan.`
     }), { headers: corsHeaders });
   }
 

@@ -984,8 +984,8 @@ function createPosRouter({ getDB, writeDB, createTripayClosedTransaction, syncDe
           kasirOnly: false,
           isMitra: true,
           billingTier: 'TIER_1_FLAT',
-          saldoNota: 5000,
-          kuotaNota: 200,
+          saldoNota: 0,
+          kuotaNota: 0,
           notaFeeBearer: 'store',
           notaFeePerNotaIdr: 25,
           branches: [],
@@ -1189,19 +1189,9 @@ function createPosRouter({ getDB, writeDB, createTripayClosedTransaction, syncDe
       commissionOwner: 500,
       platformFee: 200,
       paymentMethods: ['cash', 'qris'],
-      saldoNota: 5000,
-      kuotaNota: 50,
-      notaHistory: [
-        {
-          id: `NOTA-WELCOME-${newStoreId}`,
-          type: 'welcome_quota',
-          amount: 5000,
-          addedNota: 50,
-          balanceAfter: 5000,
-          description: 'Bonus kuota selamat datang cabang baru (50 lembar nota @ Rp 100)',
-          createdAt: nowIso
-        }
-      ],
+      saldoNota: 0,
+      kuotaNota: 0,
+      notaHistory: [],
       isPosStore: true,
       isValidated: true,
       storeMode: resolvedStoreMode,
@@ -1217,7 +1207,7 @@ function createPosRouter({ getDB, writeDB, createTripayClosedTransaction, syncDe
       merchant_id: newStoreId,
       name: cleanName,
       whatsapp_number: cleanPhone,
-      available_balance: 5000,
+      available_balance: 0,
       held_promo_balance: 0,
       updated_at: nowIso
     };
@@ -1285,7 +1275,7 @@ function createPosRouter({ getDB, writeDB, createTripayClosedTransaction, syncDe
     });
   });
 
-  // Hapus / nonaktifkan toko cabang (minimal sisa 1 toko aktif)
+  // Hapus warung / toko cabang (mendukung penghapusan toko terakhir agar dapat reset ulang)
   router.delete('/stores/:id', (req, res) => {
     const targetId = String(req.params.id || '').trim();
     const db = getDB(req);
@@ -1293,59 +1283,122 @@ function createPosRouter({ getDB, writeDB, createTripayClosedTransaction, syncDe
     db.merchants = db.merchants || [];
 
     const currentId = db.settings.posStore?.merchantId || db.settings.posStore?.uid;
-    const currentMerchant = db.merchants.find(m => m && m.status !== 'deleted' && String(m.id) === String(currentId)) || db.merchants[0];
-    const requestedOwner = req.query.ownerId || req.user?.id || null;
-    const ownerStores = getOwnerStoresList(db, currentMerchant, requestedOwner);
-
-    if (ownerStores.length <= 1) {
-      return res.status(400).json({ error: 'Minimal 1 toko utama harus tetap aktif.' });
-    }
+    const requestedOwner = String(req.query.ownerId || req.user?.id || req.headers['x-user-id'] || '').trim();
 
     const target = db.merchants.find(m => m && m.status !== 'deleted' && String(m.id) === targetId);
     if (!target) {
-      return res.status(404).json({ error: 'Toko tidak ditemukan.' });
+      return res.status(404).json({ error: 'Toko / warung tidak ditemukan.' });
+    }
+    if (!req.isDemo && requestedOwner && target.ownerUserId && String(target.ownerUserId) !== requestedOwner) {
+      return res.status(403).json({ error: 'Anda tidak memiliki akses untuk menghapus warung ini.' });
     }
 
     target.status = 'deleted';
     target.deletedAt = new Date().toISOString();
+    if (db.merchant_wallets && db.merchant_wallets[targetId]) {
+      delete db.merchant_wallets[targetId];
+    }
 
-    let nextActive = currentMerchant;
-    if (String(currentId) === targetId) {
-      const remaining = ownerStores.filter(s => String(s.id) !== targetId);
-      nextActive = remaining.length > 0 ? db.merchants.find(m => String(m.id) === String(remaining[0].id)) : null;
-      if (nextActive) {
-        const nextSer = serializeOwnerStore(nextActive, db);
-        db.settings.posStore = {
-          uid: nextSer.id,
-          merchantId: nextSer.id,
-          storeName: nextSer.name,
-          category: nextSer.category,
-          location: nextSer.location,
-          address: nextSer.address,
-          city: nextSer.city,
-          phone: nextSer.phone,
-          mapsUrl: nextSer.mapsUrl,
-          latitude: nextSer.latitude,
-          longitude: nextSer.longitude,
-          saldoNota: nextSer.saldoNota,
-          kuotaNota: nextSer.kuotaNota,
-          loyaltyPoolId: nextSer.loyaltyPoolId,
-          loyaltyPoolName: nextSer.loyaltyPoolName,
-          billingTier: nextSer.billingTier,
-          notaFeePerNotaIdr: nextSer.notaFeePerNotaIdr,
-          isValidated: true,
-          updatedAt: new Date().toISOString()
-        };
+    const effectiveOwnerId = requestedOwner || String(target.ownerUserId || '').trim();
+    const remainingMerchants = db.merchants.filter(m =>
+      m && m.status !== 'deleted' && String(m.id) !== targetId && (
+        effectiveOwnerId
+          ? (String(m.ownerUserId || '') === effectiveOwnerId || String(m.posOwnerId || '') === effectiveOwnerId)
+          : true
+      )
+    );
+    const nextActive = remainingMerchants[0] || null;
+
+    if (nextActive) {
+      const nextSer = serializeOwnerStore(nextActive, db);
+      db.pos_user_active_store = db.pos_user_active_store || {};
+      if (effectiveOwnerId) db.pos_user_active_store[effectiveOwnerId] = nextSer.id;
+      db.settings.posStore = {
+        uid: nextSer.id,
+        merchantId: nextSer.id,
+        storeName: nextSer.name,
+        category: nextSer.category,
+        location: nextSer.location,
+        address: nextSer.address,
+        city: nextSer.city,
+        phone: nextSer.phone,
+        mapsUrl: nextSer.mapsUrl,
+        latitude: nextSer.latitude,
+        longitude: nextSer.longitude,
+        saldoNota: nextSer.saldoNota,
+        kuotaNota: nextSer.kuotaNota,
+        loyaltyPoolId: nextSer.loyaltyPoolId,
+        loyaltyPoolName: nextSer.loyaltyPoolName,
+        billingTier: nextSer.billingTier,
+        notaFeePerNotaIdr: nextSer.notaFeePerNotaIdr,
+        isValidated: true,
+        updatedAt: new Date().toISOString()
+      };
+      writeDB(db, req);
+      const activePayload = buildActiveStorePayload(db, nextActive, effectiveOwnerId || null);
+      return res.json({
+        success: true,
+        deletedLastStore: false,
+        message: `Warung "${target.storeName || target.name}" berhasil dihapus.`,
+        store: activePayload,
+        allOwnerStores: activePayload.allOwnerStores
+      });
+    }
+
+    // Deleted the user's last remaining warung -> clear active store and reset owner store flags
+    if (effectiveOwnerId && db.pos_user_active_store) {
+      delete db.pos_user_active_store[effectiveOwnerId];
+    }
+    let updatedUser = null;
+    if (effectiveOwnerId) {
+      const ownerUser = (db.users || []).find(u => u && String(u.id) === effectiveOwnerId);
+      if (ownerUser) {
+        ownerUser.merchantId = '';
+        ownerUser.storeName = '';
+        ownerUser.umkmRegistered = false;
+        updatedUser = { ...ownerUser };
+        delete updatedUser.password;
       }
+    }
+    if (String(currentId) === targetId) {
+      db.settings.posStore = {
+        uid: '',
+        merchantId: '',
+        storeName: '',
+        location: '',
+        address: '',
+        city: '',
+        phone: '',
+        saldoNota: 0,
+        kuotaNota: 0,
+        isValidated: false,
+        updatedAt: new Date().toISOString()
+      };
     }
 
     writeDB(db, req);
-    const activePayload = buildActiveStorePayload(db, nextActive, requestedOwner);
-    res.json({
+    return res.json({
       success: true,
-      message: `Toko "${target.name}" berhasil dihapus.`,
-      store: activePayload,
-      allOwnerStores: activePayload.allOwnerStores
+      deletedLastStore: true,
+      needsUmkmRegistration: true,
+      message: `Warung "${target.storeName || target.name}" berhasil dihapus permanen.`,
+      updatedUser,
+      store: {
+        uid: null,
+        merchantId: null,
+        storeName: '',
+        location: '',
+        address: '',
+        city: '',
+        phone: '',
+        isValidated: false,
+        hasRegisteredStore: false,
+        needsUmkmRegistration: true,
+        saldoNota: 0,
+        kuotaNota: 0,
+        allOwnerStores: []
+      },
+      allOwnerStores: []
     });
   });
 
@@ -2088,21 +2141,21 @@ function createPosRouter({ getDB, writeDB, createTripayClosedTransaction, syncDe
         commissionOwner: 500,
         platformFee: 200,
         paymentMethods: ['cash', 'qris'],
-        saldoNota: isPrimary && referralBonusEligible ? 50000 : 5000,
-        kuotaNota: isPrimary && referralBonusEligible ? 500 : 200,
-        notaHistory: [
-          {
-            id: `NOTA-WELCOME-${bId}`,
-            type: isPrimary && referralBonusEligible ? 'referral_welcome_500' : 'welcome_quota',
-            amount: isPrimary && referralBonusEligible ? 50000 : 5000,
-            addedNota: isPrimary && referralBonusEligible ? 500 : 200,
-            balanceAfter: isPrimary && referralBonusEligible ? 50000 : 5000,
-            description: isPrimary && referralBonusEligible
-              ? `Bonus Referral UMKM ${bName}: 500 Kuota Nota Kasir Gratis (Kode: ${cleanReferral})`
-              : `Bonus saldo nota pembukaan UMKM ${bName} (Cabang ${branchIdx}/${resolvedBranchCount})`,
-            createdAt: nowIso
-          }
-        ],
+        saldoNota: isPrimary && referralBonusEligible ? 50000 : 0,
+        kuotaNota: isPrimary && referralBonusEligible ? 500 : 0,
+        notaHistory: isPrimary && referralBonusEligible
+          ? [
+              {
+                id: `NOTA-WELCOME-${bId}`,
+                type: 'referral_welcome_500',
+                amount: 50000,
+                addedNota: 500,
+                balanceAfter: 50000,
+                description: `Bonus Referral UMKM ${bName}: 500 Kuota Nota Kasir Gratis (Kode: ${cleanReferral})`,
+                createdAt: nowIso
+              }
+            ]
+          : [],
         products: validMenus.map((m, idx) => ({
           id: `prod-umkm-${Date.now()}-${branchIdx}-${idx}`,
           name: m.name,
@@ -2269,6 +2322,153 @@ function createPosRouter({ getDB, writeDB, createTripayClosedTransaction, syncDe
       allOwnerStores: activePayload.allOwnerStores,
       products: createdPrimaryProducts,
       updatedUser: safeUpdatedUser
+    });
+  });
+
+  // ── 0B-2. KLAIM KODE SALDO NOTA (PROMO / STARTER / REFERRAL) ────────────
+  router.post('/claim-nota-code', (req, res) => {
+    const rawCode = String(req.body?.code || '').trim().toUpperCase();
+    const targetStoreId = String(req.body?.storeId || req.body?.merchantId || '').trim();
+    const rawOwnerId = String(req.body?.ownerUserId || req.body?.ownerId || req.headers['x-user-id'] || '').trim();
+
+    if (!rawCode) {
+      return res.status(400).json({ error: 'Kode klaim saldo nota wajib diisi.' });
+    }
+
+    const db = getDB(req);
+    ensurePosCollections(db);
+    db.merchants = db.merchants || [];
+    db.merchant_wallets = db.merchant_wallets || {};
+
+    let targetMerchant = targetStoreId
+      ? db.merchants.find(m => m && m.status !== 'deleted' && String(m.id) === targetStoreId)
+      : null;
+    if (!targetMerchant && rawOwnerId) {
+      const owned = getDirectOwnerStores(db, rawOwnerId).stores;
+      targetMerchant = (targetStoreId && owned.find(m => String(m.id) === targetStoreId)) || owned[0] || null;
+    }
+    if (!targetMerchant && req.isDemo) {
+      const fallbackId = db.settings.posStore?.merchantId || db.settings.posStore?.uid;
+      targetMerchant = db.merchants.find(m => m && m.status !== 'deleted' && String(m.id) === String(fallbackId)) || db.merchants[0];
+    }
+
+    if (!targetMerchant) {
+      return res.status(404).json({ error: 'Warung / toko kasir tidak ditemukan.' });
+    }
+    if (!req.isDemo && rawOwnerId && targetMerchant.ownerUserId && String(targetMerchant.ownerUserId) !== rawOwnerId) {
+      return res.status(403).json({ error: 'Anda tidak memiliki akses ke toko ini.' });
+    }
+
+    const effectiveOwnerId = rawOwnerId || String(targetMerchant.ownerUserId || '').trim();
+    const ownerUser = effectiveOwnerId
+      ? (db.users || []).find(u => u && String(u.id) === effectiveOwnerId)
+      : null;
+
+    targetMerchant.claimedNotaCodes = Array.isArray(targetMerchant.claimedNotaCodes) ? targetMerchant.claimedNotaCodes : [];
+    if (targetMerchant.claimedNotaCodes.includes(rawCode)) {
+      return res.status(400).json({ error: `Kode "${rawCode}" sudah pernah diklaim pada warung ini.` });
+    }
+
+    const STARTER_PROMO_AMOUNTS = {
+      KOSTKU500: 12500,
+      KASIRBARU: 12500,
+      WARUNG50: 5000
+    };
+
+    let addedAmount = 0;
+    let claimLabel = '';
+    let isStarterCode = false;
+    let referrerUserToCredit = null;
+
+    const customCodeEntry = Array.isArray(db.nota_promo_codes)
+      ? db.nota_promo_codes.find(c => c && c.isActive !== false && String(c.code || '').toUpperCase() === rawCode)
+      : null;
+
+    if (customCodeEntry && Number(customCodeEntry.amount) > 0) {
+      addedAmount = Math.round(Number(customCodeEntry.amount));
+      claimLabel = customCodeEntry.label || `Kode Promo ${rawCode}`;
+    } else if (STARTER_PROMO_AMOUNTS[rawCode]) {
+      const starterAlreadyUsed = Boolean(targetMerchant.starterNotaClaimed || ownerUser?.starterNotaClaimed);
+      if (starterAlreadyUsed) {
+        return res.status(400).json({ error: 'Kuota promo pembukaan warung sudah pernah diklaim untuk akun/toko ini.' });
+      }
+      addedAmount = STARTER_PROMO_AMOUNTS[rawCode];
+      claimLabel = `Bonus Aktivasi Warung (${rawCode})`;
+      isStarterCode = true;
+    } else {
+      const refCandidate = (db.users || []).find(
+        u => u && u.referralCode && String(u.referralCode).toUpperCase() === rawCode
+      );
+      if (!refCandidate) {
+        return res.status(404).json({ error: `Kode "${rawCode}" tidak valid atau belum terdaftar.` });
+      }
+      if (effectiveOwnerId && String(refCandidate.id) === effectiveOwnerId) {
+        return res.status(400).json({ error: 'Dilarang mengklaim kode referral milik akun sendiri.' });
+      }
+      if (targetMerchant.referralBonusClaimed) {
+        return res.status(400).json({ error: 'Bonus referral sudah pernah diklaim untuk toko ini.' });
+      }
+      addedAmount = 50000;
+      claimLabel = `Bonus Referral Mitra (${rawCode})`;
+      referrerUserToCredit = refCandidate;
+    }
+
+    const billingProfile = getStoreBillingProfile(db, targetMerchant);
+    const feePerNota = Math.max(1, Number(billingProfile.notaFeeIdr || 25));
+    const currentSaldo = Math.max(0, Number(targetMerchant.saldoNota ?? 0));
+    const nextSaldo = currentSaldo + addedAmount;
+    const addedQuota = Math.floor(addedAmount / feePerNota);
+    const nextQuota = Math.floor(nextSaldo / feePerNota);
+
+    targetMerchant.saldoNota = nextSaldo;
+    targetMerchant.kuotaNota = nextQuota;
+    targetMerchant.claimedNotaCodes.push(rawCode);
+    if (isStarterCode) {
+      targetMerchant.starterNotaClaimed = true;
+      if (ownerUser) ownerUser.starterNotaClaimed = true;
+    }
+    if (referrerUserToCredit) {
+      targetMerchant.referralBonusClaimed = true;
+      targetMerchant.referredByCode = rawCode;
+      referrerUserToCredit.loyalty_points = (Number(referrerUserToCredit.loyalty_points) || 0) + 500;
+    }
+
+    const nowIso = new Date().toISOString();
+    targetMerchant.notaHistory = Array.isArray(targetMerchant.notaHistory) ? targetMerchant.notaHistory : [];
+    targetMerchant.notaHistory.unshift({
+      id: `NOTA-CLAIM-${Date.now()}`,
+      type: 'promo_code_claim',
+      code: rawCode,
+      amount: addedAmount,
+      addedNota: addedQuota,
+      balanceAfter: nextSaldo,
+      description: `${claimLabel} (+Rp ${addedAmount.toLocaleString('id-ID')} / +${addedQuota} lembar nota)`,
+      createdAt: nowIso
+    });
+
+    db.merchant_wallets[targetMerchant.id] = {
+      ...(db.merchant_wallets[targetMerchant.id] || {}),
+      merchant_id: targetMerchant.id,
+      name: targetMerchant.storeName || targetMerchant.name,
+      available_balance: nextSaldo,
+      updated_at: nowIso
+    };
+    if (db.settings?.posStore && String(db.settings.posStore.merchantId || db.settings.posStore.uid || '') === String(targetMerchant.id)) {
+      db.settings.posStore.saldoNota = nextSaldo;
+      db.settings.posStore.kuotaNota = nextQuota;
+    }
+
+    writeDB(db, req);
+    const activePayload = buildActiveStorePayload(db, targetMerchant, effectiveOwnerId || null);
+    res.json({
+      success: true,
+      code: rawCode,
+      addedAmount,
+      addedQuota,
+      saldoNota: nextSaldo,
+      kuotaNota: nextQuota,
+      store: activePayload,
+      message: `Berhasil klaim kode "${rawCode}"! +Rp ${addedAmount.toLocaleString('id-ID')} (+${addedQuota} kuota nota) ditambahkan.`
     });
   });
 

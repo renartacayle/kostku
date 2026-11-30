@@ -302,6 +302,13 @@ export const apiExchangeHandoff = (token) => {
   });
 };
 
+export const apiDeleteAccount = ({ id, email, confirmText = 'HAPUS' } = {}) => {
+  return request('/user/account', {
+    method: 'DELETE',
+    body: JSON.stringify({ id, email, confirmEmail: email, confirmText })
+  });
+};
+
 export const apiGetGoogleClientId = () => {
   return request('/config/google-client-id');
 };
