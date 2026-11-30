@@ -788,181 +788,249 @@ const Register = ({ onLogin }) => {
       background: 'radial-gradient(circle at 50% 10%, rgba(37, 99, 235, 0.15) 0%, var(--bg-main) 70%)',
       padding: 'clamp(1rem, 3.5vw, 2.25rem) clamp(0.65rem, 2.5vw, 1rem)'
     }}>
-      <div className="card glass-panel animate-fade-in" style={{
-        maxWidth: '560px',
-        width: '100%',
-        padding: 'clamp(1.1rem, 3.5vw, 2rem) clamp(0.95rem, 3.5vw, 1.85rem)',
-        border: '1px solid var(--border-light)',
-        boxShadow: '0 20px 50px rgba(0, 0, 0, 0.4)',
-        borderRadius: '20px',
-        minWidth: 0,
-        boxSizing: 'border-box'
-      }}>
-        
-        {/* Top Back & Cancel Bar */}
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem' }}>
-          <button
-            type="button"
-            onClick={() => {
-              if (window.history.length > 1) {
-                navigate(-1);
-              } else {
-                navigate('/');
-              }
-            }}
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '6px',
-              padding: '6px 14px',
-              borderRadius: '10px',
-              background: isLight ? '#f1f5f9' : 'rgba(255, 255, 255, 0.05)',
-              border: isLight ? '1px solid #cbd5e1' : '1px solid rgba(255, 255, 255, 0.1)',
-              color: isLight ? '#1e293b' : '#cbd5e1',
-              fontSize: '0.82rem',
-              fontWeight: 600,
-              cursor: 'pointer',
-              transition: 'all 0.2s'
-            }}
-            onMouseOver={e => {
-              e.currentTarget.style.color = isLight ? '#0f172a' : '#ffffff';
-              e.currentTarget.style.background = isLight ? '#e2e8f0' : 'rgba(255, 255, 255, 0.1)';
-            }}
-            onMouseOut={e => {
-              e.currentTarget.style.color = isLight ? '#1e293b' : '#cbd5e1';
-              e.currentTarget.style.background = isLight ? '#f1f5f9' : 'rgba(255, 255, 255, 0.05)';
-            }}
-            title="Kembali ke halaman sebelumnya"
-          >
-            <ArrowLeft size={15} />
-            <span>Kembali</span>
-          </button>
+      <div
+        className={`auth-panel-static animate-fade-in register-split-shell ${step === 'form' ? 'register-split-shell--wide' : ''}`}
+        style={{
+          padding: step === 'form' ? 0 : 'clamp(1.1rem, 3.5vw, 2rem) clamp(0.95rem, 3.5vw, 1.85rem)',
+          border: '1px solid var(--border-light)',
+          minWidth: 0,
+          boxSizing: 'border-box',
+          overflow: 'hidden'
+        }}
+      >
+        <div className={step === 'form' ? 'register-split-layout' : ''}>
+          <div className={step === 'form' ? 'register-brand-aside' : ''}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: step === 'form' ? '1.15rem' : '0' }}>
+              {/* Top Back & Cancel Bar */}
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: step === 'form' ? '0.25rem' : '1.25rem' }}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (window.history.length > 1) {
+                      navigate(-1);
+                    } else {
+                      navigate('/');
+                    }
+                  }}
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '6px',
+                    padding: '6px 14px',
+                    borderRadius: '10px',
+                    background: isLight ? '#ffffff' : 'rgba(255, 255, 255, 0.05)',
+                    border: isLight ? '1px solid #cbd5e1' : '1px solid rgba(255, 255, 255, 0.1)',
+                    color: isLight ? '#1e293b' : '#cbd5e1',
+                    fontSize: '0.82rem',
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                    transition: 'all 0.2s'
+                  }}
+                  onMouseOver={e => {
+                    e.currentTarget.style.color = isLight ? '#0f172a' : '#ffffff';
+                    e.currentTarget.style.background = isLight ? '#e2e8f0' : 'rgba(255, 255, 255, 0.1)';
+                  }}
+                  onMouseOut={e => {
+                    e.currentTarget.style.color = isLight ? '#1e293b' : '#cbd5e1';
+                    e.currentTarget.style.background = isLight ? '#ffffff' : 'rgba(255, 255, 255, 0.05)';
+                  }}
+                  title="Kembali ke halaman sebelumnya"
+                >
+                  <ArrowLeft size={15} />
+                  <span>Kembali</span>
+                </button>
 
-          <Link
-            to="/"
-            style={{
-              fontSize: '0.8rem',
-              color: isLight ? '#64748b' : '#94a3b8',
-              textDecoration: 'none',
-              fontWeight: 500,
-              transition: 'color 0.2s'
-            }}
-            onMouseOver={e => e.currentTarget.style.color = isLight ? '#0f172a' : '#f1f5f9'}
-            onMouseOut={e => e.currentTarget.style.color = isLight ? '#64748b' : '#94a3b8'}
-            title="Batalkan registrasi dan kembali ke beranda"
-          >
-            Batal
-          </Link>
-        </div>
+                <Link
+                  to="/"
+                  className={step === 'form' ? 'register-mobile-only-block' : ''}
+                  style={{
+                    fontSize: '0.8rem',
+                    color: isLight ? '#64748b' : '#94a3b8',
+                    textDecoration: 'none',
+                    fontWeight: 500,
+                    transition: 'color 0.2s'
+                  }}
+                  onMouseOver={e => e.currentTarget.style.color = isLight ? '#0f172a' : '#f1f5f9'}
+                  onMouseOut={e => e.currentTarget.style.color = isLight ? '#64748b' : '#94a3b8'}
+                  title="Batalkan registrasi dan kembali ke beranda"
+                >
+                  Batal
+                </Link>
+              </div>
 
-        {/* Header */}
-        <div style={{ textAlign: 'center', marginBottom: '1.75rem' }}>
-          <img 
-            src="/logo.png" 
-            alt="Logo KostKu" 
-            style={{
-              width: 64,
-              height: 64,
-              borderRadius: 20,
-              objectFit: 'contain',
-              marginBottom: '1rem',
-              boxShadow: 'var(--shadow-glow)'
-            }} 
-          />
-          <h1 style={{ margin: '0 0 6px 0', fontSize: 'clamp(1.35rem, 4.5vw, 1.75rem)', fontWeight: 800 }}>
-            Daftar Akun KostKu
-          </h1>
-          <p style={{ color: 'var(--text-secondary)', margin: 0, fontSize: '0.88rem' }}>
-            Verifikasi instan via Email OTP &amp; Cloudflare Turnstile (Anti-Bot Tanpa Captcha).
-          </p>
-        </div>
+              {/* Header */}
+              <div style={{ textAlign: step === 'form' ? 'left' : 'center', marginBottom: step === 'form' ? '0.25rem' : '1.5rem' }}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: step === 'form' ? 'flex-start' : 'center', gap: '12px', marginBottom: '0.65rem' }}>
+                  <img 
+                    src="/logo.png" 
+                    alt="Logo KostKu" 
+                    style={{
+                      width: step === 'form' ? 48 : 60,
+                      height: step === 'form' ? 48 : 60,
+                      borderRadius: step === 'form' ? 14 : 18,
+                      objectFit: 'contain',
+                      boxShadow: 'var(--shadow-glow)',
+                      flexShrink: 0
+                    }} 
+                  />
+                  {step === 'form' && (
+                    <div>
+                      <div style={{ fontSize: '0.7rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: isLight ? '#2563eb' : '#60a5fa' }}>
+                        Platform Terverifikasi
+                      </div>
+                      <h1 style={{ margin: 0, fontSize: 'clamp(1.3rem, 2.5vw, 1.55rem)', fontWeight: 800, lineHeight: 1.2 }}>
+                        Daftar Akun KostKu
+                      </h1>
+                    </div>
+                  )}
+                </div>
+                {step !== 'form' && (
+                  <h1 style={{ margin: '0 0 6px 0', fontSize: 'clamp(1.35rem, 4.5vw, 1.7rem)', fontWeight: 800 }}>
+                    Daftar Akun KostKu
+                  </h1>
+                )}
+                <p style={{ color: 'var(--text-secondary)', margin: 0, fontSize: '0.84rem', lineHeight: 1.5 }}>
+                  Verifikasi instan via Email OTP &amp; Cloudflare Turnstile (Anti-Bot Tanpa Captcha).
+                </p>
+              </div>
 
-        {/* Program Jaminan & Fitur "Pelindung KostKu" Banner */}
-        <div style={{
-          background: isLight 
-            ? 'linear-gradient(135deg, rgba(16, 185, 129, 0.1) 0%, rgba(37, 99, 235, 0.08) 100%)' 
-            : 'linear-gradient(135deg, rgba(16, 185, 129, 0.18) 0%, rgba(37, 99, 235, 0.15) 100%)',
-          border: isLight ? '1.5px solid rgba(16, 185, 129, 0.35)' : '1px solid rgba(16, 185, 129, 0.4)',
-          borderRadius: '16px',
-          padding: '14px 16px',
-          marginBottom: '1.5rem',
-          boxShadow: isLight ? '0 4px 15px rgba(16, 185, 129, 0.1)' : '0 4px 20px rgba(0, 0, 0, 0.25)'
-        }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '6px' }}>
-            <div style={{
-              width: '26px',
-              height: '26px',
-              borderRadius: '8px',
-              background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              color: '#ffffff',
-              boxShadow: '0 2px 6px rgba(16, 185, 129, 0.35)',
-              flexShrink: 0
-            }}>
-              <ShieldCheck size={16} />
+              {/* Program Jaminan & Fitur "Pelindung KostKu" Banner */}
+              <div style={{
+                background: isLight 
+                  ? 'linear-gradient(135deg, rgba(16, 185, 129, 0.08) 0%, rgba(37, 99, 235, 0.05) 100%)' 
+                  : 'linear-gradient(135deg, rgba(16, 185, 129, 0.14) 0%, rgba(37, 99, 235, 0.12) 100%)',
+                border: isLight ? '1px solid rgba(16, 185, 129, 0.28)' : '1px solid rgba(16, 185, 129, 0.32)',
+                borderRadius: '14px',
+                padding: '12px 14px',
+                marginBottom: step === 'form' ? 0 : '1.25rem'
+              }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
+                  <div style={{
+                    width: '24px',
+                    height: '24px',
+                    borderRadius: '7px',
+                    background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    color: '#ffffff',
+                    flexShrink: 0
+                  }}>
+                    <ShieldCheck size={14} />
+                  </div>
+                  <strong style={{ color: isLight ? '#065f46' : '#6ee7b7', fontSize: '0.84rem' }}>
+                    Program Pelindung KostKu
+                  </strong>
+                </div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', fontSize: '0.75rem', color: 'var(--text-secondary)', lineHeight: 1.4 }}>
+                  <div style={{ display: 'flex', alignItems: 'flex-start', gap: '7px' }}>
+                    <Check size={13} color="#10b981" style={{ marginTop: '2px', flexShrink: 0 }} />
+                    <span><strong>Owner Kost:</strong> Uang sewa aman &amp; anti-penunggak</span>
+                  </div>
+                  <div style={{ display: 'flex', alignItems: 'flex-start', gap: '7px' }}>
+                    <Check size={13} color="#10b981" style={{ marginTop: '2px', flexShrink: 0 }} />
+                    <span><strong>Bisnis Mitra:</strong> Anti-fake order &amp; kasir tercatat</span>
+                  </div>
+                  <div style={{ display: 'flex', alignItems: 'flex-start', gap: '7px' }}>
+                    <Check size={13} color="#10b981" style={{ marginTop: '2px', flexShrink: 0 }} />
+                    <span><strong>Karyawan:</strong> Akun Gmail &amp; jam kerja sah</span>
+                  </div>
+                  <div style={{ display: 'flex', alignItems: 'flex-start', gap: '7px' }}>
+                    <Check size={13} color="#10b981" style={{ marginTop: '2px', flexShrink: 0 }} />
+                    <span><strong>Penghuni:</strong> Garansi 100% anti-kost fiktif</span>
+                  </div>
+                </div>
+              </div>
             </div>
-            <strong style={{ color: isLight ? '#065f46' : '#6ee7b7', fontSize: '0.88rem' }}>
-              Dilindungi oleh Program Pelindung KostKu
-            </strong>
+
+            {step === 'form' && (
+              <div className="register-desktop-only-block" style={{ flexDirection: 'column', gap: '0.75rem', paddingTop: '1rem', borderTop: '1px solid var(--border-color)' }}>
+                <div style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
+                  Sudah memiliki akun terdaftar?{' '}
+                  <Link to={`/login${location.search || ''}`} style={{ color: isLight ? '#2563eb' : '#60a5fa', fontWeight: 700, textDecoration: 'none' }}>
+                    Masuk di sini
+                  </Link>
+                </div>
+                <div style={{
+                  fontSize: '0.74rem',
+                  color: isLight ? '#64748b' : '#94a3b8',
+                  display: 'flex',
+                  alignItems: 'center',
+                  flexWrap: 'wrap',
+                  gap: '10px'
+                }}>
+                  <button 
+                    type="button" 
+                    onClick={() => setShowTermsModal(true)}
+                    style={{ background: 'none', border: 'none', padding: 0, color: 'inherit', cursor: 'pointer', fontWeight: 600, fontSize: '0.74rem' }}
+                  >
+                    Syarat &amp; Ketentuan
+                  </button>
+                  <span>•</span>
+                  <Link to="/kebijakan-privasi" style={{ color: 'inherit', textDecoration: 'none', fontWeight: 600 }}>
+                    Kebijakan Privasi
+                  </Link>
+                  <span>•</span>
+                  <Link to="/tentang-kami" style={{ color: 'inherit', textDecoration: 'none', fontWeight: 600 }}>
+                    Tentang Kami
+                  </Link>
+                </div>
+              </div>
+            )}
           </div>
-          <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
-            Setiap akun terdaftar otomatis tercakup dalam jaminan keamanan resmi platform:
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px', marginTop: '8px', fontSize: '0.74rem' }}>
-              <div style={{ background: isLight ? '#ffffff' : 'rgba(0, 0, 0, 0.25)', padding: '6px 8px', borderRadius: '8px', border: '1px solid var(--border-color)' }}>
-                <strong>Owner Kost:</strong> Uang sewa aman &amp; anti-penunggak
-              </div>
-              <div style={{ background: isLight ? '#ffffff' : 'rgba(0, 0, 0, 0.25)', padding: '6px 8px', borderRadius: '8px', border: '1px solid var(--border-color)' }}>
-                <strong>Bisnis Mitra:</strong> Anti-fake order &amp; kasir tercatat
-              </div>
-              <div style={{ background: isLight ? '#ffffff' : 'rgba(0, 0, 0, 0.25)', padding: '6px 8px', borderRadius: '8px', border: '1px solid var(--border-color)' }}>
-                <strong>Karyawan:</strong> Akun Gmail &amp; jam kerja sah
-              </div>
-              <div style={{ background: isLight ? '#ffffff' : 'rgba(0, 0, 0, 0.25)', padding: '6px 8px', borderRadius: '8px', border: '1px solid var(--border-color)' }}>
-                <strong>Penghuni:</strong> Garansi 100% anti-kost fiktif
-              </div>
-            </div>
-          </div>
-        </div>
 
         {step === 'form' && (
-          <>
+          <div className="register-form-main">
+            {/* Desktop Top Bar */}
+            <div className="register-desktop-only-block" style={{ justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem', paddingBottom: '0.75rem', borderBottom: '1px solid var(--border-color)' }}>
+              <span style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-muted)' }}>
+                Lengkapi Pendaftaran Akun Baru
+              </span>
+              <Link
+                to="/"
+                style={{
+                  fontSize: '0.8rem',
+                  color: isLight ? '#64748b' : '#94a3b8',
+                  textDecoration: 'none',
+                  fontWeight: 600
+                }}
+                title="Batalkan registrasi dan kembali ke beranda"
+              >
+                Batal
+              </Link>
+            </div>
+
             {/* ═════════════════════════════════════════════════════
                 PILIHAN PERAN AKUN: PEMILIK KOST vs PEMILIK BISNIS vs KARYAWAN vs PENGHUNI
                 ═════════════════════════════════════════════════════ */}
-            <div style={{ marginBottom: '1.25rem' }}>
+            <div style={{ marginBottom: '1.15rem' }}>
               <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 700, color: 'var(--text-primary)', marginBottom: '8px' }}>
                 Pilih Tipe Akun Anda <span style={{ color: '#ef4444' }}>*</span>
               </label>
-              <div style={{
-                display: 'grid',
-                gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
-                gap: '8px'
-              }}>
+              <div className="register-role-grid">
                 {/* 1. Pemilik Kost (Owner) */}
                 <div 
                   onClick={() => setSelectedRole('owner')}
                   style={{
-                    padding: '12px 6px',
-                    borderRadius: '14px',
+                    padding: '11px 8px',
+                    borderRadius: '12px',
                     cursor: 'pointer',
                     textAlign: 'center',
                     border: selectedRole === 'owner' 
-                      ? '2px solid #3b82f6' 
+                      ? '2px solid #2563eb' 
                       : (isLight ? '1px solid #cbd5e1' : '1px solid rgba(255, 255, 255, 0.1)'),
                     background: selectedRole === 'owner' 
-                      ? (isLight ? '#eff6ff' : 'rgba(59, 130, 246, 0.18)') 
+                      ? (isLight ? '#eff6ff' : 'rgba(59, 130, 246, 0.16)') 
                       : (isLight ? '#f8fafc' : 'rgba(255, 255, 255, 0.03)'),
-                    boxShadow: selectedRole === 'owner' ? '0 4px 15px rgba(59, 130, 246, 0.25)' : 'none',
+                    boxShadow: selectedRole === 'owner' ? '0 2px 8px rgba(37, 99, 235, 0.14)' : 'none',
                     transition: 'all 0.2s'
                   }}
                 >
-                  <div style={{ marginBottom: '4px', display: 'flex', justifyContent: 'center', color: selectedRole === 'owner' ? '#3b82f6' : 'var(--text-secondary)' }}><Building2 size={22} /></div>
-                  <div style={{ fontSize: '0.82rem', fontWeight: 700, color: selectedRole === 'owner' ? '#3b82f6' : 'var(--text-primary)' }}>
+                  <div style={{ marginBottom: '4px', display: 'flex', justifyContent: 'center', color: selectedRole === 'owner' ? (isLight ? '#1d4ed8' : '#60a5fa') : 'var(--text-secondary)' }}><Building2 size={20} /></div>
+                  <div style={{ fontSize: '0.8rem', fontWeight: 700, color: selectedRole === 'owner' ? (isLight ? '#1d4ed8' : '#60a5fa') : 'var(--text-primary)' }}>
                     Pemilik Kost
                   </div>
-                  <div style={{ fontSize: '0.66rem', color: 'var(--text-muted)', marginTop: '2px' }}>
+                  <div style={{ fontSize: '0.65rem', color: 'var(--text-muted)', marginTop: '2px' }}>
                     Properti &amp; Kamar
                   </div>
                 </div>
@@ -971,25 +1039,25 @@ const Register = ({ onLogin }) => {
                 <div 
                   onClick={() => setSelectedRole('mitra')}
                   style={{
-                    padding: '12px 6px',
-                    borderRadius: '14px',
+                    padding: '11px 8px',
+                    borderRadius: '12px',
                     cursor: 'pointer',
                     textAlign: 'center',
                     border: selectedRole === 'mitra' 
-                      ? '2px solid #f59e0b' 
+                      ? `2px solid ${isLight ? '#d97706' : '#f59e0b'}` 
                       : (isLight ? '1px solid #cbd5e1' : '1px solid rgba(255, 255, 255, 0.1)'),
                     background: selectedRole === 'mitra' 
-                      ? (isLight ? '#fffbeb' : 'rgba(245, 158, 11, 0.18)') 
+                      ? (isLight ? '#fffbeb' : 'rgba(245, 158, 11, 0.16)') 
                       : (isLight ? '#f8fafc' : 'rgba(255, 255, 255, 0.03)'),
-                    boxShadow: selectedRole === 'mitra' ? '0 4px 15px rgba(245, 158, 11, 0.25)' : 'none',
+                    boxShadow: selectedRole === 'mitra' ? '0 2px 8px rgba(217, 119, 6, 0.14)' : 'none',
                     transition: 'all 0.2s'
                   }}
                 >
-                  <div style={{ marginBottom: '4px', display: 'flex', justifyContent: 'center', color: selectedRole === 'mitra' ? (isLight ? '#b45309' : '#f59e0b') : 'var(--text-secondary)' }}><Store size={22} /></div>
-                  <div style={{ fontSize: '0.82rem', fontWeight: 700, color: selectedRole === 'mitra' ? (isLight ? '#b45309' : '#f59e0b') : 'var(--text-primary)' }}>
+                  <div style={{ marginBottom: '4px', display: 'flex', justifyContent: 'center', color: selectedRole === 'mitra' ? (isLight ? '#b45309' : '#f59e0b') : 'var(--text-secondary)' }}><Store size={20} /></div>
+                  <div style={{ fontSize: '0.8rem', fontWeight: 700, color: selectedRole === 'mitra' ? (isLight ? '#b45309' : '#f59e0b') : 'var(--text-primary)' }}>
                     Pemilik Bisnis
                   </div>
-                  <div style={{ fontSize: '0.66rem', color: 'var(--text-muted)', marginTop: '2px' }}>
+                  <div style={{ fontSize: '0.65rem', color: 'var(--text-muted)', marginTop: '2px' }}>
                     Kantin, Cafe &amp; Toko
                   </div>
                 </div>
@@ -998,25 +1066,25 @@ const Register = ({ onLogin }) => {
                 <div 
                   onClick={() => setSelectedRole('staff')}
                   style={{
-                    padding: '12px 6px',
-                    borderRadius: '14px',
+                    padding: '11px 8px',
+                    borderRadius: '12px',
                     cursor: 'pointer',
                     textAlign: 'center',
                     border: selectedRole === 'staff' 
-                      ? '2px solid #10b981' 
+                      ? '2px solid #059669' 
                       : (isLight ? '1px solid #cbd5e1' : '1px solid rgba(255, 255, 255, 0.1)'),
                     background: selectedRole === 'staff' 
-                      ? (isLight ? '#f0fdf4' : 'rgba(16, 185, 129, 0.18)') 
+                      ? (isLight ? '#f0fdf4' : 'rgba(16, 185, 129, 0.16)') 
                       : (isLight ? '#f8fafc' : 'rgba(255, 255, 255, 0.03)'),
-                    boxShadow: selectedRole === 'staff' ? '0 4px 15px rgba(16, 185, 129, 0.25)' : 'none',
+                    boxShadow: selectedRole === 'staff' ? '0 2px 8px rgba(5, 150, 105, 0.14)' : 'none',
                     transition: 'all 0.2s'
                   }}
                 >
-                  <div style={{ marginBottom: '4px', display: 'flex', justifyContent: 'center', color: selectedRole === 'staff' ? '#10b981' : 'var(--text-secondary)' }}><Briefcase size={22} /></div>
-                  <div style={{ fontSize: '0.82rem', fontWeight: 700, color: selectedRole === 'staff' ? '#10b981' : 'var(--text-primary)' }}>
+                  <div style={{ marginBottom: '4px', display: 'flex', justifyContent: 'center', color: selectedRole === 'staff' ? (isLight ? '#047857' : '#34d399') : 'var(--text-secondary)' }}><Briefcase size={20} /></div>
+                  <div style={{ fontSize: '0.8rem', fontWeight: 700, color: selectedRole === 'staff' ? (isLight ? '#047857' : '#34d399') : 'var(--text-primary)' }}>
                     Karyawan
                   </div>
-                  <div style={{ fontSize: '0.66rem', color: 'var(--text-muted)', marginTop: '2px' }}>
+                  <div style={{ fontSize: '0.65rem', color: 'var(--text-muted)', marginTop: '2px' }}>
                     Staf Operasional
                   </div>
                 </div>
@@ -1025,25 +1093,25 @@ const Register = ({ onLogin }) => {
                 <div 
                   onClick={() => setSelectedRole('user')}
                   style={{
-                    padding: '12px 6px',
-                    borderRadius: '14px',
+                    padding: '11px 8px',
+                    borderRadius: '12px',
                     cursor: 'pointer',
                     textAlign: 'center',
                     border: selectedRole === 'user' 
-                      ? '2px solid #8b5cf6' 
+                      ? '2px solid #7c3aed' 
                       : (isLight ? '1px solid #cbd5e1' : '1px solid rgba(255, 255, 255, 0.1)'),
                     background: selectedRole === 'user' 
-                      ? (isLight ? '#f5f3ff' : 'rgba(139, 92, 246, 0.18)') 
+                      ? (isLight ? '#f5f3ff' : 'rgba(139, 92, 246, 0.16)') 
                       : (isLight ? '#f8fafc' : 'rgba(255, 255, 255, 0.03)'),
-                    boxShadow: selectedRole === 'user' ? '0 4px 15px rgba(139, 92, 246, 0.25)' : 'none',
+                    boxShadow: selectedRole === 'user' ? '0 2px 8px rgba(124, 58, 237, 0.14)' : 'none',
                     transition: 'all 0.2s'
                   }}
                 >
-                  <div style={{ marginBottom: '4px', display: 'flex', justifyContent: 'center', color: selectedRole === 'user' ? '#8b5cf6' : 'var(--text-secondary)' }}><Home size={22} /></div>
-                  <div style={{ fontSize: '0.82rem', fontWeight: 700, color: selectedRole === 'user' ? '#8b5cf6' : 'var(--text-primary)' }}>
+                  <div style={{ marginBottom: '4px', display: 'flex', justifyContent: 'center', color: selectedRole === 'user' ? (isLight ? '#6d28d9' : '#a78bfa') : 'var(--text-secondary)' }}><Home size={20} /></div>
+                  <div style={{ fontSize: '0.8rem', fontWeight: 700, color: selectedRole === 'user' ? (isLight ? '#6d28d9' : '#a78bfa') : 'var(--text-primary)' }}>
                     Penghuni
                   </div>
-                  <div style={{ fontSize: '0.66rem', color: 'var(--text-muted)', marginTop: '2px' }}>
+                  <div style={{ fontSize: '0.65rem', color: 'var(--text-muted)', marginTop: '2px' }}>
                     Penyewa Kamar
                   </div>
                 </div>
@@ -1328,7 +1396,7 @@ const Register = ({ onLogin }) => {
                       <label style={{ display: 'block', marginBottom: '4px', fontSize: '0.82rem', color: 'var(--text-secondary)', fontWeight: 600 }}>
                         Kategori Bisnis / Usaha <span style={{ color: '#ef4444' }}>*</span>
                       </label>
-                      <div data-testid="register-business-category" style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '8px' }}>
+                      <div data-testid="register-business-category" className="register-business-cat-grid">
                         {BUSINESS_CATEGORIES.map((cat) => {
                           const active = businessPreset === cat.id;
                           return (
@@ -1339,17 +1407,17 @@ const Register = ({ onLogin }) => {
                               onClick={() => setBusinessPreset(cat.id)}
                               style={{
                                 textAlign: 'left',
-                                padding: '10px 12px',
-                                borderRadius: '12px',
-                                border: active ? '2px solid #f59e0b' : '1px solid var(--border-color, rgba(148,163,184,0.35))',
-                                background: active ? 'rgba(245, 158, 11, 0.12)' : 'transparent',
+                                padding: '9px 11px',
+                                borderRadius: '11px',
+                                border: active ? `2px solid ${isLight ? '#d97706' : '#f59e0b'}` : '1px solid var(--border-color, rgba(148,163,184,0.35))',
+                                background: active ? (isLight ? '#fffbeb' : 'rgba(245, 158, 11, 0.12)') : 'transparent',
                                 color: 'var(--text-primary)',
                                 cursor: 'pointer',
-                                minHeight: '48px'
+                                minHeight: '46px'
                               }}
                             >
-                              <div style={{ fontSize: '0.8rem', fontWeight: 700, color: active ? '#f59e0b' : 'var(--text-primary)' }}>{cat.label}</div>
-                              <div style={{ fontSize: '0.68rem', color: 'var(--text-secondary)' }}>{cat.hint}</div>
+                              <div style={{ fontSize: '0.78rem', fontWeight: 700, color: active ? (isLight ? '#b45309' : '#f59e0b') : 'var(--text-primary)' }}>{cat.label}</div>
+                              <div style={{ fontSize: '0.66rem', color: 'var(--text-secondary)' }}>{cat.hint}</div>
                             </button>
                           );
                         })}
@@ -1369,8 +1437,8 @@ const Register = ({ onLogin }) => {
                   </div>
                 )}
 
-                {/* Email & No WhatsApp (Atas Bawah Vertikal) */}
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                {/* Email & No WhatsApp (2 Kolom di Desktop, Vertikal di HP) */}
+                <div className="register-field-row2">
                   <div>
                     <label style={{ display: 'block', marginBottom: '4px', fontSize: '0.82rem', color: 'var(--text-secondary)', fontWeight: 600 }}>
                       {selectedRole === 'owner' ? 'Akun Gmail Pemilik Kost' : selectedRole === 'mitra' ? 'Akun Gmail Pemilik Bisnis' : selectedRole === 'staff' ? 'Akun Gmail Pribadi Karyawan' : 'Email (Opsional)'} {(selectedRole === 'owner' || selectedRole === 'mitra' || selectedRole === 'staff') && <span style={{ color: '#ef4444' }}>*</span>}
@@ -1407,9 +1475,9 @@ const Register = ({ onLogin }) => {
                   </div>
                 </div>
 
-                {/* Password & Konfirmasi Password (Atas Bawah Vertikal) */}
+                {/* Password & Konfirmasi Password (2 Kolom di Desktop, Vertikal di HP) */}
                 {!googleAuthData ? (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                  <div className="register-field-row2">
                     <div>
                       <label style={{ display: 'block', marginBottom: '4px', fontSize: '0.82rem', color: 'var(--text-secondary)', fontWeight: 600 }}>
                         Password <span style={{ color: '#ef4444' }}>*</span>
@@ -1744,8 +1812,9 @@ const Register = ({ onLogin }) => {
               </button>
             </div>
           </form>
-        </>
+        </div>
       )}
+        </div>
 
       {/* ═════════════════════════════════════════════════════
           STEP 2: VERIFIKASI OTP (WHATSAPP ATAU GMAIL)
@@ -2063,26 +2132,33 @@ const Register = ({ onLogin }) => {
         </div>
       )}
 
-        {/* Footer Link */}
-        <div style={{ textAlign: 'center', marginTop: '1.5rem', fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
-          Sudah memiliki akun terdaftar?{' '}
+        {/* Footer Link (Mobile & OTP/Success) */}
+        <div
+          className={step === 'form' ? 'register-mobile-only-block' : ''}
+          style={{ textAlign: 'center', marginTop: '1.5rem', fontSize: '0.85rem', color: 'var(--text-secondary)', justifyContent: 'center' }}
+        >
+          <span>Sudah memiliki akun terdaftar?{' '}</span>
           <Link to={`/login${location.search || ''}`} style={{ color: isLight ? '#2563eb' : '#60a5fa', fontWeight: 700, textDecoration: 'none' }}>
             Masuk di sini
           </Link>
         </div>
 
-        {/* Legal Footer Links */}
-        <div style={{
-          marginTop: '1.25rem',
-          textAlign: 'center',
-          fontSize: '0.78rem',
-          color: isLight ? '#475569' : '#64748b',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          flexWrap: 'wrap',
-          gap: '12px'
-        }}>
+        {/* Legal Footer Links (Mobile & OTP/Success) */}
+        <div
+          className={step === 'form' ? 'register-mobile-only-block' : ''}
+          style={{
+            marginTop: '1.25rem',
+            marginBottom: step === 'form' ? '1.25rem' : 0,
+            textAlign: 'center',
+            fontSize: '0.78rem',
+            color: isLight ? '#475569' : '#64748b',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            flexWrap: 'wrap',
+            gap: '12px'
+          }}
+        >
           <button 
             type="button" 
             onClick={() => setShowTermsModal(true)}

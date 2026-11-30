@@ -6241,14 +6241,19 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
                   fontWeight: 900,
                   color: textPrimary,
                   letterSpacing: '-0.3px',
-                  whiteSpace: 'nowrap',
-                  overflow: 'hidden',
-                  textOverflow: 'ellipsis',
                   display: 'flex',
                   alignItems: 'center',
-                  gap: '4px'
+                  gap: '4px',
+                  minWidth: 0
                 }}>
-                  <span>{storeInfo.storeName || 'KostKu POS'}</span>
+                  <span style={{
+                    minWidth: 0,
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                    whiteSpace: 'nowrap'
+                  }}>
+                    {storeInfo.storeName || 'KostKu POS'}
+                  </span>
                   <button
                     type="button"
                     data-testid="kasir-quick-rename-store"
@@ -6748,23 +6753,26 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
           {/* Kuota Nota Status Card */}
           <div style={{
             display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            padding: '7px 10px',
-            borderRadius: '10px',
+            flexDirection: 'column',
+            gap: '8px',
+            padding: '9px 10px',
+            borderRadius: '11px',
             background: storeSaldoNota < storeNotaFeeIdr
               ? (isLight ? '#fee2e2' : 'rgba(239, 68, 68, 0.2)')
               : (isLight ? '#f8fafc' : '#0f172a'),
-            border: `1px solid ${borderColor}`
+            border: `1px solid ${borderColor}`,
+            boxSizing: 'border-box'
           }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <Coins size={16} color="#d97706" />
-              <div>
-                <div style={{ fontSize: '0.62rem', color: textSecondary, fontWeight: 700, lineHeight: 1 }}>Kuota Nota</div>
-                <div style={{ fontSize: '0.78rem', fontWeight: 900, color: textPrimary }}>{storeKuotaNota} lembar</div>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', minWidth: 0 }}>
+                <Coins size={15} color="#d97706" style={{ flexShrink: 0 }} />
+                <span style={{ fontSize: '0.68rem', color: textSecondary, fontWeight: 700 }}>Kuota Nota</span>
               </div>
+              <span style={{ fontSize: '0.78rem', fontWeight: 900, color: textPrimary, whiteSpace: 'nowrap' }}>
+                {storeKuotaNota} lembar
+              </span>
             </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '4px', flexShrink: 0 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '5px', width: '100%' }}>
               <button
                 type="button"
                 data-testid="sidebar-claim-nota-code-btn"
@@ -6773,34 +6781,38 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
                   setShowClaimNotaModal(true);
                 }}
                 style={{
-                  padding: '4px 7px',
-                  borderRadius: '6px',
+                  padding: '5px 6px',
+                  borderRadius: '7px',
                   background: isLight ? '#fdf2f8' : 'rgba(236, 72, 153, 0.2)',
                   color: isLight ? '#be185d' : '#f472b6',
                   border: `1px solid ${isLight ? '#fbcfe8' : 'rgba(236, 72, 153, 0.4)'}`,
-                  fontSize: '0.64rem',
+                  fontSize: '0.66rem',
                   fontWeight: 800,
-                  cursor: 'pointer'
+                  cursor: 'pointer',
+                  whiteSpace: 'nowrap',
+                  textAlign: 'center'
                 }}
                 title="Klaim Kode Saldo Nota"
               >
-                Klaim
+                Klaim Kode
               </button>
               <button
                 type="button"
                 onClick={() => setShowPosTopupModal(true)}
                 style={{
-                  padding: '4px 8px',
-                  borderRadius: '6px',
+                  padding: '5px 6px',
+                  borderRadius: '7px',
                   background: '#2563eb',
                   color: '#ffffff',
                   border: 'none',
-                  fontSize: '0.65rem',
+                  fontSize: '0.66rem',
                   fontWeight: 800,
-                  cursor: 'pointer'
+                  cursor: 'pointer',
+                  whiteSpace: 'nowrap',
+                  textAlign: 'center'
                 }}
               >
-                +Top Up
+                + Top Up
               </button>
             </div>
           </div>

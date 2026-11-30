@@ -389,9 +389,9 @@ export default function Login({ onLogin }) {
         margin: '0 auto'
       }}>
         {/* FORM LOGIN UTAMA (REAL PRODUKSI) */}
-        <div className="card glass-panel animate-fade-in" style={{
+        <div className="auth-panel-static animate-fade-in" style={{
           width: '100%',
-          padding: 'clamp(1.25rem, 3.5vw, 1.85rem) clamp(1rem, 3.5vw, 1.75rem)',
+          padding: 'clamp(1.25rem, 3.5vw, 2rem) clamp(1rem, 3.5vw, 1.85rem)',
           border: '1px solid var(--border-light)',
           boxShadow: 'var(--shadow-lg)',
           display: 'flex',
