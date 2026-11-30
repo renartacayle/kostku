@@ -4645,51 +4645,74 @@ async function handlePosApi(request, path, method, url, state, env = null) {
     }
     if (method === 'POST') {
       const body = await request.json().catch(() => ({}));
-      const targetId = String(body.merchantId || body.storeId || state.posStore.merchantId || state.posStore.id || '').trim();
-      let targetM = (state.registeredMerchants || []).find(m => m && String(m.id) === targetId);
+      const rawOwnerInput = String(body.ownerUserId || body.ownerId || request.headers.get('x-user-id') || '').trim();
+      const resolvedPostOwnerId = rawOwnerInput ? await resolvePosOwnerId(state, env, rawOwnerInput) : '';
+      const hasExplicitStoreName = body.storeName !== undefined;
+      const cleanBodyStoreName = hasExplicitStoreName ? String(body.storeName || '').trim() : '';
+      if (hasExplicitStoreName && !cleanBodyStoreName) {
+        return new Response(JSON.stringify({ error: 'Nama toko/kantin kasir wajib diisi!' }), { status: 400, headers: corsHeaders });
+      }
+
+      const explicitId = String(body.merchantId || body.storeId || body.uid || '').trim();
+      const targetId = explicitId || (state.isDemo ? String(state.posStore.merchantId || state.posStore.id || '').trim() : '');
+      state.registeredMerchants = state.registeredMerchants || [];
+
+      let targetM = targetId
+        ? state.registeredMerchants.find(m => m && String(m.id) === targetId)
+        : null;
       if (!targetM && !state.isDemo && targetId && env?.KOSTKU_KV) {
-        targetM = await kvGetJson(env, `merchant:id:${targetId}`);
-        if (targetM) {
-          state.registeredMerchants = state.registeredMerchants || [];
-          state.registeredMerchants.push(targetM);
+        const kvById = await kvGetJson(env, `merchant:id:${targetId}`);
+        if (kvById?.id) {
+          targetM = kvById;
+          if (!state.registeredMerchants.some(x => x && String(x.id) === String(kvById.id))) {
+            state.registeredMerchants.push(kvById);
+          }
         }
       }
-      Object.assign(state.posStore, body, {
-        storeMode: 'mitra',
-        visibilityMode: 'mitra',
-        kasirOnly: false,
-        isMitra: true
-      });
-      if (body.notaFeeBearer !== undefined) {
-        state.posStore.notaFeeBearer = normalizeEdgeNotaFeeBearer(body.notaFeeBearer);
+      if (!targetM && resolvedPostOwnerId) {
+        if (!state.isDemo && env?.KOSTKU_KV) {
+          const kvList = await getOwnerMerchantsFromKv(env, resolvedPostOwnerId);
+          for (const item of kvList) {
+            if (item?.id && !state.registeredMerchants.some(x => x && String(x.id) === String(item.id))) {
+              state.registeredMerchants.push(item);
+            }
+          }
+        }
+        const ownedList = state.registeredMerchants.filter(m => m && String(m.ownerUserId || '') === String(resolvedPostOwnerId));
+        targetM = (targetId && ownedList.find(m => String(m.id) === targetId)) || ownedList[0] || null;
       }
-      if (body.customerDiscountEnabled !== undefined || body.customerDiscountType !== undefined || body.customerDiscountValue !== undefined || body.customerDiscountMinOrder !== undefined) {
-        const enabled = body.customerDiscountEnabled !== undefined
-          ? Boolean(body.customerDiscountEnabled)
-          : Boolean(targetM?.customerDiscountEnabled ?? state.posStore.customerDiscountEnabled);
-        const discountCfg = normalizeEdgeCustomerDiscountConfig(body, targetM || state.posStore);
-        const nextFee = enabled ? 100 : 25;
-        const nextTier = enabled ? 'TIER_2_LOYALTY' : 'TIER_1_FLAT';
-        const nextPoolId = enabled ? (targetM?.loyaltyPoolId || state.posStore.loyaltyPoolId || 'POOL-DEFAULT') : null;
-        const currSaldo = Number(targetM?.saldoNota ?? state.posStore.saldoNota ?? 0);
-        const nextKuota = Math.floor(currSaldo / nextFee);
-        Object.assign(state.posStore, {
-          customerDiscountEnabled: enabled,
-          ...discountCfg,
-          notaFeePerNotaIdr: nextFee,
-          billingTier: nextTier,
-          loyaltyPoolId: nextPoolId,
-          canRedeemPoints: enabled,
-          kuotaNota: nextKuota
-        });
+
+      if (!state.isDemo && !targetM) {
+        return new Response(JSON.stringify({
+          error: 'Toko mitra tidak ditemukan.',
+          hasRegisteredStore: false,
+          needsUmkmRegistration: true
+        }), { status: 404, headers: corsHeaders });
       }
+
       if (targetM) {
+        const nextStoreName = cleanBodyStoreName || targetM.storeName || targetM.name || '';
         Object.assign(targetM, body, {
-          name: body.storeName || targetM.storeName || targetM.name,
-          storeName: body.storeName || targetM.storeName || targetM.name,
+          id: targetM.id,
+          uid: targetM.uid || targetM.id,
+          merchantId: targetM.id,
+          ownerUserId: targetM.ownerUserId || resolvedPostOwnerId || '',
+          name: nextStoreName,
+          storeName: nextStoreName,
           storeMode: 'mitra',
-          isMitra: true
+          visibilityMode: 'mitra',
+          kasirOnly: false,
+          isMitra: true,
+          isValidated: true,
+          updatedAt: new Date().toISOString()
         });
+        if (cleanBodyStoreName && Array.isArray(targetM.branches) && targetM.branches.length > 0) {
+          targetM.branches = targetM.branches.map((b, idx) => {
+            if (!b) return b;
+            const matchesRoot = (b.id && String(b.id) === String(targetM.id)) || idx === 0;
+            return matchesRoot ? { ...b, name: nextStoreName, storeName: nextStoreName } : b;
+          });
+        }
         if (body.notaFeeBearer !== undefined) {
           targetM.notaFeeBearer = normalizeEdgeNotaFeeBearer(body.notaFeeBearer);
         }
@@ -4700,8 +4723,8 @@ async function handlePosApi(request, path, method, url, state, env = null) {
           const discountCfg = normalizeEdgeCustomerDiscountConfig(body, targetM);
           const nextFee = enabled ? 100 : 25;
           const nextTier = enabled ? 'TIER_2_LOYALTY' : 'TIER_1_FLAT';
-          const nextPoolId = enabled ? (targetM.loyaltyPoolId || state.posStore.loyaltyPoolId || 'POOL-DEFAULT') : null;
-          const currSaldo = Number(targetM.saldoNota ?? state.posStore.saldoNota ?? 0);
+          const nextPoolId = enabled ? (targetM.loyaltyPoolId || 'POOL-DEFAULT') : null;
+          const currSaldo = Number(targetM.saldoNota ?? 0);
           const nextKuota = Math.floor(currSaldo / nextFee);
           Object.assign(targetM, {
             customerDiscountEnabled: enabled,
@@ -4712,14 +4735,89 @@ async function handlePosApi(request, path, method, url, state, env = null) {
             canRedeemPoints: enabled,
             kuotaNota: nextKuota
           });
-          syncEdgeStoreWallet(state, targetId || targetM.id, currSaldo, nextKuota, nextFee);
+          syncEdgeStoreWallet(state, targetM.id, currSaldo, nextKuota, nextFee);
         }
         if (!state.isDemo) await saveMerchantToKv(env, targetM, true);
       }
+
+      const effectiveStoreView = targetM || state.posStore;
+      if (state.isDemo || !state.posStore?.merchantId || String(state.posStore.merchantId) === String(effectiveStoreView?.id || effectiveStoreView?.merchantId || '')) {
+        Object.assign(state.posStore, effectiveStoreView, {
+          storeMode: 'mitra',
+          visibilityMode: 'mitra',
+          kasirOnly: false,
+          isMitra: true
+        });
+      }
+
+      const ownerSyncId = resolvedPostOwnerId || String(effectiveStoreView?.ownerUserId || '').trim();
+      let ownerUser = null;
+      if (ownerSyncId) {
+        ownerUser = (state.edgeUsers || []).find(u => u && String(u.id) === ownerSyncId) || null;
+        if (!ownerUser && !state.isDemo && env?.KOSTKU_KV) {
+          ownerUser = await findUserInKv(env, { id: ownerSyncId });
+          if (ownerUser) (state.edgeUsers = state.edgeUsers || []).push(ownerUser);
+        }
+        if (ownerUser && cleanBodyStoreName) {
+          const targetStoreUid = String(effectiveStoreView?.id || effectiveStoreView?.merchantId || '');
+          if (!ownerUser.merchantId || !targetStoreUid || String(ownerUser.merchantId) === targetStoreUid) {
+            ownerUser.storeName = cleanBodyStoreName;
+            if (targetStoreUid) ownerUser.merchantId = targetStoreUid;
+            if (!state.isDemo && env?.KOSTKU_KV) {
+              await saveUserToKv(env, ownerUser);
+            }
+          }
+        }
+      }
+
+      const ownerListSource = ownerSyncId
+        ? state.registeredMerchants.filter(m => m && String(m.ownerUserId || '') === ownerSyncId)
+        : (targetM ? [targetM] : []);
+      const serializedOwnerStores = ownerListSource.map(s => {
+        const sTier = resolveEdgeStoreTier(state, s.id || s.merchantId);
+        return {
+          id: s.id || s.merchantId,
+          merchantId: s.id || s.merchantId,
+          uid: s.uid || s.id || s.merchantId,
+          name: s.storeName || s.name || 'Toko Kasir',
+          storeName: s.storeName || s.name || 'Toko Kasir',
+          location: s.location || '',
+          address: s.address || '',
+          category: s.category || 'Warung & Kuliner',
+          saldoNota: Number(s.saldoNota ?? 0),
+          kuotaNota: Number(s.kuotaNota ?? 0),
+          customerDiscountEnabled: sTier.customerDiscountEnabled,
+          customerDiscountType: sTier.customerDiscountType,
+          customerDiscountValue: sTier.customerDiscountValue,
+          customerDiscountMinOrder: sTier.customerDiscountMinOrder,
+          notaFeePerNotaIdr: sTier.notaFeePerNotaIdr,
+          isMitra: s.isMitra !== false
+        };
+      });
+      const resTier = resolveEdgeStoreTier(state, effectiveStoreView?.id || effectiveStoreView?.merchantId);
+      const responseStore = {
+        ...effectiveStoreView,
+        uid: effectiveStoreView.uid || effectiveStoreView.id || effectiveStoreView.merchantId,
+        merchantId: effectiveStoreView.merchantId || effectiveStoreView.id,
+        storeName: effectiveStoreView.storeName || effectiveStoreView.name || '',
+        name: effectiveStoreView.storeName || effectiveStoreView.name || '',
+        billingTier: resTier.billingTier,
+        loyaltyPoolId: resTier.loyaltyPoolId,
+        canRedeemPoints: resTier.canRedeemPoints,
+        customerDiscountEnabled: resTier.customerDiscountEnabled,
+        customerDiscountType: resTier.customerDiscountType,
+        customerDiscountValue: resTier.customerDiscountValue,
+        customerDiscountMinOrder: resTier.customerDiscountMinOrder,
+        notaFeePerNotaIdr: resTier.notaFeePerNotaIdr,
+        notaFeeBearer: normalizeEdgeNotaFeeBearer(effectiveStoreView.notaFeeBearer),
+        allOwnerStores: serializedOwnerStores
+      };
+
       return new Response(JSON.stringify({
         success: true,
         message: 'Pengaturan toko kasir berhasil disimpan di Cloudflare Edge',
-        store: state.posStore
+        store: responseStore,
+        updatedUser: ownerUser ? stripSensitiveUser(ownerUser) : undefined
       }), { headers: corsHeaders });
     }
   }

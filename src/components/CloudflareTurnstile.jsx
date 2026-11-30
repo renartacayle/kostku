@@ -163,8 +163,8 @@ export default function CloudflareTurnstile({
     <div className={`cloudflare-turnstile-container ${className}`} style={{
       margin: '0.6rem 0',
       padding: '10px 12px',
-      background: 'rgba(255, 255, 255, 0.03)',
-      border: '1px solid rgba(255, 255, 255, 0.08)',
+      background: theme === 'light' ? '#f1f5f9' : 'rgba(255, 255, 255, 0.03)',
+      border: theme === 'light' ? '1px solid #cbd5e1' : '1px solid rgba(255, 255, 255, 0.08)',
       borderRadius: '12px',
       display: 'flex',
       flexWrap: 'wrap',
@@ -175,15 +175,15 @@ export default function CloudflareTurnstile({
       overflow: 'hidden',
       boxSizing: 'border-box'
     }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.78rem', color: '#94a3b8', flex: '1 1 200px', minWidth: 0 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.78rem', color: theme === 'light' ? '#475569' : '#94a3b8', flex: '1 1 200px', minWidth: 0 }}>
         {status === 'verified' ? (
-          <CheckCircle2 size={16} color="#34d399" style={{ flexShrink: 0 }} />
+          <CheckCircle2 size={16} color={theme === 'light' ? '#047857' : '#34d399'} style={{ flexShrink: 0 }} />
         ) : (
-          <ShieldCheck size={16} color="#38bdf8" style={{ flexShrink: 0 }} />
+          <ShieldCheck size={16} color={theme === 'light' ? '#0369a1' : '#38bdf8'} style={{ flexShrink: 0 }} />
         )}
         <span>
           {status === 'verified' ? (
-            <strong style={{ color: '#6ee7b7' }}>✓ Cloudflare Turnstile: Terverifikasi Manusia Asli</strong>
+            <strong style={{ color: theme === 'light' ? '#047857' : '#6ee7b7' }}>✓ Cloudflare Turnstile: Terverifikasi Manusia Asli</strong>
           ) : (
             <span>Memverifikasi keamanan Cloudflare Turnstile...</span>
           )}

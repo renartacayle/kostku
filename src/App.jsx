@@ -359,6 +359,18 @@ function App() {
     localStorage.removeItem('kostName');
   };
 
+  const handleUpdateUser = (patchOrUser) => {
+    if (!patchOrUser || typeof patchOrUser !== 'object') return;
+    setUser((prev) => {
+      const base = prev || getStoredUser() || {};
+      const merged = normalizeDefaultRole({ ...base, ...patchOrUser });
+      try {
+        localStorage.setItem('kostUser', JSON.stringify(merged));
+      } catch (_) {}
+      return merged;
+    });
+  };
+
   const handleSwitchKost = async (targetKostUid, targetKostName) => {
     if (!targetKostUid) return;
 
@@ -433,7 +445,7 @@ function App() {
           {/* Kasir POS & Table Self-Ordering (kasir.riuph.me) */}
           <Route
             path="/kasir"
-            element={activeUser ? <Kasir user={activeUser} onLogout={handleLogout} /> : <Navigate to="/login?redirect=%2Fkasir" replace />}
+            element={activeUser ? <Kasir user={activeUser} onUpdateUser={handleUpdateUser} onLogout={handleLogout} /> : <Navigate to="/login?redirect=%2Fkasir" replace />}
           />
           <Route
             path="/pos"

@@ -602,7 +602,8 @@ function createPosRouter({ getDB, writeDB, createTripayClosedTransaction, syncDe
     const kasirOnline = isMerchantKasirOnline(m);
     return {
       id: m.id,
-      name: m.name || 'Toko Mitra',
+      name: m.storeName || m.name || 'Toko Mitra',
+      storeName: m.storeName || m.name || 'Toko Mitra',
       category: m.category || 'Makanan & Minuman',
       storeMode: resolvedStoreMode,
       kasirOnly: resolvedKasirOnly,
@@ -829,7 +830,7 @@ function createPosRouter({ getDB, writeDB, createTripayClosedTransaction, syncDe
     const currentSaldoNota = target ? Number(target.saldoNota ?? 5000) : Number(store.saldoNota ?? 5000);
     const currentKuotaNota = Math.max(0, Math.floor(currentSaldoNota / billingProfile.notaFeeIdr));
 
-    const resolvedName = (target && target.name) || store.storeName || 'Kantin Berkah Kost';
+    const resolvedName = (target && (target.storeName || target.name)) || store.storeName || 'Kantin Berkah Kost';
     const resolvedLocation =
       (target && typeof target.location === 'string' && target.location) ||
       target?.storeLocation ||
@@ -1372,8 +1373,30 @@ function createPosRouter({ getDB, writeDB, createTripayClosedTransaction, syncDe
     ensurePosCollections(db);
     db.merchants = db.merchants || [];
 
+    const resolvedReqOwnerId = String(ownerUserId || ownerId || req.user?.id || req.headers['x-user-id'] || '').trim();
     const cleanName = String(storeName || '').trim();
-    const cleanLocation = String(location || '').trim();
+    const explicitId = String(merchantId || req.body.uid || '').trim();
+
+    let targetMerchant = explicitId
+      ? db.merchants.find(m => m && m.status !== 'deleted' && String(m.id) === explicitId)
+      : null;
+    if (!targetMerchant && resolvedReqOwnerId) {
+      const owned = getDirectOwnerStores(db, resolvedReqOwnerId).stores;
+      targetMerchant = (explicitId && owned.find(m => String(m.id) === explicitId)) || owned[0] || null;
+    }
+    if (!targetMerchant && req.isDemo) {
+      const primaryMerchant = db.merchants.find(m => m && m.status !== 'deleted') || db.merchants[0];
+      const sharedUid = explicitId || db.settings.posStore?.merchantId || db.settings.posStore?.uid || primaryMerchant?.id || 'MTR-KASIR-MASTER';
+      targetMerchant = db.merchants.find(m => m && m.status !== 'deleted' && String(m.id) === String(sharedUid)) || primaryMerchant;
+    }
+
+    if (!req.isDemo && !targetMerchant) {
+      return res.status(404).json({ error: 'Toko POS tidak ditemukan atau belum terdaftar.' });
+    }
+
+    const cleanLocation = location === undefined
+      ? String(targetMerchant?.storeLocation || (typeof targetMerchant?.location === 'string' ? targetMerchant.location : '') || (req.isDemo ? db.settings.posStore?.location : '') || '').trim()
+      : String(location || '').trim();
     const cleanAddress = String(address || '').trim();
     const cleanCity = String(city || '').trim();
     const cleanPhone = String(phone || '').trim();
@@ -1391,9 +1414,7 @@ function createPosRouter({ getDB, writeDB, createTripayClosedTransaction, syncDe
       return res.status(400).json({ error: 'Lokasi kasir (lantai/gedung/posisi fisik) wajib diinput agar toko valid!' });
     }
 
-    const primaryMerchant = db.merchants.find(m => m && m.status !== 'deleted') || db.merchants[0];
-    const sharedUid = merchantId || req.body.uid || db.settings.posStore?.merchantId || db.settings.posStore?.uid || primaryMerchant?.id || 'MTR-KASIR-MASTER';
-    let targetMerchant = db.merchants.find(m => m && m.status !== 'deleted' && String(m.id) === String(sharedUid));
+    const sharedUid = targetMerchant?.id || explicitId || db.settings.posStore?.merchantId || db.settings.posStore?.uid || 'MTR-KASIR-MASTER';
 
     let urlCoords = extractCoordsFromMapsUrl(cleanMapsUrl);
     if (cleanMapsUrl && urlCoords.lat === null && urlCoords.isShortLink) {
@@ -1416,6 +1437,7 @@ function createPosRouter({ getDB, writeDB, createTripayClosedTransaction, syncDe
 
     if (targetMerchant) {
       targetMerchant.name = cleanName;
+      targetMerchant.storeName = cleanName;
       targetMerchant.storeLocation = cleanLocation;
       if (typeof targetMerchant.location === 'string' || !targetMerchant.location) {
         targetMerchant.location = cleanLocation;
@@ -1459,6 +1481,19 @@ function createPosRouter({ getDB, writeDB, createTripayClosedTransaction, syncDe
       targetMerchant.updatedAt = new Date().toISOString();
     }
 
+    const ownerSyncTargetId = resolvedReqOwnerId || String(targetMerchant?.ownerUserId || '').trim();
+    let updatedUser = null;
+    if (ownerSyncTargetId) {
+      const matchedOwnerUser = (db.users || []).find(u => u && String(u.id) === ownerSyncTargetId);
+      if (matchedOwnerUser && (!matchedOwnerUser.merchantId || String(matchedOwnerUser.merchantId) === String(sharedUid))) {
+        matchedOwnerUser.storeName = cleanName;
+        matchedOwnerUser.merchantId = sharedUid;
+        matchedOwnerUser.umkmRegistered = true;
+        updatedUser = { ...matchedOwnerUser };
+        delete updatedUser.password;
+      }
+    }
+
     if (!targetMerchant?.isUserUmkmStore) {
       const nextClosingSettings = closingShiftSettings && typeof closingShiftSettings === 'object'
         ? normalizeClosingShiftSettings(closingShiftSettings)
@@ -1482,8 +1517,8 @@ function createPosRouter({ getDB, writeDB, createTripayClosedTransaction, syncDe
         isMitra: settingsMode !== 'kasir_only',
         location: cleanLocation,
         address: cleanAddress || targetMerchant?.address || db.settings.posStore?.address || '',
-        city: cleanCity,
-        phone: cleanPhone,
+        city: cleanCity || targetMerchant?.city || '',
+        phone: cleanPhone || targetMerchant?.phone || '',
         mapsUrl: resolvedMapsUrl,
         latitude: Number.isFinite(parsedLat) && parsedLat !== null ? parsedLat : null,
         longitude: Number.isFinite(parsedLng) && parsedLng !== null ? parsedLng : null,
@@ -1498,11 +1533,12 @@ function createPosRouter({ getDB, writeDB, createTripayClosedTransaction, syncDe
     }
 
     writeDB(db, req);
-    const activePayload = buildActiveStorePayload(db, targetMerchant, ownerUserId || ownerId || req.user?.id || null);
+    const activePayload = buildActiveStorePayload(db, targetMerchant, resolvedReqOwnerId || null);
     res.json({
       success: true,
       message: 'Lokasi dan profil toko kasir berhasil divalidasi!',
-      store: activePayload
+      store: activePayload,
+      ...(updatedUser ? { updatedUser } : {})
     });
   });
 

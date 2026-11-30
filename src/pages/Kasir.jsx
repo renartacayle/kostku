@@ -231,7 +231,7 @@ const parseJsonIfOk = async (res) => {
 /** Format an integer/numeric value cleanly in Indonesian Rupiah. */
 const formatRupiah = (amount) => `Rp ${Number(amount || 0).toLocaleString('id-ID')}`;
 
-export default function Kasir({ user, onLogout }) {
+export default function Kasir({ user, onLogout, onUpdateUser }) {
   const navigate = useNavigate();
   const location = useLocation();
   const { isLight, toggleTheme } = useTheme();
@@ -1316,7 +1316,28 @@ export default function Kasir({ user, onLogout }) {
       if (!res.ok) throw new Error(data?.error || 'Gagal menyimpan lokasi toko');
 
       if (data?.store) {
-        setStoreInfo(prev => ({ ...prev, ...data.store, storeMode: 'mitra', kasirOnly: false, isMitra: true }));
+        const savedStoreName = data.store.storeName || payload.storeName;
+        setStoreInfo(prev => ({
+          ...prev,
+          ...data.store,
+          storeMode: 'mitra',
+          kasirOnly: false,
+          isMitra: true,
+          allOwnerStores: Array.isArray(data.store.allOwnerStores) && data.store.allOwnerStores.length > 0
+            ? data.store.allOwnerStores
+            : (prev.allOwnerStores || []).map(st =>
+                String(st.id || st.merchantId) === String(data.store.merchantId || data.store.uid || payload.merchantId)
+                  ? { ...st, name: savedStoreName, storeName: savedStoreName }
+                  : st
+              )
+        }));
+        if (typeof onUpdateUser === 'function') {
+          onUpdateUser({
+            ...(data.updatedUser || {}),
+            storeName: savedStoreName,
+            merchantId: data.store.merchantId || data.store.uid || payload.merchantId || user?.merchantId
+          });
+        }
         setStoreForm({
           storeName: data.store.storeName || payload.storeName,
           location: data.store.location || payload.location,
@@ -6070,6 +6091,33 @@ export default function Kasir({ user, onLogout }) {
                   gap: '4px'
                 }}>
                   <span>{storeInfo.storeName || 'KostKu POS'}</span>
+                  <button
+                    type="button"
+                    data-testid="kasir-quick-rename-store"
+                    aria-label="Ubah nama toko"
+                    title="Ubah nama toko"
+                    onClick={() => {
+                      setActiveTab('store');
+                      setTimeout(() => {
+                        try {
+                          const el = document.querySelector('input[placeholder="Contoh: Kantin Riuph Kost Barokah"]');
+                          if (el) { el.focus(); el.select?.(); }
+                        } catch (_) {}
+                      }, 150);
+                    }}
+                    style={{
+                      background: 'transparent',
+                      border: 'none',
+                      padding: '2px',
+                      cursor: 'pointer',
+                      color: textSecondary,
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      flexShrink: 0
+                    }}
+                  >
+                    <Edit3 size={12} />
+                  </button>
                   {storeInfo.isValidated && (
                     <span style={{ fontSize: '0.55rem', fontWeight: 800, padding: '1px 4px', borderRadius: '999px', background: '#16a34a', color: '#ffffff' }}>✓</span>
                   )}

@@ -659,7 +659,7 @@ export default function Login({ onLogin }) {
                     style={{
                       background: 'none',
                       border: 'none',
-                      color: '#60a5fa',
+                      color: isLight ? '#1d4ed8' : '#60a5fa',
                       fontSize: '0.8rem',
                       fontWeight: 600,
                       cursor: 'pointer',

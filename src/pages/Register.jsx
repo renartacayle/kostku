@@ -937,7 +937,7 @@ const Register = ({ onLogin }) => {
               </label>
               <div style={{
                 display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fit, minmax(115px, 1fr))',
+                gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
                 gap: '8px'
               }}>
                 {/* 1. Pemilik Kost (Owner) */}
@@ -985,8 +985,8 @@ const Register = ({ onLogin }) => {
                     transition: 'all 0.2s'
                   }}
                 >
-                  <div style={{ marginBottom: '4px', display: 'flex', justifyContent: 'center', color: selectedRole === 'mitra' ? '#f59e0b' : 'var(--text-secondary)' }}><Store size={22} /></div>
-                  <div style={{ fontSize: '0.82rem', fontWeight: 700, color: selectedRole === 'mitra' ? '#f59e0b' : 'var(--text-primary)' }}>
+                  <div style={{ marginBottom: '4px', display: 'flex', justifyContent: 'center', color: selectedRole === 'mitra' ? (isLight ? '#b45309' : '#f59e0b') : 'var(--text-secondary)' }}><Store size={22} /></div>
+                  <div style={{ fontSize: '0.82rem', fontWeight: 700, color: selectedRole === 'mitra' ? (isLight ? '#b45309' : '#f59e0b') : 'var(--text-primary)' }}>
                     Pemilik Bisnis
                   </div>
                   <div style={{ fontSize: '0.66rem', color: 'var(--text-muted)', marginTop: '2px' }}>
@@ -1226,10 +1226,10 @@ const Register = ({ onLogin }) => {
                 SECTION 1: DATA AKUN & KONTAK RESMI (NAMA LENGKAP TERSIMPAN)
                 ═════════════════════════════════════════════════════ */}
             <div>
-              <h4 style={{ margin: '0 0 0.75rem 0', color: 'var(--text-primary)', borderBottom: '1px solid var(--border-color)', paddingBottom: '0.5rem', fontSize: '0.95rem', display: 'flex', alignItems: 'center', gap: '6px' }}>
+              <h2 style={{ margin: '0 0 0.75rem 0', color: 'var(--text-primary)', borderBottom: '1px solid var(--border-color)', paddingBottom: '0.5rem', fontSize: '0.95rem', display: 'flex', alignItems: 'center', gap: '6px' }}>
                 <User size={16} color="#60a5fa" /> 
                 Data Akun &amp; Kontak
-              </h4>
+              </h2>
 
               {googleAuthData && (
                 <div style={{
@@ -1386,7 +1386,7 @@ const Register = ({ onLogin }) => {
                       style={googleAuthData ? { opacity: 0.85, background: 'rgba(255,255,255,0.05)', cursor: 'not-allowed' } : {}}
                     />
                     {(selectedRole === 'owner' || selectedRole === 'mitra' || selectedRole === 'staff') && (
-                      <span style={{ fontSize: '0.68rem', color: selectedRole === 'staff' ? '#10b981' : selectedRole === 'mitra' ? '#f59e0b' : '#3b82f6', display: 'block', marginTop: '3px' }}>
+                      <span style={{ fontSize: '0.68rem', color: selectedRole === 'staff' ? (isLight ? '#047857' : '#10b981') : selectedRole === 'mitra' ? (isLight ? '#b45309' : '#f59e0b') : (isLight ? '#1d4ed8' : '#3b82f6'), display: 'block', marginTop: '3px' }}>
                         {googleAuthData ? '✓ Terverifikasi via Akun Google' : '* Gunakan Gmail aktif Anda'}
                       </span>
                     )}
@@ -1426,12 +1426,19 @@ const Register = ({ onLogin }) => {
                         />
                         <button
                           type="button"
+                          aria-label={showPassword ? 'Sembunyikan password' : 'Tampilkan password'}
+                          aria-pressed={showPassword}
                           onClick={() => setShowPassword(!showPassword)}
                           style={{
                             position: 'absolute',
-                            right: '10px',
+                            right: '6px',
                             top: '50%',
                             transform: 'translateY(-50%)',
+                            width: '32px',
+                            height: '32px',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
                             background: 'none',
                             border: 'none',
                             color: 'var(--text-muted)',
@@ -1517,6 +1524,7 @@ const Register = ({ onLogin }) => {
                 ═════════════════════════════════════════════════════ */}
             <CloudflareTurnstile 
               onVerify={(token) => setTurnstileToken(token)}
+              theme={isLight ? 'light' : 'dark'}
               action="register"
             />
 
@@ -1624,7 +1632,7 @@ const Register = ({ onLogin }) => {
                       borderRadius: '8px',
                       background: isLight ? '#e0f2fe' : 'rgba(56, 189, 248, 0.15)',
                       border: isLight ? '1px solid #bae6fd' : '1px solid rgba(56, 189, 248, 0.3)',
-                      color: isLight ? '#0284c7' : '#38bdf8',
+                      color: isLight ? '#0369a1' : '#38bdf8',
                       fontSize: '0.75rem',
                       fontWeight: 700,
                       cursor: 'pointer'
@@ -1717,7 +1725,7 @@ const Register = ({ onLogin }) => {
                   fontWeight: 700,
                   gap: '8px',
                   justifyContent: 'center',
-                  opacity: isSubmitDisabled() ? 0.82 : 1
+                  filter: isSubmitDisabled() ? 'saturate(0.8)' : 'none'
                 }}
               >
                 {otpSending ? (
