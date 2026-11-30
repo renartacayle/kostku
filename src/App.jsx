@@ -40,8 +40,9 @@ import ErrorBoundary from './components/ErrorBoundary';
 import CustomerServiceFloatingButton from './components/CustomerServiceFloatingButton';
 import { isOwnerRole, isEmployeeRole, isMitraStaff } from './utils/staffRole';
 import RouteMetadataManager from './components/RouteMetadataManager';
-import { apiSwitchOwnerKost, apiGetUserProfile } from './services/api';
+import { apiSwitchOwnerKost, apiGetUserProfile, apiExchangeHandoff } from './services/api';
 import { lazyRetry, getAdaptiveBufferTimeout } from './utils/lazyRetry';
+import { consumeHandoffTokenFromHash, isKasirSubdomain } from './utils/authBridge';
 
 // Route-level code-splitting with resilient auto-retry across deployments
 const Login = lazyRetry(() => import('./pages/Login'), 'Login');
@@ -270,10 +271,41 @@ function App() {
     }
   };
 
+  const initialHandoffRef = React.useRef(consumeHandoffTokenFromHash());
+  const [exchangingHandoff, setExchangingHandoff] = useState(() => Boolean(initialHandoffRef.current));
+
   const activeUser = user || getStoredUser();
+
+  // Complete cross-subdomain handoff (e.g. from kostku.riuph.me back to kasir.riuph.me)
+  useEffect(() => {
+    const token = initialHandoffRef.current;
+    if (!token) return;
+    initialHandoffRef.current = '';
+    let isMounted = true;
+    apiExchangeHandoff(token)
+      .then((res) => {
+        if (!isMounted) return;
+        if (res?.user) {
+          const normalized = normalizeDefaultRole(res.user);
+          localStorage.setItem('kostUser', JSON.stringify(normalized));
+          setUser(normalized);
+          if (res.kostName) {
+            localStorage.setItem('kostName', res.kostName);
+          }
+        }
+      })
+      .catch((err) => {
+        console.warn('[App] Gagal menukar token handoff lintas subdomain:', err);
+      })
+      .finally(() => {
+        if (isMounted) setExchangingHandoff(false);
+      });
+    return () => { isMounted = false; };
+  }, []);
 
   // Fetch fresh user profile & category directly from database on mount
   useEffect(() => {
+    if (exchangingHandoff) return;
     let isMounted = true;
     const syncUserFromDB = async () => {
       const stored = getStoredUser();
@@ -295,7 +327,7 @@ function App() {
     };
     syncUserFromDB();
     return () => { isMounted = false; };
-  }, []);
+  }, [exchangingHandoff]);
 
   // Listen for user profile updates across all pages (PFP, name, phone, etc.)
   useEffect(() => {
@@ -355,7 +387,11 @@ function App() {
     }
   };
 
-  const isKasirHost = typeof window !== 'undefined' && window.location.hostname.toLowerCase().startsWith('kasir.');
+  const isKasirHost = isKasirSubdomain();
+
+  if (exchangingHandoff) {
+    return <PageLoadingFallback />;
+  }
 
   return (
     <Router>

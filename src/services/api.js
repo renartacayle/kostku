@@ -295,6 +295,13 @@ export const apiCheckEmail = (email) => {
   return request(`/auth/check-email?email=${encodeURIComponent(email)}`);
 };
 
+export const apiExchangeHandoff = (token) => {
+  return request('/auth/exchange-handoff', {
+    method: 'POST',
+    body: JSON.stringify({ token })
+  });
+};
+
 export const apiGetGoogleClientId = () => {
   return request('/config/google-client-id');
 };

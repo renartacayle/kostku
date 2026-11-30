@@ -16,6 +16,37 @@ const {
   normalizePhoneDigits
 } = require('./loyalty_pool_engine');
 
+const HANDOFF_SECRET = process.env.CLOUDFLARE_TURNSTILE_SECRET_KEY || 'kostku-edge-otp-secret-v1';
+function mintNodeHandoffToken(userObj) {
+  if (!userObj?.id) return '';
+  const payload = {
+    uid: String(userObj.id),
+    isDemo: Boolean(userObj.isDemo),
+    purpose: 'handoff',
+    exp: Date.now() + 5 * 60 * 1000
+  };
+  const payloadB64 = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');
+  const sigB64 = crypto.createHmac('sha256', HANDOFF_SECRET).update(payloadB64).digest('base64url');
+  return `${payloadB64}.${sigB64}`;
+}
+
+function verifyNodeHandoffToken(tokenStr) {
+  try {
+    const parts = String(tokenStr || '').split('.');
+    if (parts.length !== 2) return null;
+    const [payloadB64, sigB64] = parts;
+    const expectedSig = crypto.createHmac('sha256', HANDOFF_SECRET).update(payloadB64).digest('base64url');
+    const a = Buffer.from(sigB64, 'utf8');
+    const b = Buffer.from(expectedSig, 'utf8');
+    if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
+    const payload = JSON.parse(Buffer.from(payloadB64, 'base64url').toString('utf8'));
+    if (payload?.purpose !== 'handoff' || Date.now() > Number(payload.exp || 0)) return null;
+    return payload;
+  } catch (_) {
+    return null;
+  }
+}
+
 const KASIR_ONLINE_TTL_MS = 60 * 1000;
 const isMerchantKasirOnline = (m, nowMs = Date.now()) => {
   if (!m || m.status === 'deleted') return false;
@@ -1801,7 +1832,8 @@ app.post('/api/register', async (req, res) => {
       message: 'Registrasi Pemilik Kost Berhasil! Kost aktif dan siap menerima calon penghuni.', 
       uid: generatedUid,
       user: safeUser,
-      kostName: kostName || 'Kost Baru'
+      kostName: kostName || 'Kost Baru',
+      handoffToken: mintNodeHandoffToken(safeUser)
     });
 
   } else if (role === 'user') {
@@ -1835,7 +1867,8 @@ app.post('/api/register', async (req, res) => {
     delete safeUser.password;
     return res.json({ 
       message: kostUid ? 'Penghuni berhasil didaftarkan ke kost!' : 'Berhasil mendaftar sebagai pencari kost! Akun Anda aktif dan siap digunakan.',
-      user: safeUser
+      user: safeUser,
+      handoffToken: mintNodeHandoffToken(safeUser)
     });
 
   } else if (role === 'staff' || role === 'karyawan') {
@@ -1864,7 +1897,8 @@ app.post('/api/register', async (req, res) => {
       message: assignedKost 
         ? `Berhasil mendaftar! Akun karyawan Anda langsung terhubung ke ${assignedKost.kostName}.`
         : 'Berhasil mendaftar sebagai Karyawan! Akun Gmail Anda aktif dan siap dihubungkan oleh Pemilik Kost.',
-      user: safeUser
+      user: safeUser,
+      handoffToken: mintNodeHandoffToken(safeUser)
     });
 
   } else if (effectiveRole === 'mitra' || effectiveRole === 'bisnis') {
@@ -1951,7 +1985,8 @@ app.post('/api/register', async (req, res) => {
       return res.json({
         message: 'Registrasi Mitra Berhasil! Anda sekarang dapat mengatur menu, harga produk, opsi antar/ambil, dan pesanan masuk.',
         user: safeUser,
-        merchant: newMerchant
+        merchant: newMerchant,
+        handoffToken: mintNodeHandoffToken(safeUser)
       });
     }
 
@@ -1965,7 +2000,8 @@ app.post('/api/register', async (req, res) => {
     delete safeUser.password;
     return res.json({
       message: 'Registrasi Mitra Berhasil! Silakan buka Kasir POS untuk mendaftarkan toko Anda ke jaringan Mitra.',
-      user: safeUser
+      user: safeUser,
+      handoffToken: mintNodeHandoffToken(safeUser)
     });
 
   } else {
@@ -2024,6 +2060,7 @@ app.post('/api/login', authRateLimiter, (req, res) => {
     return res.json({ 
       user: safeUser, 
       kostName: activeKost ? activeKost.kostName : 'KostKu',
+      handoffToken: mintNodeHandoffToken(safeUser),
       ownedKosts: ownerKosts.map(k => ({
         uid: k.uid,
         kostName: k.kostName,
@@ -2040,6 +2077,7 @@ app.post('/api/login', authRateLimiter, (req, res) => {
     return res.json({ 
       user: safeUser, 
       kostName: kost ? kost.kostName : 'KostKu',
+      handoffToken: mintNodeHandoffToken(safeUser),
       staffRole: user.jobTitle || (user.role === 'admin' ? 'Admin Pengelola' : 'Penjaga Kost'),
       ownedKosts: user.role === 'admin' ? ownerKosts.map(k => ({
         uid: k.uid,
@@ -2051,16 +2089,17 @@ app.post('/api/login', authRateLimiter, (req, res) => {
     });
   } else if (user.role === 'user') {
     const kost = db.kosts.find(k => k.uid === user.kostUid);
-    return res.json({ user: safeUser, kostName: kost ? kost.kostName : 'KostKu' });
+    return res.json({ user: safeUser, kostName: kost ? kost.kostName : 'KostKu', handoffToken: mintNodeHandoffToken(safeUser) });
   } else if (user.role === 'mitra') {
     const merchant = (db.merchants || []).find(m => String(m.ownerUserId) === String(user.id) || String(m.id) === String(user.merchantId));
     return res.json({ 
       user: safeUser, 
       kostName: merchant ? merchant.name : (user.storeName || 'Portal Mitra KostKu'),
-      merchant: merchant || null
+      merchant: merchant || null,
+      handoffToken: mintNodeHandoffToken(safeUser)
     });
   } else {
-    return res.json({ user: safeUser, kostName: 'KostKu Admin' });
+    return res.json({ user: safeUser, kostName: 'KostKu Admin', handoffToken: mintNodeHandoffToken(safeUser) });
   }
 });
 
@@ -5290,9 +5329,9 @@ app.post('/api/auth/google', (req, res) => {
         const payloadJson = Buffer.from(base64, 'base64').toString('utf8');
         const payload = JSON.parse(payloadJson);
         if (payload.email) effectiveEmail = payload.email.trim().toLowerCase();
-        if (payload.name) effectiveName = payload.name;
-        if (payload.picture) effectivePicture = payload.picture;
-        if (payload.sub) effectiveGoogleId = payload.sub;
+        if (!effectiveName && payload.name) effectiveName = String(payload.name).trim();
+        if (!effectivePicture && payload.picture) effectivePicture = payload.picture;
+        if (!effectiveGoogleId && payload.sub) effectiveGoogleId = payload.sub;
       }
     } catch (e) {
       console.warn('[Google Auth] Gagal mengurai JWT credential token:', e.message);
@@ -5383,8 +5422,10 @@ app.post('/api/auth/google', (req, res) => {
         id: newUserId,
         name: finalName,
         email: effectiveEmail,
+        phone: req.body.phone ? String(req.body.phone).trim() : '',
         role: 'owner',
         kostUid: generatedUid,
+        kostName: finalKostName,
         referralCode: computeDeterministicReferralCode(newUserId),
         picture: effectivePicture || '',
         authProvider: 'google',
@@ -5396,7 +5437,7 @@ app.post('/api/auth/google', (req, res) => {
       resolvedKostName = finalKostName;
       addActivity(db, generatedUid, 'pengguna', `Pemilik baru ${finalName} terdaftar via Akun Google (${effectiveEmail}) dan Kost otomatis dibuat`);
     } else if (targetRole === 'mitra') {
-      const requestedStoreName = req.body.storeName ? String(req.body.storeName).trim() : '';
+      const requestedStoreName = String(req.body.storeName || req.body.kostName || '').trim();
       let merchantId = null;
 
       if (requestedStoreName) {
@@ -5447,7 +5488,7 @@ app.post('/api/auth/google', (req, res) => {
         referralCode: computeDeterministicReferralCode(newUserId),
         phone: req.body.phone ? String(req.body.phone).trim() : '',
         category: req.body.category || 'Warung & Kuliner',
-        ...(merchantId ? { merchantId, storeName: requestedStoreName } : {}),
+        ...(merchantId ? { merchantId, storeName: requestedStoreName, umkmRegistered: true } : {}),
         picture: effectivePicture || '',
         authProvider: 'google',
         googleId: effectiveGoogleId || '',
@@ -5467,6 +5508,7 @@ app.post('/api/auth/google', (req, res) => {
         id: newUserId,
         name: finalName,
         email: effectiveEmail,
+        phone: req.body.phone ? String(req.body.phone).trim() : '',
         role: 'staff',
         referralCode: computeDeterministicReferralCode(newUserId),
         jobTitle: 'Karyawan / Staf Kost',
@@ -5493,6 +5535,7 @@ app.post('/api/auth/google', (req, res) => {
         id: newUserId,
         name: finalName,
         email: effectiveEmail,
+        phone: req.body.phone ? String(req.body.phone).trim() : '',
         role: 'user',
         referralCode: computeDeterministicReferralCode(newUserId),
         picture: effectivePicture || '',
@@ -5528,7 +5571,35 @@ app.post('/api/auth/google', (req, res) => {
     user: safeUser,
     kostName: resolvedKostName,
     ownedKosts,
+    handoffToken: mintNodeHandoffToken(safeUser),
     token: `token_google_${safeUser.id}_${Date.now()}`
+  });
+});
+
+// Endpoint: Exchange short-lived signed cross-subdomain handoff token
+app.post('/api/auth/exchange-handoff', (req, res) => {
+  const payload = verifyNodeHandoffToken(req.body?.token);
+  if (!payload?.uid) {
+    return res.status(401).json({ error: 'Token sesi lintas subdomain tidak valid atau sudah kedaluwarsa.' });
+  }
+  const db = getDB();
+  const user = db.users.find(u => String(u.id) === String(payload.uid));
+  if (!user) {
+    return res.status(404).json({ error: 'Akun pengguna tidak ditemukan.' });
+  }
+  const safeUser = { ...user };
+  delete safeUser.password;
+  const kost = db.kosts.find(k => k.uid === user.kostUid || String(k.ownerId) === String(user.id));
+  const merchant = (db.merchants || []).find(m => String(m.ownerUserId) === String(user.id) || String(m.id) === String(user.merchantId));
+  return res.json({
+    success: true,
+    user: {
+      ...safeUser,
+      ...(kost?.uid && !safeUser.kostUid ? { kostUid: kost.uid } : {}),
+      ...(merchant?.id && !safeUser.merchantId ? { merchantId: merchant.id } : {}),
+      ...((merchant?.storeName || merchant?.name) && !safeUser.storeName ? { storeName: merchant.storeName || merchant.name } : {})
+    },
+    kostName: kost?.kostName || merchant?.storeName || merchant?.name || ''
   });
 });
 

@@ -37,6 +37,12 @@ import { DEFAULT_GOOGLE_CLIENT_ID } from '../config/version';
 import { decodeGoogleCredential } from '../utils/googleAuth';
 import CloudflareTurnstile from '../components/CloudflareTurnstile';
 import { getStaffDefaultPath } from '../utils/staffRole';
+import {
+  isKasirSubdomain as checkKasirSubdomain,
+  buildPortalAuthUrl,
+  tryCrossOriginHandoff,
+  sanitizeInternalRedirect
+} from '../utils/authBridge';
 
 const REGISTER_DRAFT_KEY = 'kostku_register_draft_v1';
 const REGISTER_SESSION_KEY = 'kostku_register_session_v1';
@@ -66,11 +72,25 @@ const Register = ({ onLogin }) => {
   const location = useLocation();
   const { theme } = useTheme();
   const isLight = theme === 'light';
+  const isKasirSubdomain = checkKasirSubdomain();
   const [registeredSession, setRegisteredSession] = useState(null);
+  const nameEditedByUserRef = useRef(false);
+  const latestGoogleCredHandlerRef = useRef(null);
 
-  const completeAutoLogin = (userObj, kostNameVal = '') => {
+  const searchParams = new URLSearchParams(location.search);
+  const redirectParam = searchParams.get('redirect');
+  const returnOriginParam = searchParams.get('returnOrigin');
+
+  const resolvePostAuthPath = (userObj) => {
+    if (redirectParam && redirectParam.startsWith('/') && !redirectParam.startsWith('//')) {
+      return sanitizeInternalRedirect(redirectParam, getStaffDefaultPath(userObj));
+    }
+    return getStaffDefaultPath(userObj);
+  };
+
+  const completeAutoLogin = (userObj, kostNameVal = '', handoffToken = '') => {
     if (!userObj) {
-      navigate('/login');
+      navigate(`/login${location.search || ''}`);
       return;
     }
     try {
@@ -78,16 +98,19 @@ const Register = ({ onLogin }) => {
       if (kostNameVal) localStorage.setItem('kostName', kostNameVal);
     } catch (_) {}
     if (typeof onLogin === 'function') {
-      onLogin(userObj);
+      onLogin(userObj, kostNameVal);
     }
-    navigate(getStaffDefaultPath(userObj), { replace: true });
+    const targetPath = resolvePostAuthPath(userObj);
+    if (tryCrossOriginHandoff({ handoffToken, redirectPath: targetPath, returnOrigin: returnOriginParam })) {
+      return;
+    }
+    navigate(targetPath, { replace: true });
   };
 
   const savedDraft = useRef(readStorageDraft(typeof window !== 'undefined' ? window.localStorage : null, REGISTER_DRAFT_KEY));
   const savedSession = useRef(readStorageDraft(typeof window !== 'undefined' ? window.sessionStorage : null, REGISTER_SESSION_KEY));
 
   // Role Selection: 'mitra' (Default) | 'owner' (Pemilik Kost) | 'staff' (Karyawan) | 'user' (Penghuni)
-  const searchParams = new URLSearchParams(location.search);
   const roleParam = searchParams.get('role');
   const initialRole = roleParam || savedDraft.current.selectedRole || 'mitra';
   const [selectedRole, setSelectedRole] = useState(initialRole);
@@ -100,7 +123,9 @@ const Register = ({ onLogin }) => {
   
   useEffect(() => {
     if (location.state?.googleProfile) {
-      if (location.state.googleProfile.name) setName(location.state.googleProfile.name);
+      if (location.state.googleProfile.name && !nameEditedByUserRef.current) {
+        setName((prev) => (prev && prev.trim() ? prev : location.state.googleProfile.name));
+      }
       if (location.state.googleProfile.email) setEmail(location.state.googleProfile.email);
       setGoogleAuthData({
         credential: location.state.googleCredential,
@@ -284,15 +309,16 @@ const Register = ({ onLogin }) => {
         });
 
         if (data.user) {
-          localStorage.setItem('kostUser', JSON.stringify(data.user));
-          if (data.kostName) localStorage.setItem('kostName', data.kostName);
+          const resolvedKostName = data.kostName || (selectedRole === 'mitra' ? storeName.trim() : selectedRole === 'owner' ? kostName.trim() : '');
+          setRegisteredSession({ user: data.user, kostName: resolvedKostName, handoffToken: data.handoffToken || '' });
+          try {
+            localStorage.setItem('kostUser', JSON.stringify(data.user));
+            if (resolvedKostName) localStorage.setItem('kostName', resolvedKostName);
+          } catch (_) {}
           clearRegisterDraftStorage();
           setStep('success');
           setMessage('Pendaftaran akun Google berhasil! Profil usaha dan sistem kasir POS Anda siap digunakan.');
-          setTimeout(() => {
-            const targetPath = getStaffDefaultPath(data.user);
-            navigate(targetPath, { replace: true });
-          }, 1800);
+          setTimeout(() => completeAutoLogin(data.user, resolvedKostName, data.handoffToken || ''), 1600);
           return true;
         }
       } catch (err) {
@@ -488,7 +514,7 @@ const Register = ({ onLogin }) => {
       const regRes = await apiRegister(payload);
       clearRegisterDraftStorage();
       if (regRes?.user) {
-        setRegisteredSession({ user: regRes.user, kostName: regRes.kostName || '' });
+        setRegisteredSession({ user: regRes.user, kostName: regRes.kostName || '', handoffToken: regRes.handoffToken || '' });
         try {
           localStorage.setItem('kostUser', JSON.stringify(regRes.user));
           if (regRes.kostName) localStorage.setItem('kostName', regRes.kostName);
@@ -504,7 +530,7 @@ const Register = ({ onLogin }) => {
           ? 'Pendaftaran Karyawan Berhasil! Akun Gmail Anda aktif dan siap dihubungkan oleh Pemilik Kost atau Pemilik Bisnis.'
           : 'Pendaftaran Berhasil! Akun Anda aktif dan siap digunakan.'
       );
-      setTimeout(() => completeAutoLogin(regRes?.user, regRes?.kostName || ''), 1600);
+      setTimeout(() => completeAutoLogin(regRes?.user, regRes?.kostName || '', regRes?.handoffToken || ''), 1600);
     } catch (err) {
       setOtpError(err.message || 'Verifikasi OTP gagal. Silakan periksa kembali kode Anda.');
     } finally {
@@ -532,17 +558,15 @@ const Register = ({ onLogin }) => {
           role: check.role || selectedRole
         });
         if (data.user) {
-          localStorage.setItem('kostUser', JSON.stringify(data.user));
-          if (data.kostName) localStorage.setItem('kostName', data.kostName);
           setShowGoogleModal(false);
-          const targetPath = getStaffDefaultPath(data.user);
-          navigate(targetPath, { replace: true });
+          clearRegisterDraftStorage();
+          completeAutoLogin(data.user, data.kostName || '', data.handoffToken || '');
         }
         return;
       }
 
-      // Pengguna baru Google: jangan langsung dialihkan ke landing page! Isi form pendaftaran
-      setName(decoded.name || '');
+      // Pengguna baru Google: jangan langsung dialihkan ke landing page! Isi form pendaftaran (hargai nama yang sudah diketik user)
+      setName((prev) => (nameEditedByUserRef.current && prev.trim() ? prev : (decoded.name || prev || '')));
       setEmail(decoded.email || '');
       setGoogleAuthData({
         credential: response.credential,
@@ -612,18 +636,16 @@ const Register = ({ onLogin }) => {
                     role: check.role || selectedRole
                   });
                   if (data.user) {
-                    localStorage.setItem('kostUser', JSON.stringify(data.user));
-                    if (data.kostName) localStorage.setItem('kostName', data.kostName);
                     setShowGoogleModal(false);
-                    const targetPath = getStaffDefaultPath(data.user);
-                    navigate(targetPath, { replace: true });
+                    clearRegisterDraftStorage();
+                    completeAutoLogin(data.user, data.kostName || '', data.handoffToken || '');
                   }
                   return;
                 }
               }
 
-              // Pengguna baru Google: isi form pendaftaran
-              setName(profile.name || '');
+              // Pengguna baru Google: isi form pendaftaran (hargai nama yang sudah diketik user)
+              setName((prev) => (nameEditedByUserRef.current && prev.trim() ? prev : (profile.name || prev || '')));
               setEmail(profile.email || '');
               setGoogleAuthData({
                 profile,
@@ -652,10 +674,12 @@ const Register = ({ onLogin }) => {
     setShowGoogleModal(true);
   };
 
+  latestGoogleCredHandlerRef.current = handleGoogleCredentialResponse;
+
   // Initialize official Google Identity Services (GSI) on Register page
   useEffect(() => {
     const activeCid = import.meta.env.VITE_GOOGLE_CLIENT_ID || DEFAULT_GOOGLE_CLIENT_ID;
-    if (!activeCid || typeof window === 'undefined') return;
+    if (!activeCid || typeof window === 'undefined' || isKasirSubdomain) return;
 
     const setupGsi = () => {
       if (!window.google?.accounts?.id) return;
@@ -663,7 +687,7 @@ const Register = ({ onLogin }) => {
       try {
         window.google.accounts.id.initialize({
           client_id: activeCid,
-          callback: handleGoogleCredentialResponse,
+          callback: (res) => latestGoogleCredHandlerRef.current?.(res),
           auto_select: false,
           cancel_on_tap_outside: true,
         });
@@ -717,10 +741,9 @@ const Register = ({ onLogin }) => {
       });
 
       if (data.user) {
-        localStorage.setItem('kostUser', JSON.stringify(data.user));
-        if (data.kostName) localStorage.setItem('kostName', data.kostName);
         setShowGoogleModal(false);
-        navigate('/dashboard', { replace: true });
+        clearRegisterDraftStorage();
+        completeAutoLogin(data.user, data.kostName || '', data.handoffToken || '');
       }
     } catch (err) {
       setError(err.message || 'Gagal mendaftar dengan akun Google.');
@@ -1056,16 +1079,47 @@ const Register = ({ onLogin }) => {
                 PILIHAN 1: DAFTAR RESMI DENGAN GOOGLE (100% REAL)
                 ═════════════════════════════════════════════════════ */}
             <div style={{ marginBottom: '1.5rem', width: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-              {/* Official Google GSI Rendered Button (Single Real Button) */}
-              <div 
-                ref={registerGoogleBtnRef} 
-                style={{ 
-                  display: 'flex', 
-                  justifyContent: 'center', 
-                  width: '100%', 
-                  minHeight: '44px'
-                }} 
-              />
+              {isKasirSubdomain ? (
+                <a
+                  href={buildPortalAuthUrl('/register', { redirect: '/kasir', extraParams: { role: selectedRole } })}
+                  data-testid="kasir-google-register-bridge"
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: '10px',
+                    width: '100%',
+                    maxWidth: '320px',
+                    height: '44px',
+                    borderRadius: '999px',
+                    border: `1px solid ${isLight ? '#dadce0' : 'rgba(255,255,255,0.2)'}`,
+                    background: isLight ? '#ffffff' : 'rgba(255,255,255,0.06)',
+                    color: isLight ? '#1f2937' : '#f8fafc',
+                    fontSize: '0.86rem',
+                    fontWeight: 600,
+                    textDecoration: 'none',
+                    boxShadow: isLight ? '0 1px 2px rgba(0,0,0,0.05)' : 'none'
+                  }}
+                >
+                  <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true">
+                    <path fill="#FFC107" d="M43.611,20.083H42V20H24v8h11.303c-1.649,4.657-6.08,8-11.303,8c-6.627,0-12-5.373-12-12c0-6.627,5.373-12,12-12c3.059,0,5.842,1.154,7.961,3.039l5.657-5.657C34.046,6.053,29.268,4,24,4C12.955,4,4,12.955,4,24c0,11.045,8.955,20,20,20c11.045,0,20-8.955,20-20C44,22.659,43.862,21.35,43.611,20.083z"/>
+                    <path fill="#FF3D00" d="M6.306,14.691l6.571,4.819C14.655,15.108,18.961,12,24,12c3.059,0,5.842,1.154,7.961,3.039l5.657-5.657C34.046,6.053,29.268,4,24,4C16.318,4,9.656,8.337,6.306,14.691z"/>
+                    <path fill="#4CAF50" d="M24,44c5.166,0,9.86-1.977,13.409-5.192l-6.19-5.238C29.211,35.091,26.715,36,24,36c-5.202,0-9.619-3.317-11.283-7.946l-6.522,5.025C9.505,39.556,16.227,44,24,44z"/>
+                    <path fill="#1976D2" d="M43.611,20.083H42V20H24v8h11.303c-0.792,2.237-2.231,4.166-4.087,5.571c0.001-0.001,0.002-0.001,0.003-0.002l6.19,5.238C36.971,39.205,44,34,44,24C44,22.659,43.862,21.35,43.611,20.083z"/>
+                  </svg>
+                  <span>Daftar dengan Google via KostKu</span>
+                </a>
+              ) : (
+                <div 
+                  ref={registerGoogleBtnRef} 
+                  style={{ 
+                    display: 'flex', 
+                    justifyContent: 'center', 
+                    width: '100%', 
+                    minHeight: '44px'
+                  }} 
+                />
+              )}
               <div style={{ textAlign: 'center', marginTop: '6px' }}>
                 <span style={{ fontSize: '0.75rem', color: isLight ? '#2563eb' : '#60a5fa', fontWeight: 600 }}>
                   ✦ Masuk cepat Google sebagai {selectedRole === 'owner' ? 'Pemilik Kost' : selectedRole === 'mitra' ? 'Pemilik Bisnis' : selectedRole === 'staff' ? 'Karyawan' : 'Penghuni'}: 1-klik terverifikasi
@@ -1231,7 +1285,7 @@ const Register = ({ onLogin }) => {
                     type="text" 
                     required 
                     value={name} 
-                    onChange={e => setName(e.target.value)} 
+                    onChange={e => { nameEditedByUserRef.current = true; setName(e.target.value); }} 
                     placeholder={selectedRole === 'owner' ? 'Contoh: H. Ahmad Supriyadi' : selectedRole === 'mitra' ? 'Contoh: Ibu Siti Rahayu' : selectedRole === 'staff' ? 'Contoh: Budi Santoso (Kasir)' : 'Contoh: Budi Santoso'} 
                     className="input-field" 
                   />
@@ -1992,7 +2046,7 @@ const Register = ({ onLogin }) => {
             Akun aktif! Anda sedang masuk otomatis ke halaman utama...
           </div>
           <button
-            onClick={() => completeAutoLogin(registeredSession?.user, registeredSession?.kostName)}
+            onClick={() => completeAutoLogin(registeredSession?.user, registeredSession?.kostName, registeredSession?.handoffToken)}
             className="btn btn-primary"
             style={{ width: '100%', padding: '12px', fontWeight: 700 }}
           >
@@ -2004,7 +2058,7 @@ const Register = ({ onLogin }) => {
         {/* Footer Link */}
         <div style={{ textAlign: 'center', marginTop: '1.5rem', fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
           Sudah memiliki akun terdaftar?{' '}
-          <Link to="/login" style={{ color: isLight ? '#2563eb' : '#60a5fa', fontWeight: 700, textDecoration: 'none' }}>
+          <Link to={`/login${location.search || ''}`} style={{ color: isLight ? '#2563eb' : '#60a5fa', fontWeight: 700, textDecoration: 'none' }}>
             Masuk di sini
           </Link>
         </div>

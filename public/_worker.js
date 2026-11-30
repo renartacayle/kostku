@@ -1473,12 +1473,174 @@ async function isDisburseBlockedCaller(request, body, activeState, env) {
   return { blocked: false, role: declaredRole || 'owner' };
 }
 
+async function getOwnerKostsFromKv(env, ownerId) {
+  if (!env?.KOSTKU_KV || !ownerId) return [];
+  const list = await kvGetJson(env, `kosts:owner:${ownerId}`);
+  if (Array.isArray(list) && list.length > 0) return list;
+  const single = await kvGetJson(env, `kost:owner:${ownerId}`);
+  return single ? [single] : [];
+}
+
 async function saveKostToKv(env, kostObj) {
   if (!env?.KOSTKU_KV || !kostObj) return;
   const ops = [];
   if (kostObj.uid) ops.push(kvPutJson(env, `kost:uid:${kostObj.uid}`, kostObj));
-  if (kostObj.ownerId) ops.push(kvPutJson(env, `kost:owner:${kostObj.ownerId}`, kostObj));
+  if (kostObj.ownerId) {
+    ops.push(kvPutJson(env, `kost:owner:${kostObj.ownerId}`, kostObj));
+    const existingList = await getOwnerKostsFromKv(env, kostObj.ownerId);
+    const idx = existingList.findIndex(k => k && String(k.uid) === String(kostObj.uid));
+    const nextList = [...existingList];
+    if (idx >= 0) nextList[idx] = kostObj;
+    else nextList.push(kostObj);
+    ops.push(kvPutJson(env, `kosts:owner:${kostObj.ownerId}`, nextList));
+  }
   await Promise.all(ops);
+}
+
+function buildEdgeOwnerKostObj({ ownerId, ownerEmail = '', ownerPhone = '', ownerName = '', body = {}, resolvedKostName = '' }) {
+  const uid = 'KOST-' + Date.now().toString(36).toUpperCase().slice(-6) + (Math.floor(10 + Math.random() * 89));
+  const finalKostName = String(resolvedKostName || body.kostName || `Kost ${ownerName || 'Baru'}`).trim();
+  const roomsCount = Math.max(0, Number(body.roomsCount) || 0);
+  const defaultPrice = Number(body.defaultPrice) || 1500000;
+  let rooms = Array.isArray(body.rooms) ? body.rooms : [];
+  if (rooms.length === 0 && roomsCount > 0) {
+    const fp = body.floorPlan || {
+      dimensions: '3.0m x 4.0m',
+      bedType: 'super_single',
+      furnitures: ['wardrobe', 'desk', 'bathroom', 'ac', 'window'],
+      generated: true,
+      mode: 'ai'
+    };
+    for (let i = 1; i <= Math.min(roomsCount, 100); i += 1) {
+      const numStr = i < 10 ? `10${i}` : `1${i}`;
+      rooms.push({
+        id: `RM-${uid}-${numStr}`,
+        number: numStr,
+        price: defaultPrice,
+        size: fp.dimensions || '3.0m x 4.0m',
+        capacity: 1,
+        status: 'available',
+        roomPhoto: body.roomPhoto || '',
+        floorPlan: fp,
+        facilities: ['WiFi', 'Kamar Mandi Dalam', 'Kasur Springbed', 'Meja Belajar', 'Lemari', 'AC']
+      });
+    }
+  }
+  const coverPhoto = body.coverPhoto || body.imageFront || '';
+  const images = coverPhoto ? [coverPhoto] : [];
+  if (body.roomPhoto && !images.includes(body.roomPhoto)) images.push(body.roomPhoto);
+  return {
+    uid,
+    kostName: finalKostName,
+    name: finalKostName,
+    ownerId,
+    ownerEmail,
+    ownerPhone: ownerPhone || body.phone || '',
+    address: body.address || '',
+    city: body.city || '',
+    gmapsUrl: body.gmapsUrl || '',
+    type: body.type || 'Campur',
+    description: body.description || '',
+    status: 'active',
+    coverPhoto,
+    roomPhoto: body.roomPhoto || '',
+    floorPlan: body.floorPlan || null,
+    photos: Array.isArray(body.photos) ? body.photos : images,
+    images,
+    facilities: Array.isArray(body.facilities) ? body.facilities : [],
+    settings: {
+      depositEnabled: Boolean(body.depositEnabled),
+      depositAmount: body.depositEnabled ? (Number(body.depositAmount) || 500000) : 0,
+      depositPreferredAmount: Number(body.depositAmount) || 500000,
+      waterRate: 0,
+      electricityRate: 0,
+      utilityScheme: body.utilityScheme || 'managed',
+      rooms
+    }
+  };
+}
+
+function buildEdgeMitraMerchantObj({ ownerUserId, ownerName = '', storeName, body = {} }) {
+  const merchantId = 'MTR-' + Date.now().toString(36).toUpperCase() + Math.random().toString(36).slice(2, 5).toUpperCase();
+  const sName = String(storeName || '').trim();
+  const isTier2 = body.billingTier === 'TIER_2_LOYALTY' || Boolean(body.loyaltyPoolId);
+  return {
+    id: merchantId,
+    uid: merchantId,
+    ownerUserId,
+    ownerName,
+    name: sName,
+    storeName: sName,
+    category: body.category || 'Warung & Kuliner',
+    phone: body.phone || '',
+    address: body.address || '',
+    location: body.location || body.address || 'Stand Utama',
+    storeMode: 'mitra',
+    visibilityMode: 'mitra',
+    kasirOnly: false,
+    isMitra: true,
+    billingTier: isTier2 ? 'TIER_2_LOYALTY' : 'TIER_1_FLAT',
+    loyaltyPoolId: body.loyaltyPoolId || null,
+    customerDiscountEnabled: isTier2,
+    kasirWebOnline: false,
+    lastKasirHeartbeatAt: null,
+    status: 'active',
+    saldoNota: 5000,
+    kuotaNota: isTier2 ? 50 : 200,
+    notaFeePerNotaIdr: isTier2 ? 100 : 25,
+    notaFeeBearer: 'store',
+    products: [],
+    createdAt: new Date().toISOString()
+  };
+}
+
+/** Hydrate kost and merchant metadata for an authenticated user without mutating sensitive fields. */
+async function hydrateEdgeAuthUser(state, env, userObj, isDemo = false) {
+  const lookupOwnerId = (String(userObj.role || '').toLowerCase() === 'admin' && userObj.ownerId)
+    ? userObj.ownerId
+    : userObj.id;
+
+  const kosts = state.edgeKosts || [];
+  let matchedKost = (userObj.kostUid ? kosts.find(k => k && k.uid === userObj.kostUid) : null) ||
+    (lookupOwnerId ? kosts.find(k => k && String(k.ownerId || '') === String(lookupOwnerId)) : null);
+  if (!matchedKost && !isDemo && (userObj.kostUid || lookupOwnerId)) {
+    matchedKost = (userObj.kostUid ? await kvGetJson(env, `kost:uid:${userObj.kostUid}`) : null) ||
+      (lookupOwnerId ? await kvGetJson(env, `kost:owner:${lookupOwnerId}`) : null);
+    if (matchedKost) (state.edgeKosts = state.edgeKosts || []).push(matchedKost);
+  }
+
+  const merchants = state.registeredMerchants || [];
+  let matchedMerchant = (userObj.merchantId ? merchants.find(m => m && String(m.id) === String(userObj.merchantId)) : null) ||
+    (lookupOwnerId ? merchants.find(m => m && String(m.ownerUserId) === String(lookupOwnerId)) : null);
+  if (!matchedMerchant && !isDemo && (lookupOwnerId || userObj.merchantId)) {
+    const kvOwnerMerchants = lookupOwnerId ? await getOwnerMerchantsFromKv(env, lookupOwnerId) : [];
+    for (const m of kvOwnerMerchants) {
+      if (m && !(state.registeredMerchants || []).some(x => x && String(x.id) === String(m.id))) {
+        (state.registeredMerchants = state.registeredMerchants || []).push(m);
+      }
+    }
+    matchedMerchant = (userObj.merchantId ? await kvGetJson(env, `merchant:id:${userObj.merchantId}`) : null) ||
+      (lookupOwnerId ? await kvGetJson(env, `merchant:owner:${lookupOwnerId}`) : null) ||
+      kvOwnerMerchants[0] ||
+      null;
+    if (matchedMerchant && !(state.registeredMerchants || []).some(x => x && String(x.id) === String(matchedMerchant.id))) {
+      (state.registeredMerchants = state.registeredMerchants || []).push(matchedMerchant);
+    }
+  }
+
+  const resolvedKostTitle = matchedKost?.kostName || matchedKost?.name || '';
+  const resolvedStoreTitle = matchedMerchant?.storeName || matchedMerchant?.name || '';
+  const hydratedUser = {
+    ...stripSensitiveUser(userObj),
+    ...(matchedKost?.uid && !userObj.kostUid ? { kostUid: matchedKost.uid } : {}),
+    ...(resolvedKostTitle && !userObj.kostName ? { kostName: resolvedKostTitle } : {}),
+    ...(matchedMerchant?.id && !userObj.merchantId ? { merchantId: matchedMerchant.id } : {}),
+    ...(resolvedStoreTitle && !userObj.storeName ? { storeName: resolvedStoreTitle } : {})
+  };
+  return {
+    hydratedUser,
+    kostName: resolvedKostTitle || resolvedStoreTitle || ''
+  };
 }
 
 async function handleApi(request, url, env) {
@@ -2215,67 +2377,28 @@ async function handleApi(request, url, env) {
     let merchantId = '';
 
     if (role === 'owner') {
-      resolvedKostUid = 'KOST-' + Date.now().toString(36).toUpperCase().slice(-6);
       resolvedKostName = String(body.kostName || `Kost ${name}`).trim();
-      const newKostObj = {
-        uid: resolvedKostUid,
-        kostName: resolvedKostName,
-        name: resolvedKostName,
+      const newKostObj = buildEdgeOwnerKostObj({
         ownerId: newUserId,
         ownerEmail: email,
         ownerPhone: body.phone || '',
-        address: body.address || '',
-        city: body.city || '',
-        type: body.type || 'Campur',
-        status: 'active',
-        coverPhoto: body.coverPhoto || '',
-        photos: Array.isArray(body.photos) ? body.photos : [],
-        facilities: Array.isArray(body.facilities) ? body.facilities : [],
-        settings: {
-          depositEnabled: Boolean(body.depositEnabled),
-          depositAmount: body.depositEnabled ? (Number(body.depositAmount) || 500000) : 0,
-          depositPreferredAmount: Number(body.depositAmount) || 500000,
-          waterRate: 0,
-          electricityRate: 0,
-          utilityScheme: 'managed',
-          rooms: Array.isArray(body.rooms) ? body.rooms : []
-        }
-      };
+        ownerName: name,
+        body,
+        resolvedKostName
+      });
+      resolvedKostUid = newKostObj.uid;
       regState.edgeKosts.push(newKostObj);
       if (!isDemoReg) await saveKostToKv(env, newKostObj);
     } else if (role === 'mitra' && String(body.storeName || '').trim()) {
-      merchantId = 'MTR-' + Date.now().toString(36).toUpperCase();
-      const sName = String(body.storeName).trim();
-      const visibilityMode = 'mitra';
-      const newMerchantObj = {
-        id: merchantId,
-        uid: merchantId,
+      const newMerchantObj = buildEdgeMitraMerchantObj({
         ownerUserId: newUserId,
         ownerName: name,
-        name: sName,
-        storeName: sName,
-        category: body.category || 'Warung & Kuliner',
-        phone: body.phone || '',
-        address: body.address || '',
-        storeMode: 'mitra',
-        visibilityMode,
-        kasirOnly: false,
-        isMitra: true,
-        billingTier: body.billingTier === 'TIER_2_LOYALTY' || body.loyaltyPoolId ? 'TIER_2_LOYALTY' : 'TIER_1_FLAT',
-        loyaltyPoolId: body.loyaltyPoolId || null,
-        customerDiscountEnabled: Boolean(body.billingTier === 'TIER_2_LOYALTY' || body.loyaltyPoolId),
-        kasirWebOnline: false,
-        lastKasirHeartbeatAt: null,
-        status: 'active',
-        saldoNota: 5000,
-        kuotaNota: (body.billingTier === 'TIER_2_LOYALTY' || body.loyaltyPoolId) ? 50 : 200,
-        notaFeePerNotaIdr: (body.billingTier === 'TIER_2_LOYALTY' || body.loyaltyPoolId) ? 100 : 25,
-        notaFeeBearer: 'store',
-        products: [],
-        createdAt: new Date().toISOString()
-      };
+        storeName: body.storeName,
+        body
+      });
+      merchantId = newMerchantObj.id;
       regState.registeredMerchants.push(newMerchantObj);
-      if (!isDemoReg) await saveMerchantToKv(env, newMerchantObj);
+      if (!isDemoReg) await saveMerchantToKv(env, newMerchantObj, true);
     }
 
     const rawPassword = String(body.password || '');
@@ -2293,6 +2416,7 @@ async function handleApi(request, url, env) {
       kamar: '',
       merchantId,
       storeName: role === 'mitra' ? String(body.storeName || '').trim() : '',
+      category: role === 'mitra' ? (body.category || '') : '',
       status: 'active',
       depositPaid: 0,
       depositStatus: 'none',
@@ -2300,11 +2424,13 @@ async function handleApi(request, url, env) {
     };
     regState.edgeUsers.push(newUser);
     if (!isDemoReg) await saveUserToKv(env, newUser);
+    const handoffToken = await mintEdgeHandoffToken(newUser, env);
     return new Response(JSON.stringify({
       success: true,
       user: stripSensitiveUser(newUser),
       kostUid: resolvedKostUid,
       kostName: resolvedKostName,
+      handoffToken,
       message: 'Pendaftaran berhasil'
     }), { status: 201, headers: corsHeaders });
   }
@@ -2387,6 +2513,26 @@ async function handleApi(request, url, env) {
     } catch (_) {
       return null;
     }
+  }
+
+  async function mintEdgeHandoffToken(userObj, envCtx) {
+    if (!userObj?.id) return '';
+    const secret = envCtx?.CLOUDFLARE_TURNSTILE_SECRET_KEY || 'kostku-edge-otp-secret-v1';
+    return hmacSignEdgeOtp({
+      uid: String(userObj.id),
+      isDemo: Boolean(userObj.isDemo),
+      purpose: 'handoff',
+      exp: Date.now() + 5 * 60 * 1000
+    }, secret);
+  }
+
+  async function verifyEdgeHandoffToken(tokenStr, envCtx) {
+    const secret = envCtx?.CLOUDFLARE_TURNSTILE_SECRET_KEY || 'kostku-edge-otp-secret-v1';
+    const payload = await hmacVerifyEdgeOtp(tokenStr, secret);
+    if (!payload || payload.purpose !== 'handoff' || Date.now() > Number(payload.exp || 0)) {
+      return null;
+    }
+    return payload;
   }
 
   if (path === '/auth/send-otp' && method === 'POST') {
@@ -2638,12 +2784,13 @@ async function handleApi(request, url, env) {
     }
   }
 
-  // ── Auth: Google Login ──────────────────────────────────────────
+  // ── Auth: Google Login & Registration ───────────────────────────
   if (path === '/auth/google' && method === 'POST') {
     const body = await request.json().catch(() => ({}));
     let email = (body.email || '').trim().toLowerCase();
     let name = (body.name || '').trim();
     let picture = body.picture || '';
+    let googleId = body.googleId || '';
 
     if (body.credential && typeof body.credential === 'string') {
       try {
@@ -2651,8 +2798,9 @@ async function handleApi(request, url, env) {
         if (parts.length === 3) {
           const payload = JSON.parse(atob(parts[1].replace(/-/g, '+').replace(/_/g, '/')));
           if (payload.email) email = payload.email.trim().toLowerCase();
-          if (payload.name) name = payload.name;
-          if (payload.picture) picture = payload.picture;
+          if (!name && payload.name) name = String(payload.name).trim();
+          if (!picture && payload.picture) picture = payload.picture;
+          if (!googleId && payload.sub) googleId = payload.sub;
         }
       } catch (_) {}
     }
@@ -2673,36 +2821,96 @@ async function handleApi(request, url, env) {
       }
     }
     if (!existing) {
-      const finalRole = body.role || 'mitra';
+      const rawRole = String(body.role || 'mitra').trim().toLowerCase();
+      const finalRole = ['owner', 'mitra', 'staff', 'user', 'admin'].includes(rawRole) ? rawRole : 'mitra';
+      const newUserId = 'usr-' + Date.now();
+      const finalName = name || email.split('@')[0];
+      let resolvedKostUid = body.kostUid || '';
+      let merchantId = '';
+
+      const resolvedMitraStoreName = finalRole === 'mitra' ? String(body.storeName || body.kostName || '').trim() : '';
+
+      if (finalRole === 'owner') {
+        const newKostObj = buildEdgeOwnerKostObj({
+          ownerId: newUserId,
+          ownerEmail: email,
+          ownerPhone: body.phone || '',
+          ownerName: finalName,
+          body,
+          resolvedKostName: String(body.kostName || `Kost ${finalName}`).trim()
+        });
+        resolvedKostUid = newKostObj.uid;
+        authState.edgeKosts.push(newKostObj);
+        if (!isDemoAuth) await saveKostToKv(env, newKostObj);
+      } else if (finalRole === 'mitra' && resolvedMitraStoreName) {
+        const newMerchantObj = buildEdgeMitraMerchantObj({
+          ownerUserId: newUserId,
+          ownerName: finalName,
+          storeName: resolvedMitraStoreName,
+          body
+        });
+        merchantId = newMerchantObj.id;
+        authState.registeredMerchants.push(newMerchantObj);
+        if (!isDemoAuth) await saveMerchantToKv(env, newMerchantObj, true);
+      }
+
       existing = {
-        id: 'usr-' + Date.now(),
-        name: name || email.split('@')[0],
+        id: newUserId,
+        name: finalName,
         email,
-        phone: body.phone || '',
+        phone: String(body.phone || '').trim(),
         picture: picture || null,
+        googleId: googleId || '',
         role: finalRole,
         kamar: '',
-        kostUid: body.kostUid || '',
-        storeName: finalRole === 'mitra' ? String(body.storeName || '').trim() : '',
+        kostUid: resolvedKostUid,
+        merchantId,
+        storeName: resolvedMitraStoreName,
+        ...(merchantId ? { umkmRegistered: true } : {}),
+        category: finalRole === 'mitra' ? (body.category || '') : '',
+        status: 'active',
         loyalty_points: 0,
         authProvider: 'google',
-        referralCode: ''
+        referralCode: '',
+        createdAt: new Date().toISOString()
       };
       authState.edgeUsers.push(existing);
       if (!isDemoAuth) await saveUserToKv(env, existing);
     }
 
-    let matchedKost = authState.edgeKosts.find(k => k.uid === existing.kostUid);
-    if (!matchedKost && !isDemoAuth && (existing.kostUid || existing.id)) {
-      matchedKost = (existing.kostUid ? await kvGetJson(env, `kost:uid:${existing.kostUid}`) : null) ||
-        await kvGetJson(env, `kost:owner:${existing.id}`);
-      if (matchedKost) authState.edgeKosts.push(matchedKost);
-    }
+    const { hydratedUser, kostName: hydratedKostName } = await hydrateEdgeAuthUser(authState, env, existing, isDemoAuth);
+    const handoffToken = await mintEdgeHandoffToken(hydratedUser, env);
+
     return new Response(JSON.stringify({
       success: true,
-      user: stripSensitiveUser(existing),
-      kostName: matchedKost?.kostName || '',
+      user: hydratedUser,
+      kostName: hydratedKostName,
+      handoffToken,
       message: 'Berhasil masuk dengan akun Google'
+    }), { headers: corsHeaders });
+  }
+
+  // ── Auth: Cross-Subdomain Signed Handoff Exchange ────────────────
+  if (path === '/auth/exchange-handoff' && method === 'POST') {
+    const body = await request.json().catch(() => ({}));
+    const payload = await verifyEdgeHandoffToken(body.token, env);
+    if (!payload?.uid) {
+      return new Response(JSON.stringify({ error: 'Token sesi lintas subdomain tidak valid atau sudah kedaluwarsa.' }), { status: 401, headers: corsHeaders });
+    }
+    const targetState = payload.isDemo ? demoEdgeState : realEdgeState;
+    let user = targetState.edgeUsers.find(u => String(u.id) === String(payload.uid));
+    if (!user && !payload.isDemo) {
+      user = await findUserInKv(env, { id: payload.uid });
+      if (user) targetState.edgeUsers.push(user);
+    }
+    if (!user) {
+      return new Response(JSON.stringify({ error: 'Akun pengguna tidak ditemukan.' }), { status: 404, headers: corsHeaders });
+    }
+    const { hydratedUser, kostName: hydratedKostName } = await hydrateEdgeAuthUser(targetState, env, user, Boolean(payload.isDemo));
+    return new Response(JSON.stringify({
+      success: true,
+      user: hydratedUser,
+      kostName: hydratedKostName
     }), { headers: corsHeaders });
   }
 
@@ -2787,47 +2995,13 @@ async function handleApi(request, url, env) {
         return new Response(JSON.stringify({ error: 'Password salah.' }), { status: 401, headers: corsHeaders });
       }
     }
-    const lookupOwnerId = (String(found.role || '').toLowerCase() === 'admin' && found.ownerId)
-      ? found.ownerId
-      : found.id;
-    let matchedKost = realEdgeState.edgeKosts.find(k =>
-      k.uid === found.kostUid || (lookupOwnerId && String(k.ownerId || '') === String(lookupOwnerId))
-    );
-    if (!matchedKost && (found.kostUid || lookupOwnerId)) {
-      matchedKost = (found.kostUid ? await kvGetJson(env, `kost:uid:${found.kostUid}`) : null) ||
-        await kvGetJson(env, `kost:owner:${lookupOwnerId}`);
-      if (matchedKost) realEdgeState.edgeKosts.push(matchedKost);
-    }
-    let matchedMerchant = realEdgeState.registeredMerchants.find(m =>
-      m && (String(m.ownerUserId) === String(lookupOwnerId) || (found.merchantId && String(m.id) === String(found.merchantId)))
-    );
-    if (!matchedMerchant && (lookupOwnerId || found.merchantId)) {
-      const kvOwnerMerchants = lookupOwnerId ? await getOwnerMerchantsFromKv(env, lookupOwnerId) : [];
-      if (kvOwnerMerchants.length > 0) {
-        for (const m of kvOwnerMerchants) {
-          if (m && !realEdgeState.registeredMerchants.some(x => x && String(x.id) === String(m.id))) {
-            realEdgeState.registeredMerchants.push(m);
-          }
-        }
-      }
-      matchedMerchant = (found.merchantId ? await kvGetJson(env, `merchant:id:${found.merchantId}`) : null) ||
-        (lookupOwnerId ? await kvGetJson(env, `merchant:owner:${lookupOwnerId}`) : null) ||
-        kvOwnerMerchants[0] ||
-        null;
-      if (matchedMerchant && !realEdgeState.registeredMerchants.some(x => x && String(x.id) === String(matchedMerchant.id))) {
-        realEdgeState.registeredMerchants.push(matchedMerchant);
-      }
-    }
-    const hydratedUser = {
-      ...stripSensitiveUser(found),
-      ...(matchedKost?.uid && !found.kostUid ? { kostUid: matchedKost.uid } : {}),
-      ...(matchedMerchant?.id && !found.merchantId ? { merchantId: matchedMerchant.id } : {}),
-      ...(matchedMerchant?.storeName && !found.storeName ? { storeName: matchedMerchant.storeName } : {})
-    };
+    const { hydratedUser, kostName: hydratedKostName } = await hydrateEdgeAuthUser(realEdgeState, env, found, false);
+    const handoffToken = await mintEdgeHandoffToken(hydratedUser, env);
     return new Response(JSON.stringify({
       success: true,
       user: hydratedUser,
-      kostName: matchedKost?.kostName || '',
+      kostName: hydratedKostName,
+      handoffToken,
       message: 'Login berhasil'
     }), { headers: corsHeaders });
   }
@@ -3173,16 +3347,16 @@ async function handleApi(request, url, env) {
         ownerId = String(caller.ownerId);
       }
     }
-    let matching = activeState.edgeKosts.filter(k => !ownerId || String(k.ownerId) === String(ownerId));
-    if (matching.length === 0 && !activeState.isDemo && ownerId) {
-      const kvKost = await kvGetJson(env, `kost:owner:${ownerId}`);
-      if (kvKost) {
-        if (!activeState.edgeKosts.some(k => k.uid === kvKost.uid)) {
-          activeState.edgeKosts.push(kvKost);
-        }
-        matching = [kvKost];
+    if (!activeState.isDemo && ownerId && env?.KOSTKU_KV) {
+      const kvKosts = await getOwnerKostsFromKv(env, ownerId);
+      for (const kvKost of kvKosts) {
+        if (!kvKost?.uid) continue;
+        const idx = activeState.edgeKosts.findIndex(k => k.uid === kvKost.uid);
+        if (idx >= 0) activeState.edgeKosts[idx] = { ...activeState.edgeKosts[idx], ...kvKost };
+        else activeState.edgeKosts.push(kvKost);
       }
     }
+    const matching = activeState.edgeKosts.filter(k => !ownerId || String(k.ownerId) === String(ownerId));
     const source = matching.length > 0 ? matching : (activeState.isDemo ? activeState.edgeKosts : []);
     const list = source.map(k => {
       const rooms = k.settings?.rooms || [];
@@ -3205,6 +3379,117 @@ async function handleApi(request, url, env) {
       };
     });
     return new Response(JSON.stringify(list), { headers: corsHeaders });
+  }
+
+  if (path === '/owner/kosts' && method === 'POST') {
+    const body = await request.json().catch(() => ({}));
+    const rawOwnerId = String(body.ownerId || request.headers.get('x-user-id') || '').trim();
+    const kostName = String(body.kostName || '').trim();
+    if (!rawOwnerId) {
+      return new Response(JSON.stringify({ error: 'ownerId wajib disertakan' }), { status: 400, headers: corsHeaders });
+    }
+    if (!kostName) {
+      return new Response(JSON.stringify({ error: 'Nama properti kost wajib diisi' }), { status: 400, headers: corsHeaders });
+    }
+    let ownerId = rawOwnerId;
+    let caller = (activeState.edgeUsers || []).find(u => String(u.id) === String(rawOwnerId)) || null;
+    if (!caller && !activeState.isDemo && env?.KOSTKU_KV) {
+      caller = await findUserInKv(env, { id: rawOwnerId });
+      if (caller) activeState.edgeUsers.push(caller);
+    }
+    let ownerUser = caller;
+    if (caller && String(caller.role || '').toLowerCase() === 'admin' && caller.ownerId) {
+      ownerId = String(caller.ownerId);
+      ownerUser = (activeState.edgeUsers || []).find(u => String(u.id) === ownerId) || null;
+      if (!ownerUser && !activeState.isDemo && env?.KOSTKU_KV) {
+        ownerUser = await findUserInKv(env, { id: ownerId });
+        if (ownerUser) activeState.edgeUsers.push(ownerUser);
+      }
+    }
+    const baseKost = buildEdgeOwnerKostObj({
+      ownerId,
+      ownerEmail: ownerUser?.email || body.ownerEmail || '',
+      ownerPhone: ownerUser?.phone || body.phone || '',
+      ownerName: ownerUser?.name || body.ownerName || '',
+      body,
+      resolvedKostName: kostName
+    });
+    const newKost = {
+      ...baseKost,
+      ...(body.lat !== undefined ? { lat: body.lat } : {}),
+      ...(body.lng !== undefined ? { lng: body.lng } : {}),
+      ...(body.referralCode ? { referralCode: String(body.referralCode).trim().toUpperCase() } : {})
+    };
+    activeState.edgeKosts = activeState.edgeKosts || [];
+    activeState.edgeKosts.push(newKost);
+    if (!activeState.isDemo && env?.KOSTKU_KV) {
+      await saveKostToKv(env, newKost);
+    }
+    if (ownerUser) {
+      const shouldSwitch = !ownerUser.kostUid || body.switchToNew !== false;
+      if (shouldSwitch) {
+        ownerUser.kostUid = newKost.uid;
+        ownerUser.kostName = newKost.kostName;
+        if (!activeState.isDemo && env?.KOSTKU_KV) {
+          await saveUserToKv(env, ownerUser);
+        }
+      }
+    }
+    return new Response(JSON.stringify({
+      success: true,
+      message: `Properti ${newKost.kostName} berhasil dibuat!`,
+      kost: newKost,
+      activeKostUid: ownerUser?.kostUid || newKost.uid,
+      user: ownerUser ? stripSensitiveUser(ownerUser) : undefined
+    }), { status: 201, headers: corsHeaders });
+  }
+
+  if (path === '/owner/switch-kost' && method === 'PUT') {
+    const body = await request.json().catch(() => ({}));
+    const userId = String(body.userId || '').trim();
+    const targetKostUid = String(body.targetKostUid || '').trim();
+    if (!userId || !targetKostUid) {
+      return new Response(JSON.stringify({ error: 'userId dan targetKostUid wajib disertakan' }), { status: 400, headers: corsHeaders });
+    }
+    let user = (activeState.edgeUsers || []).find(u => String(u.id) === userId) || null;
+    if (!user && !activeState.isDemo && env?.KOSTKU_KV) {
+      user = await findUserInKv(env, { id: userId });
+      if (user) activeState.edgeUsers.push(user);
+    }
+    if (!user) {
+      return new Response(JSON.stringify({ error: 'Pengguna tidak ditemukan' }), { status: 404, headers: corsHeaders });
+    }
+    let targetKost = (activeState.edgeKosts || []).find(k => String(k.uid) === targetKostUid) || null;
+    if (!targetKost && !activeState.isDemo && env?.KOSTKU_KV) {
+      targetKost = await kvGetJson(env, `kost:uid:${targetKostUid}`);
+      if (targetKost) activeState.edgeKosts.push(targetKost);
+    }
+    if (!targetKost) {
+      return new Response(JSON.stringify({ error: 'Properti kost tujuan tidak ditemukan' }), { status: 404, headers: corsHeaders });
+    }
+    const effectiveOwnerId = (String(user.role || '').toLowerCase() === 'admin' && user.ownerId)
+      ? String(user.ownerId)
+      : String(user.id);
+    if (
+      !activeState.isDemo &&
+      targetKost.ownerId &&
+      String(targetKost.ownerId) !== effectiveOwnerId &&
+      String(user.role || '').toLowerCase() !== 'superadmin'
+    ) {
+      return new Response(JSON.stringify({ error: 'Anda tidak memiliki akses ke properti kost ini' }), { status: 403, headers: corsHeaders });
+    }
+    user.kostUid = targetKost.uid;
+    user.kostName = targetKost.kostName || targetKost.name || '';
+    if (!activeState.isDemo && env?.KOSTKU_KV) {
+      await saveUserToKv(env, user);
+    }
+    return new Response(JSON.stringify({
+      success: true,
+      message: `Berhasil beralih ke properti ${user.kostName}`,
+      user: stripSensitiveUser(user),
+      activeKostUid: targetKost.uid,
+      activeKostName: user.kostName
+    }), { headers: corsHeaders });
   }
 
   // ── Settings GET / PUT ──────────────────────────────────────────
@@ -4094,14 +4379,21 @@ async function handlePosApi(request, path, method, url, state, env = null) {
       const reqStoreId = url.searchParams.get('storeId') || url.searchParams.get('merchantId') || '';
 
       let reqOwnerId = rawReqOwnerId;
+      let callerUser = null;
+      let ownerAccount = null;
       if (rawReqOwnerId) {
-        let callerUser = (state.edgeUsers || []).find(u => String(u.id) === String(rawReqOwnerId));
+        callerUser = (state.edgeUsers || []).find(u => String(u.id) === String(rawReqOwnerId)) || null;
         if (!callerUser && !state.isDemo && env?.KOSTKU_KV) {
           callerUser = await findUserInKv(env, { id: rawReqOwnerId });
           if (callerUser) (state.edgeUsers = state.edgeUsers || []).push(callerUser);
         }
         if (callerUser && String(callerUser.role || '').toLowerCase() === 'admin' && callerUser.ownerId) {
           reqOwnerId = String(callerUser.ownerId);
+          ownerAccount = (state.edgeUsers || []).find(u => String(u.id) === reqOwnerId) || null;
+          if (!ownerAccount && !state.isDemo && env?.KOSTKU_KV) {
+            ownerAccount = await findUserInKv(env, { id: reqOwnerId });
+            if (ownerAccount) (state.edgeUsers = state.edgeUsers || []).push(ownerAccount);
+          }
         }
       }
 
@@ -4164,73 +4456,75 @@ async function handlePosApi(request, path, method, url, state, env = null) {
             );
           }
         }
-        if (!hasMerchant && !state.posStore?.ownerUserId && !reqStoreId) {
-          // Auto-provision default Kantin & Kuliner store for Renarta Caylen / Mitra account so user doesn't have to input anything
-          const renartaMerchant = {
-            id: 'MTR-' + (reqOwnerId || 'RENARTA-01'),
-            ownerUserId: String(reqOwnerId || 'renarta-owner'),
-            ownerName: 'Renarta Caylen',
-            name: 'Kantin & Kuliner Renarta',
-            storeName: 'Kantin & Kuliner Renarta',
-            category: 'Warung & Kuliner',
-            icon: '',
-            phone: '081228263200',
-            location: 'Kantin KostKu - Stand Utama',
-            address: 'Jl. Nakula I No. 5-11, Pendrikan Kidul, Semarang Tengah',
-            city: 'Semarang',
-            distanceKm: 0.1,
-            rating: 5,
-            openingHours: '08:00 - 22:00 WIB',
-            isOpen: true,
-            isValidated: true,
-            isVerified: true,
-            storeMode: 'mitra',
-            visibilityMode: 'mitra',
-            kasirOnly: false,
-            isMitra: true,
-            billingTier: 'TIER_1_FLAT',
-            loyaltyPoolId: null,
-            kasirWebOnline: true,
-            saldoNota: 100000,
-            kuotaNota: 4000,
-            notaFeeBearer: 'store',
-            notaFeePerNotaIdr: 25,
-            photo: 'https://images.unsplash.com/photo-1555396273-367ea4eb4db5?w=900&auto=format&fit=crop&q=80',
-            branches: [
-              { id: 'MTR-' + (reqOwnerId || 'RENARTA-01'), name: 'Kantin & Kuliner Renarta (Pusat)', address: 'Jl. Nakula I No. 5-11, Semarang', saldoNota: 100000, kuotaNota: 4000 }
-            ],
-            status: 'active',
-            createdAt: new Date().toISOString()
-          };
-          state.registeredMerchants = state.registeredMerchants || [];
-          state.registeredMerchants.push(renartaMerchant);
-          Object.assign(state.posStore, renartaMerchant);
-          state.posStore.uid = renartaMerchant.id;
-          state.posStore.merchantId = renartaMerchant.id;
-          syncEdgeStoreWallet(state, renartaMerchant.id, renartaMerchant.saldoNota, renartaMerchant.kuotaNota, renartaMerchant.notaFeePerNotaIdr);
-
-          if (!state.posProducts || state.posProducts.length === 0) {
-            state.posProducts = [
-              { id: 'prod-rn-1', name: 'Nasi Ayam Geprek Sambal Matah', category: 'Makanan', price: 16000, stock: 99, isAvailable: true, description: 'Ayam goreng tepung renyah + lalapan & sambal fresh matah.', image: 'https://images.unsplash.com/photo-1562967914-608f82629710?w=500&q=80' },
-              { id: 'prod-rn-2', name: 'Nasi Goreng Spesial Telur', category: 'Makanan', price: 15000, stock: 99, isAvailable: true, description: 'Nasi goreng harum bumbu rempah + telur mata sapi.', image: 'https://images.unsplash.com/photo-1603133872878-684f208fb84b?w=500&q=80' },
-              { id: 'prod-rn-3', name: 'Mie Instan Dok-dok Spesial', category: 'Makanan', price: 12000, stock: 99, isAvailable: true, description: 'Mie kuah nyemek gurih telur kocok + sayur & sosis.', image: 'https://images.unsplash.com/photo-1569718212165-3a8278d5f624?w=500&q=80' },
-              { id: 'prod-rn-4', name: 'Es Kopi Susu Gula Aren', category: 'Minuman', price: 12000, stock: 99, isAvailable: true, description: 'Espresso robusta creamy dengan gula aren asli.', image: 'https://images.unsplash.com/photo-1517701550927-30cf4ba1dba5?w=500&q=80' },
-              { id: 'prod-rn-5', name: 'Es Teh Manis Jumbo', category: 'Minuman', price: 4000, stock: 99, isAvailable: true, description: 'Teh melati seduh wangi dingin segar ukuran jumbo.', image: 'https://images.unsplash.com/photo-1556679343-c7306c1976bc?w=500&q=80' },
-              { id: 'prod-rn-6', name: 'Air Mineral Dingin (600ml)', category: 'Minuman', price: 3000, stock: 99, isAvailable: true, description: 'Air mineral kemasan botol dingin.', image: 'https://images.unsplash.com/photo-1523362628745-0c100150b504?w=500&q=80' }
-            ];
+        const effectiveAccount = ownerAccount || callerUser;
+        if (!hasMerchant && !reqStoreId && reqOwnerId) {
+          const explicitStoreName = String(effectiveAccount?.storeName || '').trim();
+          const effectiveRole = String(effectiveAccount?.role || '').toLowerCase();
+          if (effectiveRole === 'mitra' && explicitStoreName) {
+            const hydratedMerchant = buildEdgeMitraMerchantObj({
+              ownerUserId: String(reqOwnerId),
+              ownerName: effectiveAccount?.name || '',
+              storeName: explicitStoreName,
+              body: {
+                category: effectiveAccount?.category,
+                phone: effectiveAccount?.phone,
+                address: effectiveAccount?.address,
+                location: effectiveAccount?.location,
+                billingTier: effectiveAccount?.billingTier,
+                loyaltyPoolId: effectiveAccount?.loyaltyPoolId
+              }
+            });
+            state.registeredMerchants = state.registeredMerchants || [];
+            state.registeredMerchants.push(hydratedMerchant);
+            Object.assign(state.posStore, hydratedMerchant);
+            state.posStore.uid = hydratedMerchant.id;
+            state.posStore.merchantId = hydratedMerchant.id;
+            state.posStore.activeBranch = hydratedMerchant.id;
+            syncEdgeStoreWallet(state, hydratedMerchant.id, hydratedMerchant.saldoNota, hydratedMerchant.kuotaNota, hydratedMerchant.notaFeePerNotaIdr);
+            await saveMerchantToKv(env, hydratedMerchant, true);
+            if (effectiveAccount) {
+              effectiveAccount.merchantId = hydratedMerchant.id;
+              effectiveAccount.umkmRegistered = true;
+              await saveUserToKv(env, effectiveAccount);
+            }
+            hasMerchant = true;
+          } else {
+            return new Response(JSON.stringify({
+              hasRegisteredStore: false,
+              needsUmkmRegistration: true,
+              storeName: '',
+              location: '',
+              address: '',
+              city: '',
+              phone: effectiveAccount?.phone || '',
+              isValidated: false,
+              storeMode: 'mitra',
+              visibilityMode: 'mitra',
+              kasirOnly: false,
+              isMitra: true,
+              billingTier: 'TIER_1_FLAT',
+              loyaltyPoolId: null,
+              canRedeemPoints: false,
+              customerDiscountEnabled: false,
+              customerDiscountType: 'none',
+              customerDiscountValue: 0,
+              customerDiscountMinOrder: 0,
+              pointValueIdr: 100,
+              kasirOnline: false,
+              isOnline: false,
+              onlineStatus: 'offline',
+              lastKasirHeartbeatAt: null,
+              saldoNota: 0,
+              kuotaNota: 0,
+              notaFeePerNotaIdr: 25,
+              notaFeeBearer: 'store',
+              uid: null,
+              merchantId: null,
+              activeBranch: null,
+              allOwnerStores: [],
+              branches: []
+            }), { headers: corsHeaders });
           }
-
-          if (!state.posTables || state.posTables.length === 0) {
-            state.posTables = [
-              { id: 'tbl-1', number: 'Meja 01', qrToken: 'MEJA-01-RN' },
-              { id: 'tbl-2', number: 'Meja 02', qrToken: 'MEJA-02-RN' },
-              { id: 'tbl-3', number: 'Meja 03', qrToken: 'MEJA-03-RN' },
-              { id: 'tbl-4', number: 'Meja 04', qrToken: 'MEJA-04-RN' },
-              { id: 'tbl-5', number: 'Meja 05', qrToken: 'MEJA-05-RN' }
-            ];
-          }
-          await saveMerchantToKv(env, renartaMerchant, true);
-          hasMerchant = true;
         }
       }
 
@@ -4245,6 +4539,44 @@ async function handlePosApi(request, path, method, url, state, env = null) {
           (reqOwnerId && String(m.ownerUserId || '') === String(reqOwnerId)) ||
           (effectiveReqStoreId && String(m.id || '') === String(effectiveReqStoreId))
         ));
+      if (!state.isDemo && !matchedM) {
+        return new Response(JSON.stringify({
+          error: 'Toko mitra tidak ditemukan',
+          hasRegisteredStore: false,
+          needsUmkmRegistration: true,
+          storeName: '',
+          location: '',
+          address: '',
+          city: '',
+          phone: '',
+          isValidated: false,
+          storeMode: 'mitra',
+          visibilityMode: 'mitra',
+          kasirOnly: false,
+          isMitra: true,
+          billingTier: 'TIER_1_FLAT',
+          loyaltyPoolId: null,
+          canRedeemPoints: false,
+          customerDiscountEnabled: false,
+          customerDiscountType: 'none',
+          customerDiscountValue: 0,
+          customerDiscountMinOrder: 0,
+          pointValueIdr: 100,
+          kasirOnline: false,
+          isOnline: false,
+          onlineStatus: 'offline',
+          lastKasirHeartbeatAt: null,
+          saldoNota: 0,
+          kuotaNota: 0,
+          notaFeePerNotaIdr: 25,
+          notaFeeBearer: 'store',
+          uid: null,
+          merchantId: null,
+          activeBranch: null,
+          allOwnerStores: [],
+          branches: []
+        }), { status: 404, headers: corsHeaders });
+      }
       const storeView = matchedM || state.posStore;
       const kasirOnline = isEdgeMerchantOnline(storeView);
       const tier = resolveEdgeStoreTier(state, effectiveReqStoreId || storeView?.id || storeView?.merchantId || state.posStore.merchantId);
@@ -4966,16 +5298,35 @@ async function handlePosApi(request, path, method, url, state, env = null) {
 
   if (path === '/register-umkm' && method === 'POST') {
     const body = await request.json().catch(() => ({}));
+    const rawStoreName = String(body.storeName || body.name || '').trim();
+    if (!rawStoreName) {
+      return new Response(JSON.stringify({ error: 'Nama usaha / toko wajib diisi' }), { status: 400, headers: corsHeaders });
+    }
+    const rawOwnerUserId = String(body.ownerUserId || '').trim();
+    let ownerUser = null;
+    if (rawOwnerUserId) {
+      ownerUser = (state.edgeUsers || []).find(u => u && String(u.id) === rawOwnerUserId) || null;
+      if (!ownerUser && !state.isDemo && env?.KOSTKU_KV) {
+        ownerUser = await findUserInKv(env, { id: rawOwnerUserId });
+        if (ownerUser) {
+          state.edgeUsers = state.edgeUsers || [];
+          state.edgeUsers.push(ownerUser);
+        }
+      }
+    }
+    const isTier2 = body.billingTier === 'TIER_2_LOYALTY' || Boolean(body.loyaltyPoolId);
+    const storeId = 'MTR-' + Date.now();
     const newStore = {
-      id: 'MTR-' + Date.now(),
-      ownerUserId: String(body.ownerUserId || 'owner'),
-      storeName: body.storeName || 'Kantin & Kuliner Renarta',
-      name: body.storeName || 'Kantin & Kuliner Renarta',
+      id: storeId,
+      ownerUserId: rawOwnerUserId || 'owner',
+      ownerName: String(body.ownerName || ownerUser?.name || '').trim(),
+      storeName: rawStoreName,
+      name: rawStoreName,
       category: body.category || 'Warung & Kuliner',
-      phone: body.phone || '081228263200',
-      location: body.location || 'Kantin KostKu - Stand Utama',
-      address: body.address || 'Jl. Nakula I No. 5-11, Semarang',
-      city: body.city || 'Semarang',
+      phone: String(body.phone || ownerUser?.phone || '').trim(),
+      location: String(body.location || body.address || 'Stand Utama').trim(),
+      address: String(body.address || '').trim(),
+      city: String(body.city || '').trim(),
       photo: body.photo || 'https://images.unsplash.com/photo-1555396273-367ea4eb4db5?w=900&auto=format&fit=crop&q=80',
       isValidated: true,
       isVerified: true,
@@ -4983,13 +5334,16 @@ async function handlePosApi(request, path, method, url, state, env = null) {
       visibilityMode: 'mitra',
       kasirOnly: false,
       isMitra: true,
-      billingTier: 'TIER_1_FLAT',
-      customerDiscountEnabled: false,
+      billingTier: isTier2 ? 'TIER_2_LOYALTY' : 'TIER_1_FLAT',
+      loyaltyPoolId: isTier2 ? (body.loyaltyPoolId || 'POOL-DEFAULT') : null,
+      customerDiscountEnabled: Boolean(body.customerDiscountEnabled || isTier2),
       saldoNota: 100000,
-      kuotaNota: 4000,
+      kuotaNota: isTier2 ? 1000 : 4000,
       notaFeeBearer: 'store',
-      notaFeePerNotaIdr: 25,
-      branches: body.branches || [],
+      notaFeePerNotaIdr: isTier2 ? 100 : 25,
+      activeBranch: storeId,
+      lastKasirHeartbeatAt: null,
+      branches: Array.isArray(body.branches) ? body.branches : [],
       status: 'active',
       createdAt: new Date().toISOString()
     };
@@ -5000,6 +5354,15 @@ async function handlePosApi(request, path, method, url, state, env = null) {
     Object.assign(state.posStore, newStore);
     syncEdgeStoreWallet(state, newStore.id, newStore.saldoNota, newStore.kuotaNota, newStore.notaFeePerNotaIdr);
     if (!state.isDemo) await saveMerchantToKv(env, newStore, true);
+
+    if (ownerUser) {
+      ownerUser.merchantId = newStore.id;
+      ownerUser.storeName = newStore.storeName;
+      ownerUser.umkmRegistered = true;
+      if (!state.isDemo && env?.KOSTKU_KV) {
+        await saveUserToKv(env, ownerUser);
+      }
+    }
 
     if (Array.isArray(body.menus) && body.menus.length > 0) {
       const nowIso = new Date().toISOString();
@@ -5032,6 +5395,7 @@ async function handlePosApi(request, path, method, url, state, env = null) {
       success: true,
       message: 'UMKM Mitra berhasil didaftarkan!',
       store: newStore,
+      updatedUser: ownerUser ? stripSensitiveUser(ownerUser) : undefined,
       products: (state.posProducts || []).filter(p => String(p?.storeId || '') === String(newStore.id))
     }), { headers: corsHeaders });
   }
@@ -6260,7 +6624,7 @@ async function handlePosApi(request, path, method, url, state, env = null) {
         if (hydratedSaldo > 0) {
           if (!state.posStore.merchantId) state.posStore.merchantId = storeId;
           if (!state.posStore.uid) state.posStore.uid = storeId;
-          if (!state.posStore.storeName) state.posStore.storeName = body.storeName || 'Kantin & Kuliner Renarta';
+          if (!state.posStore.storeName) state.posStore.storeName = body.storeName || 'Toko Kasir';
           syncEdgeStoreWallet(state, storeId, hydratedSaldo, Math.floor(hydratedSaldo / Math.max(1, billingFeeIdr)), billingFeeIdr);
         }
       }

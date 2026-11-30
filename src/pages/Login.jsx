@@ -38,6 +38,7 @@ import { DEFAULT_GOOGLE_CLIENT_ID } from '../config/version';
 import { useTheme } from '../context/ThemeContext';
 import AccountRecoveryModal from '../components/AccountRecoveryModal';
 import { getStaffDefaultPath } from '../utils/staffRole';
+import { isKasirSubdomain as checkKasirSubdomain, buildPortalAuthUrl, tryCrossOriginHandoff } from '../utils/authBridge';
 
 export default function Login({ onLogin }) {
   const { theme } = useTheme();
@@ -94,7 +95,14 @@ export default function Login({ onLogin }) {
       if (decoded?.email) {
         const check = await apiCheckEmail(decoded.email);
         if (!check?.exists) {
-          navigate('/register?role=mitra&fromGoogle=true', {
+          const sp = new URLSearchParams(location.search);
+          const regParams = new URLSearchParams({
+            role: sp.get('role') || 'mitra',
+            fromGoogle: 'true'
+          });
+          if (sp.get('redirect')) regParams.set('redirect', sp.get('redirect'));
+          if (sp.get('returnOrigin')) regParams.set('returnOrigin', sp.get('returnOrigin'));
+          navigate(`/register?${regParams.toString()}`, {
             state: {
               googleCredential: response.credential,
               googleProfile: decoded
@@ -161,7 +169,14 @@ export default function Login({ onLogin }) {
               if (profile?.email) {
                 const check = await apiCheckEmail(profile.email);
                 if (!check?.exists) {
-                  navigate('/register?role=mitra&fromGoogle=true', {
+                  const sp = new URLSearchParams(location.search);
+                  const regParams = new URLSearchParams({
+                    role: sp.get('role') || 'mitra',
+                    fromGoogle: 'true'
+                  });
+                  if (sp.get('redirect')) regParams.set('redirect', sp.get('redirect'));
+                  if (sp.get('returnOrigin')) regParams.set('returnOrigin', sp.get('returnOrigin'));
+                  navigate(`/register?${regParams.toString()}`, {
                     state: {
                       googleProfile: profile,
                       googleToken: tokenResponse.access_token
@@ -200,7 +215,7 @@ export default function Login({ onLogin }) {
     setError('Layanan Google Sign-In sedang memuat atau diblokir. Silakan login menggunakan nama/email dan password.');
   };
 
-  const isKasirSubdomain = typeof window !== 'undefined' && window.location.hostname.toLowerCase().startsWith('kasir.');
+  const isKasirSubdomain = checkKasirSubdomain();
 
   // Initialize official Google Identity Services (GSI) when Client ID is available
   useEffect(() => {
@@ -292,7 +307,12 @@ export default function Login({ onLogin }) {
     // Ensure kostUser is in localStorage synchronously BEFORE onLogin and navigate
     localStorage.setItem('kostUser', JSON.stringify(data.user));
     onLogin(data.user, data.kostName);
-    navigate(getDestinationPath(data.user), { replace: true });
+    const destPath = getDestinationPath(data.user);
+    const returnOrigin = new URLSearchParams(location.search).get('returnOrigin');
+    if (tryCrossOriginHandoff({ handoffToken: data.handoffToken, redirectPath: destPath, returnOrigin })) {
+      return;
+    }
+    navigate(destPath, { replace: true });
   };
 
   // Handler for successful account recovery
@@ -338,7 +358,12 @@ export default function Login({ onLogin }) {
       }
       localStorage.setItem('kostUser', JSON.stringify(data.user));
       onLogin(data.user, data.kostName);
-      navigate(getDestinationPath(data.user), { replace: true });
+      const destPath = getDestinationPath(data.user);
+      const returnOrigin = new URLSearchParams(location.search).get('returnOrigin');
+      if (tryCrossOriginHandoff({ handoffToken: data.handoffToken, redirectPath: destPath, returnOrigin })) {
+        return;
+      }
+      navigate(destPath, { replace: true });
     } catch (err) {
       setError(err.message || 'Login gagal. Periksa kembali email/nama dan password Anda.');
     } finally {
@@ -534,7 +559,7 @@ export default function Login({ onLogin }) {
             <div style={{ marginBottom: '1.5rem', width: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
               {isKasirSubdomain ? (
                 <a
-                  href="https://kostku.riuph.me/login?redirect=%2Fkasir"
+                  href={buildPortalAuthUrl('/login', { redirect: '/kasir' })}
                   data-testid="kasir-google-login-bridge"
                   style={{
                     display: 'inline-flex',
@@ -678,7 +703,7 @@ export default function Login({ onLogin }) {
 
           <div style={{ marginTop: '1rem', textAlign: 'center', fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
             Belum memiliki akun terverifikasi?{' '}
-            <Link to="/register" style={{ color: isLight ? '#2563eb' : '#60a5fa', fontWeight: 700, textDecoration: 'none' }}>
+            <Link to={`/register${location.search || ''}`} style={{ color: isLight ? '#2563eb' : '#60a5fa', fontWeight: 700, textDecoration: 'none' }}>
               Daftar Akun Baru
             </Link>
           </div>

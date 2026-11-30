@@ -954,22 +954,24 @@ function createPosRouter({ getDB, writeDB, createTripayClosedTransaction, syncDe
         return res.json(buildActiveStorePayload(db, matchedDirect, requestedOwnerId));
       }
 
-      if (directOwned.length === 0 && ((ownerUser?.name || '').toLowerCase().includes('renarta') || requestedRole === 'mitra')) {
+      if (directOwned.length === 0 && ownerUser?.storeName && String(ownerUser.storeName).trim()) {
+        const userStoreName = String(ownerUser.storeName).trim();
         const autoStore = {
-          id: 'MTR-' + (requestedOwnerId || 'RENARTA-01'),
+          id: ownerUser.merchantId || ('MTR-' + Date.now().toString(36).toUpperCase()),
           ownerUserId: String(requestedOwnerId),
-          name: 'Kantin & Kuliner Renarta',
-          storeName: 'Kantin & Kuliner Renarta',
-          category: 'Warung & Kuliner',
+          ownerName: ownerUser.name || '',
+          name: userStoreName,
+          storeName: userStoreName,
+          category: ownerUser.category || 'Warung & Kuliner',
           icon: '',
-          phone: ownerUser?.phone || '081228263200',
-          location: 'Kantin KostKu - Stand Utama',
-          address: 'Jl. Nakula I No. 5-11, Pendrikan Kidul, Semarang Tengah',
-          city: 'Semarang',
-          mapsUrl: 'https://maps.google.com/?q=-6.9825,110.4091',
-          latitude: -6.9825,
-          longitude: 110.4091,
-          photo: 'https://images.unsplash.com/photo-1555396273-367ea4eb4db5?w=900&auto=format&fit=crop&q=80',
+          phone: ownerUser.phone || '',
+          location: 'Stand Utama',
+          address: '',
+          city: '',
+          mapsUrl: '',
+          latitude: null,
+          longitude: null,
+          photo: '',
           distanceKm: 0.1,
           rating: 5,
           openingHours: '08:00 - 22:00 WIB',
@@ -981,8 +983,8 @@ function createPosRouter({ getDB, writeDB, createTripayClosedTransaction, syncDe
           kasirOnly: false,
           isMitra: true,
           billingTier: 'TIER_1_FLAT',
-          saldoNota: 100000,
-          kuotaNota: 4000,
+          saldoNota: 5000,
+          kuotaNota: 200,
           notaFeeBearer: 'store',
           notaFeePerNotaIdr: 25,
           branches: [],
@@ -990,6 +992,8 @@ function createPosRouter({ getDB, writeDB, createTripayClosedTransaction, syncDe
           createdAt: new Date().toISOString()
         };
         db.merchants.push(autoStore);
+        ownerUser.merchantId = autoStore.id;
+        writeDB(db);
         return res.json(buildActiveStorePayload(db, autoStore, requestedOwnerId));
       }
 
