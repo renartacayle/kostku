@@ -590,10 +590,33 @@ export const apiUpdateStaffAccessRole = (id, role, actorId = null) => {
   });
 };
 
-export const apiDeleteStaff = (id) => {
-  return request(`/owner/staff/${id}`, {
+export const apiDeleteStaff = (id, actorId = null) => {
+  const qs = actorId ? `?actorId=${encodeURIComponent(actorId)}` : '';
+  return request(`/owner/staff/${id}${qs}`, {
     method: 'DELETE'
   });
+};
+
+export const apiLeaveOwnership = (data = {}) => {
+  return request('/owner/leave', {
+    method: 'POST',
+    body: JSON.stringify(data)
+  });
+};
+
+export const apiTransferOwnership = (data = {}) => {
+  return request('/owner/transfer-ownership', {
+    method: 'POST',
+    body: JSON.stringify(data)
+  });
+};
+
+export const apiGetOwnershipHistory = (userId = null, ownerId = null) => {
+  const params = new URLSearchParams();
+  if (userId) params.append('userId', userId);
+  if (ownerId) params.append('ownerId', ownerId);
+  const qs = params.toString();
+  return request(`/owner/ownership-history${qs ? `?${qs}` : ''}`);
 };
 
 // ── Staff Invitation Links (WhatsApp & Gmail) ───────────────

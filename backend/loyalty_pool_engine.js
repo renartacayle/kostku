@@ -49,11 +49,17 @@ function buildAuthorizedOwnerAliasSet(db, requestedOwnerId) {
 
   const activeMerchants = (db.merchants || []).filter(m => m && m.status !== 'deleted');
 
-  // Collect canonical ownerUserIds from any store directly linked to cleanReq
+  const reqUser = cleanReq ? (db.users || []).find(u => u && String(u.id) === cleanReq) : null;
+  if (reqUser?.ownerId) {
+    aliases.add(String(reqUser.ownerId));
+  }
+
+  // Collect canonical ownerUserIds from any store directly linked to cleanReq or its co-owners
   activeMerchants.forEach(m => {
     const mOwner = m.ownerUserId ? String(m.ownerUserId) : '';
     const mPosOwner = m.posOwnerId ? String(m.posOwnerId) : '';
-    if (cleanReq && (mOwner === cleanReq || mPosOwner === cleanReq)) {
+    const hasCoOwner = cleanReq && Array.isArray(m.additionalOwnerIds) && m.additionalOwnerIds.some(aid => aliases.has(String(aid)));
+    if ((cleanReq && (mOwner === cleanReq || mPosOwner === cleanReq || aliases.has(mOwner) || aliases.has(mPosOwner))) || hasCoOwner) {
       if (mOwner) aliases.add(mOwner);
       if (mPosOwner) aliases.add(mPosOwner);
     }

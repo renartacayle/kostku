@@ -827,15 +827,14 @@ html, body {
 .pos-desktop-sidebar {
   display: flex;
   flex-direction: column;
-  width: 20%;
-  min-width: 210px;
-  max-width: 275px;
+  width: 256px;
+  min-width: 240px;
+  max-width: 268px;
   flex-shrink: 0;
   height: 100vh;
   position: sticky;
   top: 0;
-  overflow-y: auto;
-  scrollbar-width: thin;
+  overflow: hidden;
   z-index: 50;
   box-sizing: border-box;
 }

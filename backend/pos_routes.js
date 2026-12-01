@@ -650,7 +650,8 @@ function createPosRouter({ getDB, writeDB, createTripayClosedTransaction, syncDe
     const aliasSet = new Set([cleanReq]);
     if (ownerUser) {
       if (ownerUser.merchantId) aliasSet.add(String(ownerUser.merchantId));
-      if (ownerUser.role === 'staff' || ownerUser.role === 'admin' || ownerUser.role === 'karyawan') {
+      const roleLower = String(ownerUser.role || '').toLowerCase();
+      if (['staff', 'admin', 'karyawan', 'owner', 'mitra', 'master'].includes(roleLower)) {
         if (ownerUser.ownerId) aliasSet.add(String(ownerUser.ownerId));
         if (ownerUser.ownerUid) aliasSet.add(String(ownerUser.ownerUid));
         if (ownerUser.employerId) aliasSet.add(String(ownerUser.employerId));
@@ -661,9 +662,11 @@ function createPosRouter({ getDB, writeDB, createTripayClosedTransaction, syncDe
       const mId = String(m.id || '');
       const mOwner = m.ownerUserId ? String(m.ownerUserId) : '';
       const mPosOwner = m.posOwnerId ? String(m.posOwnerId) : '';
+      const hasCoOwner = Array.isArray(m.additionalOwnerIds) && m.additionalOwnerIds.some(aid => aliasSet.has(String(aid)));
       return (
         (mOwner && aliasSet.has(mOwner)) ||
         (mPosOwner && aliasSet.has(mPosOwner)) ||
+        hasCoOwner ||
         (ownerUser?.merchantId && mId === String(ownerUser.merchantId))
       );
     });
@@ -804,9 +807,11 @@ function createPosRouter({ getDB, writeDB, createTripayClosedTransaction, syncDe
     activeMerchants.forEach(m => {
       const mOwner = m.ownerUserId ? String(m.ownerUserId) : '';
       const mPosOwner = m.posOwnerId ? String(m.posOwnerId) : '';
+      const hasCoOwner = Array.isArray(m.additionalOwnerIds) && m.additionalOwnerIds.some(aid => ownerIds.has(String(aid)));
       const matchesOwner =
         (mOwner && ownerIds.has(mOwner)) ||
-        (mPosOwner && ownerIds.has(mPosOwner));
+        (mPosOwner && ownerIds.has(mPosOwner)) ||
+        hasCoOwner;
       if (matchesOwner) {
         pushStore(m);
       }

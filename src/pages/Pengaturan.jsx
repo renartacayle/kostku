@@ -24,9 +24,12 @@ import {
   Home,
   Building,
   Store,
-  UserCheck
+  UserCheck,
+  History,
+  ArrowRight
 } from 'lucide-react';
-import { apiUpdateProfile, apiDeleteAccount } from '../services/api';
+import { apiUpdateProfile, apiDeleteAccount, apiLeaveOwnership, apiTransferOwnership, apiGetOwnerStaff, apiGetOwnershipHistory } from '../services/api';
+import { resolveEffectiveOwnerId } from '../utils/staffRole';
 import { useTheme } from '../context/ThemeContext';
 
 const Pengaturan = ({ user, onUpdateUser, onLogout }) => {
@@ -54,6 +57,29 @@ const Pengaturan = ({ user, onUpdateUser, onLogout }) => {
   const [deleteAccountConfirm, setDeleteAccountConfirm] = useState('');
   const [deletingAccount, setDeletingAccount] = useState(false);
   const [deleteAccountError, setDeleteAccountError] = useState('');
+  const [showLeaveOwnerBox, setShowLeaveOwnerBox] = useState(false);
+  const [leavingOwnership, setLeavingOwnership] = useState(false);
+  const [leaveOwnerError, setLeaveOwnerError] = useState('');
+  const [leaveOwnerSuccess, setLeaveOwnerSuccess] = useState('');
+  const [successorCandidates, setSuccessorCandidates] = useState([]);
+  const [loadingSuccessors, setLoadingSuccessors] = useState(false);
+  const [selectedSuccessorId, setSelectedSuccessorId] = useState('');
+  const [ownershipHistory, setOwnershipHistory] = useState([]);
+  const [loadingOwnershipHistory, setLoadingOwnershipHistory] = useState(false);
+
+  const loadOwnershipHistory = async () => {
+    if (!user?.id) return;
+    try {
+      setLoadingOwnershipHistory(true);
+      const ownerScopeId = resolveEffectiveOwnerId(user) || user.id;
+      const list = await apiGetOwnershipHistory(user.id, ownerScopeId);
+      setOwnershipHistory(Array.isArray(list) ? list : []);
+    } catch {
+      setOwnershipHistory([]);
+    } finally {
+      setLoadingOwnershipHistory(false);
+    }
+  };
 
   // Clean neutral referral code generator that NEVER uses user name or room number
   const getCleanRefCode = (u) => {
@@ -102,6 +128,16 @@ const Pengaturan = ({ user, onUpdateUser, onLogout }) => {
       setActiveTab(tabFromUrl);
     }
   }, [tabFromUrl]);
+
+  useEffect(() => {
+    if (
+      activeTab === 'keamanan' &&
+      user?.id &&
+      ['owner', 'mitra', 'master', 'admin', 'staff', 'karyawan'].includes(String(user?.role || '').toLowerCase())
+    ) {
+      loadOwnershipHistory();
+    }
+  }, [activeTab, user?.id, user?.role, user?.ownerId]);
 
   const handleTabChange = (tab) => {
     setActiveTab(tab);
@@ -1168,6 +1204,358 @@ const Pengaturan = ({ user, onUpdateUser, onLogout }) => {
               </button>
             )}
           </div>
+
+          {/* Keluar dari Kepemilikan / Tim Pengelola (Succession: Co-Owner -> Admin -> Owner) */}
+          {['owner', 'mitra', 'master', 'admin', 'staff', 'karyawan'].includes(String(user?.role || '').toLowerCase()) && (
+            <div style={{
+              background: isLight ? '#fffbeb' : 'rgba(245, 158, 11, 0.1)',
+              border: isLight ? '1.5px solid #fcd34d' : '1.5px solid rgba(245, 158, 11, 0.38)',
+              padding: '16px 20px',
+              borderRadius: '14px',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '10px'
+            }}>
+              <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '12px' }}>
+                <div style={{ flex: '1 1 260px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontWeight: 800, fontSize: '0.95rem', color: isLight ? '#92400e' : '#fcd34d' }}>
+                    <LogOut size={17} />
+                    <span>Keluar dari Kepemilikan / Tim Pengelola</span>
+                  </div>
+                  <p style={{ margin: '4px 0 0', fontSize: '0.78rem', color: isLight ? '#78350f' : '#fde68a', lineHeight: 1.45 }}>
+                    {['owner', 'mitra', 'master'].includes(String(user?.role || '').toLowerCase())
+                      ? 'Keluar tanpa menghapus akun KostKu Anda: kepemilikan otomatis digantikan oleh Owner lain, atau Admin naik menjadi Owner jika tidak ada Owner lain.'
+                      : 'Lepaskan jabatan pengelola/karyawan Anda dari properti atau toko ini tanpa menghapus akun pribadi.'}
+                  </p>
+                </div>
+                {!showLeaveOwnerBox && (
+                  <button
+                    type="button"
+                    data-testid="open-leave-ownership-btn"
+                    onClick={async () => {
+                      setLeaveOwnerError('');
+                      setLeaveOwnerSuccess('');
+                      setSelectedSuccessorId('');
+                      setShowLeaveOwnerBox(true);
+                      if (['owner', 'mitra', 'master'].includes(String(user?.role || '').toLowerCase())) {
+                        try {
+                          setLoadingSuccessors(true);
+                          const orgOwnerId = resolveEffectiveOwnerId(user) || user?.id;
+                          const list = await apiGetOwnerStaff(null, orgOwnerId);
+                          const candidates = (Array.isArray(list) ? list : []).filter(m =>
+                            m &&
+                            String(m.id) !== String(user?.id) &&
+                            ['owner', 'mitra', 'master', 'admin'].includes(String(m.role || '').toLowerCase())
+                          );
+                          setSuccessorCandidates(candidates);
+                        } catch {
+                          setSuccessorCandidates([]);
+                        } finally {
+                          setLoadingSuccessors(false);
+                        }
+                      }
+                    }}
+                    style={{
+                      padding: '9px 16px',
+                      borderRadius: '10px',
+                      border: 'none',
+                      background: '#d97706',
+                      color: '#ffffff',
+                      fontSize: '0.82rem',
+                      fontWeight: 800,
+                      cursor: 'pointer',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '6px'
+                    }}
+                  >
+                    <LogOut size={15} />
+                    <span>Keluar / Transfer</span>
+                  </button>
+                )}
+              </div>
+
+              {leaveOwnerSuccess && (
+                <div style={{ fontSize: '0.8rem', fontWeight: 700, color: isLight ? '#047857' : '#6ee7b7' }}>
+                  {leaveOwnerSuccess}
+                </div>
+              )}
+
+              {showLeaveOwnerBox && (
+                <div style={{
+                  background: isLight ? '#ffffff' : 'rgba(15, 23, 42, 0.78)',
+                  border: `1px solid ${isLight ? '#fde68a' : 'rgba(245, 158, 11, 0.35)'}`,
+                  borderRadius: '12px',
+                  padding: '14px',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '10px'
+                }}>
+                  <span style={{ fontSize: '0.8rem', fontWeight: 700, color: isLight ? '#0f172a' : '#f8fafc', lineHeight: 1.45 }}>
+                    {['owner', 'mitra', 'master'].includes(String(user?.role || '').toLowerCase())
+                      ? 'Pilih penerus kepemilikan secara spesifik atau biarkan otomatis (Owner lain dulu, lalu Admin jika tidak ada Owner lain):'
+                      : 'Konfirmasi keluar dari tim pengelola properti/toko saat ini?'}
+                  </span>
+                  {['owner', 'mitra', 'master'].includes(String(user?.role || '').toLowerCase()) && (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                      <label style={{ fontSize: '0.75rem', fontWeight: 700, color: isLight ? '#92400e' : '#fde68a' }}>
+                        Pilih Penerus Owner / Admin
+                      </label>
+                      <select
+                        data-testid="ownership-successor-select"
+                        value={selectedSuccessorId}
+                        disabled={loadingSuccessors || leavingOwnership}
+                        onChange={(e) => setSelectedSuccessorId(e.target.value)}
+                        style={{
+                          width: '100%',
+                          padding: '9px 12px',
+                          borderRadius: '9px',
+                          border: `1.5px solid ${isLight ? '#fcd34d' : 'rgba(245, 158, 11, 0.45)'}`,
+                          background: isLight ? '#fffbeb' : '#0f172a',
+                          color: isLight ? '#0f172a' : '#f8fafc',
+                          fontSize: '0.82rem',
+                          fontWeight: 700,
+                          outline: 'none'
+                        }}
+                      >
+                        <option value="">
+                          {loadingSuccessors
+                            ? 'Memuat daftar Owner & Admin...'
+                            : 'Otomatis (Owner lain lebih dulu, lalu Admin tertua)'}
+                        </option>
+                        {successorCandidates.map(cand => {
+                          const isCandOwner = ['owner', 'mitra', 'master'].includes(String(cand.role || '').toLowerCase());
+                          return (
+                            <option key={cand.id} value={String(cand.id)}>
+                              {isCandOwner ? '👑 Owner' : '🛡️ Admin'} — {cand.name || cand.email} {isCandOwner ? '(Owner / Co-Owner)' : '(Akan naik jadi Owner)'}
+                            </option>
+                          );
+                        })}
+                      </select>
+                      {!loadingSuccessors && successorCandidates.length === 0 && (
+                        <span style={{ fontSize: '0.74rem', color: isLight ? '#92400e' : '#fcd34d' }}>
+                          Belum ada Co-Owner atau Admin lain di tim. Tambahkan lewat menu Karyawan terlebih dahulu sebelum keluar.
+                        </span>
+                      )}
+                    </div>
+                  )}
+                  {leaveOwnerError && (
+                    <div style={{ fontSize: '0.78rem', fontWeight: 700, color: '#dc2626' }}>
+                      {leaveOwnerError}
+                    </div>
+                  )}
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', justifyContent: 'flex-end' }}>
+                    <button
+                      type="button"
+                      disabled={leavingOwnership}
+                      onClick={() => {
+                        setShowLeaveOwnerBox(false);
+                        setLeaveOwnerError('');
+                      }}
+                      className="btn btn-secondary"
+                      style={{ padding: '8px 14px', fontSize: '0.8rem' }}
+                    >
+                      Batal
+                    </button>
+                    {['owner', 'mitra', 'master'].includes(String(user?.role || '').toLowerCase()) && selectedSuccessorId && (
+                      <button
+                        type="button"
+                        data-testid="transfer-ownership-stay-btn"
+                        disabled={leavingOwnership}
+                        onClick={async () => {
+                          try {
+                            setLeavingOwnership(true);
+                            setLeaveOwnerError('');
+                            const res = await apiTransferOwnership({
+                              userId: user?.id,
+                              successorId: selectedSuccessorId,
+                              leaveTeam: false
+                            });
+                            setShowLeaveOwnerBox(false);
+                            setLeaveOwnerSuccess(res?.message || 'Kepemilikan utama berhasil dialihkan.');
+                            if (res?.user && typeof onUpdateUser === 'function') {
+                              onUpdateUser(res.user, 'KostKu');
+                            }
+                            await loadOwnershipHistory();
+                          } catch (err) {
+                            setLeaveOwnerError(err?.message || 'Gagal mengalihkan kepemilikan utama.');
+                          } finally {
+                            setLeavingOwnership(false);
+                          }
+                        }}
+                        style={{
+                          padding: '8px 14px',
+                          borderRadius: '10px',
+                          border: `1.5px solid ${isLight ? '#2563eb' : '#60a5fa'}`,
+                          background: isLight ? '#eff6ff' : 'rgba(37, 99, 235, 0.2)',
+                          color: isLight ? '#1d4ed8' : '#93c5fd',
+                          fontSize: '0.8rem',
+                          fontWeight: 800,
+                          cursor: leavingOwnership ? 'wait' : 'pointer'
+                        }}
+                      >
+                        Serahkan Utama (Tetap Co-Owner)
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      data-testid="confirm-leave-ownership-btn"
+                      disabled={leavingOwnership}
+                      onClick={async () => {
+                        try {
+                          setLeavingOwnership(true);
+                          setLeaveOwnerError('');
+                          const res = await apiLeaveOwnership({
+                            userId: user?.id,
+                            ...(selectedSuccessorId ? { preferredSuccessorId: selectedSuccessorId } : {})
+                          });
+                          setShowLeaveOwnerBox(false);
+                          setLeaveOwnerSuccess(res?.message || 'Berhasil keluar dari kepemilikan/tim.');
+                          if (res?.user && typeof onUpdateUser === 'function') {
+                            onUpdateUser(res.user, 'KostKu');
+                          }
+                          await loadOwnershipHistory();
+                        } catch (err) {
+                          setLeaveOwnerError(err?.message || 'Gagal keluar dari kepemilikan.');
+                        } finally {
+                          setLeavingOwnership(false);
+                        }
+                      }}
+                      style={{
+                        padding: '8px 16px',
+                        borderRadius: '10px',
+                        border: 'none',
+                        background: leavingOwnership ? '#94a3b8' : '#d97706',
+                        color: '#ffffff',
+                        fontSize: '0.8rem',
+                        fontWeight: 800,
+                        cursor: leavingOwnership ? 'wait' : 'pointer'
+                      }}
+                    >
+                      {leavingOwnership ? 'Memproses...' : 'Ya, Keluar Sekarang'}
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {/* Audit Log Visual: Riwayat Serah-Terima Kepemilikan */}
+              <div
+                data-testid="ownership-history-section"
+                style={{
+                  marginTop: '4px',
+                  paddingTop: '12px',
+                  borderTop: `1px dashed ${isLight ? '#fcd34d' : 'rgba(245, 158, 11, 0.3)'}`,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '8px'
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.78rem', fontWeight: 800, color: isLight ? '#92400e' : '#fde68a' }}>
+                    <History size={14} />
+                    <span>Riwayat Serah-Terima Kepemilikan ({ownershipHistory.length})</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={loadOwnershipHistory}
+                    disabled={loadingOwnershipHistory}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '4px',
+                      padding: '4px 9px',
+                      borderRadius: '7px',
+                      border: `1px solid ${isLight ? '#fde68a' : 'rgba(245, 158, 11, 0.35)'}`,
+                      background: isLight ? '#ffffff' : 'rgba(15, 23, 42, 0.6)',
+                      color: isLight ? '#92400e' : '#fde68a',
+                      fontSize: '0.72rem',
+                      fontWeight: 700,
+                      cursor: 'pointer'
+                    }}
+                  >
+                    <RefreshCw size={11} />
+                    <span>{loadingOwnershipHistory ? 'Memuat...' : 'Segarkan'}</span>
+                  </button>
+                </div>
+
+                {ownershipHistory.length === 0 ? (
+                  <div style={{ fontSize: '0.75rem', color: isLight ? '#78350f' : '#fcd34d', opacity: 0.85 }}>
+                    Belum ada riwayat transfer atau suksesi kepemilikan di tim ini.
+                  </div>
+                ) : (
+                  <div
+                    data-testid="ownership-history-list"
+                    style={{
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '6px',
+                      maxHeight: '190px',
+                      overflowY: 'auto'
+                    }}
+                  >
+                    {ownershipHistory.map(ev => {
+                      const badgeLabel = ev.promotedFromAdmin
+                        ? 'Admin → Owner'
+                        : (ev.action === 'transfer_stay'
+                            ? 'Transfer (Tetap Co-Owner)'
+                            : (ev.action === 'coowner_leave'
+                                ? 'Co-Owner Keluar'
+                                : (ev.action === 'account_delete' ? 'Hapus Akun Owner' : 'Suksesi Keluar')));
+                      const timeText = ev.timestamp
+                        ? new Date(ev.timestamp).toLocaleString('id-ID', {
+                            day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit'
+                          })
+                        : '-';
+                      return (
+                        <div
+                          key={ev.id}
+                          style={{
+                            padding: '8px 10px',
+                            borderRadius: '9px',
+                            background: isLight ? 'rgba(255,255,255,0.85)' : 'rgba(15, 23, 42, 0.65)',
+                            border: `1px solid ${isLight ? '#fde68a' : 'rgba(245, 158, 11, 0.25)'}`,
+                            display: 'flex',
+                            flexDirection: 'column',
+                            gap: '3px'
+                          }}
+                        >
+                          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '6px' }}>
+                            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', fontSize: '0.77rem', fontWeight: 800, color: isLight ? '#0f172a' : '#f8fafc' }}>
+                              <span>{ev.fromUserName || 'Owner'}</span>
+                              <ArrowRight size={12} style={{ color: '#d97706' }} />
+                              <span>{ev.toUserName || 'Penerus'}</span>
+                            </div>
+                            <span style={{
+                              padding: '2px 7px',
+                              borderRadius: '999px',
+                              fontSize: '0.67rem',
+                              fontWeight: 800,
+                              background: ev.promotedFromAdmin
+                                ? (isLight ? '#dcfce7' : 'rgba(16, 185, 129, 0.2)')
+                                : (isLight ? '#dbeafe' : 'rgba(59, 130, 246, 0.22)'),
+                              color: ev.promotedFromAdmin
+                                ? (isLight ? '#047857' : '#6ee7b7')
+                                : (isLight ? '#1d4ed8' : '#93c5fd')
+                            }}>
+                              {badgeLabel}
+                            </span>
+                          </div>
+                          {ev.summary && (
+                            <div style={{ fontSize: '0.73rem', color: isLight ? '#475569' : '#cbd5e1', lineHeight: 1.4 }}>
+                              {ev.summary}
+                            </div>
+                          )}
+                          <div style={{ fontSize: '0.68rem', color: isLight ? '#94a3b8' : '#94a3b8', fontWeight: 600 }}>
+                            {timeText}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
 
           {/* Danger Zone: Hapus Akun Permanen */}
           <div style={{

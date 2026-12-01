@@ -179,18 +179,22 @@ export default function StaffInviteAccept({ activeUser, onLogin }) {
               fontWeight: 800,
               letterSpacing: '0.03em'
             }}>
-              <ShieldCheck size={13} /> UNDANGAN KARYAWAN RESMI
+              <ShieldCheck size={13} /> {invite?.targetRole === 'owner' ? 'UNDANGAN OWNER RESMI' : (invite?.targetRole === 'admin' ? 'UNDANGAN ADMIN RESMI' : (invite?.staffType === 'mitra' ? 'UNDANGAN KARYAWAN KASIR POS' : 'UNDANGAN KARYAWAN RESMI'))}
             </span>
             <span style={{ fontSize: '0.75rem', fontWeight: 700, opacity: 0.9 }}>KostKu</span>
           </div>
           <h1 style={{ margin: 0, fontSize: '1.3rem', fontWeight: 900, lineHeight: 1.25 }}>
             {acceptedResult
-              ? 'Akun Karyawan Resmi Aktif'
-              : (invite ? `Gabung Tim ${invite.kostName}` : 'Konfirmasi Undangan Karyawan')}
+              ? (acceptedResult.user?.role === 'owner' ? 'Akun Owner Resmi Aktif' : (acceptedResult.user?.role === 'admin' ? 'Akun Admin Resmi Aktif' : 'Akun Karyawan Resmi Aktif'))
+              : (invite ? `Gabung Tim ${invite.kostName}` : 'Konfirmasi Undangan Tim')}
           </h1>
           <p style={{ margin: '4px 0 0', fontSize: '0.82rem', opacity: 0.92 }}>
             {invite
-              ? `Anda diundang oleh ${invite.ownerName || 'Pemilik Kost'} untuk bergabung sebagai staf aktif.`
+              ? (invite.targetRole === 'owner'
+                  ? `Anda diundang oleh ${invite.ownerName || 'Pemilik Kost'} sebagai Co-Owner dengan hak akses penuh yang sama.`
+                  : (invite.targetRole === 'admin'
+                      ? `Anda diundang oleh ${invite.ownerName || 'Pemilik Kost'} sebagai Admin Pengelola (tanpa izin tarik dana).`
+                      : `Anda diundang oleh ${invite.ownerName || 'Pemilik Kost'} untuk bergabung sebagai ${invite.staffType === 'mitra' ? 'Karyawan Kasir POS' : 'Karyawan Kost'}.`))
               : 'Verifikasi detail undangan untuk mengaktifkan akun kerja Anda.'}
           </p>
         </div>
@@ -259,7 +263,7 @@ export default function StaffInviteAccept({ activeUser, onLogin }) {
                 <CheckCircle2 size={24} color="#10b981" style={{ flexShrink: 0, marginTop: '2px' }} />
                 <div>
                   <div style={{ fontWeight: 800, fontSize: '0.96rem', color: isLight ? '#065f46' : '#6ee7b7' }}>
-                    {acceptedResult.user?.name} Resmi Menjadi Karyawan!
+                    {acceptedResult.user?.name} Resmi Menjadi {acceptedResult.user?.role === 'owner' ? 'Owner!' : (acceptedResult.user?.role === 'admin' ? 'Admin!' : 'Karyawan!')}
                   </div>
                   <p style={{ margin: '4px 0 0', fontSize: '0.82rem', color: isLight ? '#047857' : '#a7f3d0', lineHeight: 1.45 }}>
                     {acceptedResult.message}
@@ -313,10 +317,14 @@ export default function StaffInviteAccept({ activeUser, onLogin }) {
                     gap: '8px'
                   }}
                 >
-                  {isMitraStaff(acceptedResult.user) ? 'Masuk ke Kasir POS Sekarang' : 'Masuk ke Portal Karyawan Sekarang'} <ArrowRight size={16} />
+                  {acceptedResult.user?.role === 'owner'
+                    ? 'Masuk ke Portal Owner Sekarang'
+                    : (isMitraStaff(acceptedResult.user) || acceptedResult.user?.staffType === 'mitra'
+                        ? 'Masuk ke Kasir POS Sekarang'
+                        : 'Masuk ke Portal Karyawan Sekarang')} <ArrowRight size={16} />
                 </button>
 
-                {activeUser && ['owner', 'mitra', 'master', 'admin'].includes(activeUser.role) && String(activeUser.id) === String(invite?.ownerId || '') && (
+                {activeUser && ['owner', 'mitra', 'master', 'admin'].includes(String(activeUser.role || '').toLowerCase()) && String(activeUser.id) === String(invite?.ownerId || '') && (
                   <button
                     type="button"
                     onClick={() => navigate('/karyawan')}

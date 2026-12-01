@@ -1209,7 +1209,7 @@ async function resolvePosOwnerId(state, env, rawOwnerId) {
       state.edgeUsers.push(caller);
     }
   }
-  if (caller && String(caller.role || '').toLowerCase() === 'admin' && caller.ownerId) {
+  if (caller && ['admin', 'staff', 'karyawan', 'owner', 'mitra', 'master'].includes(String(caller.role || '').toLowerCase()) && caller.ownerId) {
     return String(caller.ownerId);
   }
   return cleanId;
@@ -1622,7 +1622,7 @@ function buildEdgeMitraMerchantObj({ ownerUserId, ownerName = '', storeName, bod
 
 /** Hydrate kost and merchant metadata for an authenticated user without mutating sensitive fields. */
 async function hydrateEdgeAuthUser(state, env, userObj, isDemo = false) {
-  const lookupOwnerId = (String(userObj.role || '').toLowerCase() === 'admin' && userObj.ownerId)
+  const lookupOwnerId = (['admin', 'staff', 'karyawan', 'owner', 'mitra', 'master'].includes(String(userObj.role || '').toLowerCase()) && userObj.ownerId)
     ? userObj.ownerId
     : userObj.id;
 
@@ -3097,6 +3097,516 @@ async function handleApi(request, url, env) {
     }), { headers: corsHeaders });
   }
 
+  // ── Edge Co-Owner Sync & Succession Helpers ─────────────────────
+  const normalizeEdgeStaffRole = (raw, fallback = 'staff') => {
+    const clean = String(raw || '').trim().toLowerCase();
+    if (clean === 'owner' || clean === 'co-owner' || clean === 'coowner') return 'owner';
+    if (clean === 'admin') return 'admin';
+    if (clean === 'staff' || clean === 'karyawan' || clean === 'pegawai') return 'staff';
+    return fallback;
+  };
+
+  const normalizeEdgeStaffType = (rawType, roles, jobTitle, kostUid = '') => {
+    const clean = String(rawType || '').trim().toLowerCase();
+    if (clean === 'mitra' || clean === 'kasir' || clean === 'pos' || clean === 'toko') return 'mitra';
+    if (clean === 'kost' || clean === 'properti') return 'kost';
+    if (String(kostUid || '').startsWith('MITRA-')) return 'mitra';
+    const text = `${Array.isArray(roles) ? roles.join(', ') : ''} ${jobTitle || ''}`.trim();
+    const isPosText = /\b(kasir|toko|warung|mitra|dapur|kitchen|kds|barista|waiter|pelayan|pos|kantin|cafe|kedai|chef|koki|laundry)\b/i.test(text);
+    const isKostText = /\b(penjaga\s*kost|kebersihan|housekeeping|teknisi|satpam|keamanan|resepsionis|kamar|kost)\b/i.test(text);
+    if (isPosText && !isKostText) return 'mitra';
+    return 'kost';
+  };
+
+  const resolveEdgeOrgOwnerId = async (rawId) => {
+    const clean = String(rawId || '').trim();
+    if (!clean) return '';
+    let u = (activeState.edgeUsers || []).find(x => x && String(x.id) === clean);
+    if (!u && !activeState.isDemo && env?.KOSTKU_KV) {
+      u = await findUserInKv(env, { id: clean });
+      if (u) activeState.edgeUsers.push(u);
+    }
+    if (u && u.ownerId && String(u.ownerId) !== clean) return String(u.ownerId);
+    const linkedKost = (activeState.edgeKosts || []).find(k =>
+      k && (String(k.ownerId || '') === clean || (Array.isArray(k.additionalOwnerIds) && k.additionalOwnerIds.map(String).includes(clean)))
+    );
+    if (linkedKost?.ownerId) return String(linkedKost.ownerId);
+    const linkedStore = (activeState.registeredMerchants || []).find(m =>
+      m && m.status !== 'deleted' && (String(m.ownerUserId || '') === clean || String(m.posOwnerId || '') === clean || (Array.isArray(m.additionalOwnerIds) && m.additionalOwnerIds.map(String).includes(clean)))
+    );
+    if (linkedStore?.ownerUserId || linkedStore?.posOwnerId) {
+      return String(linkedStore.ownerUserId || linkedStore.posOwnerId);
+    }
+    return clean;
+  };
+
+  const syncEdgeCoOwnerMembership = async (orgOwnerId, memberId, isOwnerMember) => {
+    if (!orgOwnerId || !memberId || String(orgOwnerId) === String(memberId)) return;
+    const cleanOrg = String(orgOwnerId);
+    const cleanMem = String(memberId);
+    const kvOps = [];
+    for (const k of (activeState.edgeKosts || [])) {
+      if (!k || String(k.ownerId || '') !== cleanOrg) continue;
+      const prev = Array.isArray(k.additionalOwnerIds) ? k.additionalOwnerIds.map(String) : [];
+      k.additionalOwnerIds = isOwnerMember
+        ? (prev.includes(cleanMem) ? prev : [...prev, cleanMem])
+        : prev.filter(id => id !== cleanMem);
+      if (!activeState.isDemo && env?.KOSTKU_KV) kvOps.push(saveKostToKv(env, k));
+    }
+    for (const m of (activeState.registeredMerchants || [])) {
+      if (!m || m.status === 'deleted') continue;
+      if (String(m.ownerUserId || '') !== cleanOrg && String(m.posOwnerId || '') !== cleanOrg) continue;
+      const prev = Array.isArray(m.additionalOwnerIds) ? m.additionalOwnerIds.map(String) : [];
+      m.additionalOwnerIds = isOwnerMember
+        ? (prev.includes(cleanMem) ? prev : [...prev, cleanMem])
+        : prev.filter(id => id !== cleanMem);
+      if (!activeState.isDemo && env?.KOSTKU_KV) kvOps.push(saveMerchantToKv(env, m, false));
+    }
+    if (kvOps.length > 0) await Promise.all(kvOps);
+  };
+
+  const runEdgeOwnerDepartureSuccession = async (leavingUser, options = {}) => {
+    const leavingId = String(leavingUser.id);
+    const leavingRole = String(leavingUser.role || '').toLowerCase();
+    const isOwnerLike = ['owner', 'mitra', 'master'].includes(leavingRole);
+    const preferredId = options.preferredSuccessorId ? String(options.preferredSuccessorId).trim() : '';
+    const stayAsCoOwner = Boolean(options.stayAsCoOwner);
+
+    if (!activeState.isDemo && env?.KOSTKU_KV) {
+      const baseOrgId = await resolveEdgeOrgOwnerId(leavingId);
+      const [kvStores, kvKosts, kvStaff, kvInvs] = await Promise.all([
+        getOwnerMerchantsFromKv(env, baseOrgId),
+        getOwnerKostsFromKv(env, baseOrgId),
+        getOwnerStaffFromKv(env, baseOrgId),
+        getOwnerInvitesFromKv(env, baseOrgId)
+      ]);
+      for (const st of kvStores) {
+        if (st?.id && !(activeState.registeredMerchants || []).some(m => m && String(m.id) === String(st.id))) {
+          (activeState.registeredMerchants = activeState.registeredMerchants || []).push(st);
+        }
+      }
+      for (const k of kvKosts) {
+        if (k?.uid && !(activeState.edgeKosts || []).some(ek => ek && String(ek.uid) === String(k.uid))) {
+          (activeState.edgeKosts = activeState.edgeKosts || []).push(k);
+        }
+      }
+      for (const s of kvStaff) {
+        if (s?.id && !(activeState.edgeUsers || []).some(u => u && String(u.id) === String(s.id))) {
+          (activeState.edgeUsers = activeState.edgeUsers || []).push(s);
+        }
+      }
+      for (const iv of kvInvs) {
+        if (iv?.id && !(activeState.staffInvites || []).some(x => x && String(x.id) === String(iv.id))) {
+          (activeState.staffInvites = activeState.staffInvites || []).push(iv);
+        }
+      }
+    }
+
+    const orgOwnerId = await resolveEdgeOrgOwnerId(leavingId);
+    const orgKosts = (activeState.edgeKosts || []).filter(k =>
+      k && (String(k.ownerId || '') === orgOwnerId || String(k.ownerId || '') === leavingId || (Array.isArray(k.additionalOwnerIds) && (k.additionalOwnerIds.map(String).includes(leavingId) || k.additionalOwnerIds.map(String).includes(orgOwnerId))))
+    );
+    const orgKostUids = new Set(orgKosts.map(k => String(k.uid)).filter(Boolean));
+    const orgMerchants = (activeState.registeredMerchants || []).filter(m =>
+      m && m.status !== 'deleted' && (
+        String(m.ownerUserId || '') === orgOwnerId ||
+        String(m.posOwnerId || '') === orgOwnerId ||
+        String(m.ownerUserId || '') === leavingId ||
+        String(m.posOwnerId || '') === leavingId ||
+        (Array.isArray(m.additionalOwnerIds) && (m.additionalOwnerIds.map(String).includes(leavingId) || m.additionalOwnerIds.map(String).includes(orgOwnerId))) ||
+        (isOwnerLike && !leavingUser.ownerId && leavingUser.merchantId && String(m.id) === String(leavingUser.merchantId))
+      )
+    );
+    const orgMerchantIds = new Set(orgMerchants.map(m => String(m.id)).filter(Boolean));
+
+    if (!stayAsCoOwner) {
+      orgKosts.forEach(k => {
+        if (Array.isArray(k.additionalOwnerIds)) k.additionalOwnerIds = k.additionalOwnerIds.map(String).filter(id => id !== leavingId);
+      });
+      orgMerchants.forEach(m => {
+        if (Array.isArray(m.additionalOwnerIds)) m.additionalOwnerIds = m.additionalOwnerIds.map(String).filter(id => id !== leavingId);
+      });
+    }
+
+    if (!isOwnerLike) {
+      return { transferred: false, keepOrgAssets: true, successor: null, promotedFromAdmin: false, orgOwnerId, orgKosts, orgMerchants };
+    }
+
+    const orgMembers = (activeState.edgeUsers || []).filter(u => {
+      if (!u || String(u.id) === leavingId) return false;
+      const r = String(u.role || '').toLowerCase();
+      if (!['owner', 'mitra', 'master', 'admin', 'staff', 'karyawan', 'pegawai'].includes(r)) return false;
+      const uid = String(u.id);
+      if (String(u.ownerId || '') === orgOwnerId || String(u.ownerId || '') === leavingId || uid === orgOwnerId) return true;
+      if (orgKosts.some(k => Array.isArray(k.additionalOwnerIds) && k.additionalOwnerIds.map(String).includes(uid))) return true;
+      if (orgMerchants.some(m => Array.isArray(m.additionalOwnerIds) && m.additionalOwnerIds.map(String).includes(uid))) return true;
+      if (u.kostUid && orgKostUids.has(String(u.kostUid))) return true;
+      if (u.merchantId && orgMerchantIds.has(String(u.merchantId))) return true;
+      return false;
+    });
+
+    const sortOldest = (a, b) => {
+      const ta = a.createdAt ? new Date(a.createdAt).getTime() : 0;
+      const tb = b.createdAt ? new Date(b.createdAt).getTime() : 0;
+      if (ta !== tb) return ta - tb;
+      return String(a.id).localeCompare(String(b.id));
+    };
+    const otherOwners = orgMembers.filter(u => ['owner', 'mitra', 'master'].includes(String(u.role || '').toLowerCase())).sort(sortOldest);
+    const orgAdmins = orgMembers.filter(u => String(u.role || '').toLowerCase() === 'admin').sort(sortOldest);
+
+    if (preferredId && preferredId === leavingId) {
+      return { invalidPreferredSuccessor: true, transferred: false, keepOrgAssets: true, successor: null, promotedFromAdmin: false, orgOwnerId, orgKosts, orgMerchants };
+    }
+
+    const isPrimaryLeaving =
+      orgOwnerId === leavingId ||
+      orgKosts.some(k => String(k.ownerId || '') === leavingId) ||
+      orgMerchants.some(m => String(m.ownerUserId || '') === leavingId || String(m.posOwnerId || '') === leavingId);
+
+    const buildAndRecordEdgeTransfer = async ({ successorUser, action, promoted, summary }) => {
+      const entry = {
+        id: `OTR-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+        timestamp: new Date().toISOString(),
+        action,
+        orgOwnerId: String(successorUser?.id || orgOwnerId || ''),
+        previousOrgOwnerId: String(orgOwnerId || ''),
+        fromUserId: leavingId,
+        fromUserName: leavingUser.name || leavingUser.email || 'Owner',
+        fromRole: leavingRole,
+        toUserId: String(successorUser?.id || ''),
+        toUserName: successorUser?.name || successorUser?.email || 'Penerus',
+        toRole: String(successorUser?.role || 'owner').toLowerCase(),
+        promotedFromAdmin: Boolean(promoted),
+        stayAsCoOwner: Boolean(stayAsCoOwner),
+        kostUids: orgKosts.map(k => String(k.uid)).filter(Boolean),
+        storeIds: orgMerchants.map(m => String(m.id)).filter(Boolean),
+        summary
+      };
+      activeState.ownershipTransfers = [entry, ...(activeState.ownershipTransfers || [])].slice(0, 500);
+      if (!activeState.isDemo && env?.KOSTKU_KV) {
+        const targetOrgId = String(successorUser?.id || orgOwnerId || '');
+        const [prevOld, prevTarget] = await Promise.all([
+          orgOwnerId ? kvGetJson(env, `owner:ownership_history:${orgOwnerId}`, []) : [],
+          targetOrgId && targetOrgId !== orgOwnerId ? kvGetJson(env, `owner:ownership_history:${targetOrgId}`, []) : []
+        ]);
+        const mergedMap = new Map();
+        for (const item of [entry, ...(Array.isArray(prevTarget) ? prevTarget : []), ...(Array.isArray(prevOld) ? prevOld : [])]) {
+          if (item?.id && !mergedMap.has(item.id)) mergedMap.set(item.id, item);
+        }
+        const merged = Array.from(mergedMap.values()).sort((a, b) => new Date(b.timestamp || 0).getTime() - new Date(a.timestamp || 0).getTime()).slice(0, 500);
+        const writes = [];
+        if (targetOrgId) writes.push(kvPutJson(env, `owner:ownership_history:${targetOrgId}`, merged));
+        if (leavingId && leavingId !== targetOrgId) writes.push(kvPutJson(env, `owner:ownership_history:${leavingId}`, merged));
+        await Promise.all(writes);
+      }
+      return entry;
+    };
+
+    if (!stayAsCoOwner && !preferredId && !isPrimaryLeaving && otherOwners.length > 0) {
+      const currentPrimary = otherOwners.find(o => String(o.id) === orgOwnerId) || otherOwners[0];
+      await buildAndRecordEdgeTransfer({
+        successorUser: currentPrimary,
+        action: options.mode === 'delete' ? 'account_delete' : 'coowner_leave',
+        promoted: false,
+        summary: `Co-Owner "${leavingUser.name || leavingUser.email}" keluar dari tim pengelola; kepemilikan utama tetap dipegang oleh "${currentPrimary.name || currentPrimary.email}".`
+      });
+      if (!activeState.isDemo && env?.KOSTKU_KV) {
+        await Promise.all([
+          ...orgKosts.map(k => saveKostToKv(env, k)),
+          ...orgMerchants.map(m => saveMerchantToKv(env, m, false))
+        ]);
+      }
+      return { transferred: true, keepOrgAssets: true, successor: currentPrimary, promotedFromAdmin: false, orgOwnerId, orgKosts, orgMerchants };
+    }
+
+    if (otherOwners.length === 0 && orgAdmins.length === 0) {
+      return { transferred: false, keepOrgAssets: false, successor: null, promotedFromAdmin: false, orgOwnerId, orgKosts, orgMerchants };
+    }
+
+    let successor = null;
+    let promotedFromAdmin = false;
+    if (preferredId) {
+      const pickedOwner = otherOwners.find(o => String(o.id) === preferredId);
+      const pickedAdmin = orgAdmins.find(a => String(a.id) === preferredId);
+      if (pickedOwner) {
+        successor = pickedOwner;
+        promotedFromAdmin = false;
+      } else if (pickedAdmin) {
+        successor = pickedAdmin;
+        promotedFromAdmin = true;
+      } else {
+        return { invalidPreferredSuccessor: true, transferred: false, keepOrgAssets: true, successor: null, promotedFromAdmin: false, orgOwnerId, orgKosts, orgMerchants };
+      }
+    } else {
+      promotedFromAdmin = otherOwners.length === 0;
+      successor = promotedFromAdmin ? orgAdmins[0] : otherOwners[0];
+    }
+    const successorId = String(successor.id);
+    if (promotedFromAdmin) {
+      successor.role = 'owner';
+      successor.promotedFromAdminAt = new Date().toISOString();
+    } else if (!['owner', 'mitra', 'master'].includes(String(successor.role || '').toLowerCase())) {
+      successor.role = 'owner';
+    }
+    successor.canDisburse = true;
+    successor.ownerId = null;
+    successor.isCoOwner = false;
+    if (!successor.kostUid && orgKosts[0]?.uid) successor.kostUid = orgKosts[0].uid;
+    if (!successor.merchantId && orgMerchants[0]?.id) successor.merchantId = orgMerchants[0].id;
+
+    const remainingCoOwners = [
+      ...otherOwners.filter(o => String(o.id) !== successorId).map(o => String(o.id)),
+      ...(stayAsCoOwner ? [leavingId] : [])
+    ];
+    orgKosts.forEach(k => {
+      k.ownerId = successor.id;
+      if (successor.name) k.ownerName = successor.name;
+      if (successor.email) k.ownerEmail = successor.email;
+      if (successor.phone) k.ownerPhone = successor.phone;
+      const ex = Array.isArray(k.additionalOwnerIds) ? k.additionalOwnerIds.map(String) : [];
+      k.additionalOwnerIds = Array.from(new Set([...ex.filter(id => (stayAsCoOwner || id !== leavingId) && id !== successorId), ...remainingCoOwners]));
+    });
+    orgMerchants.forEach(m => {
+      m.ownerUserId = successor.id;
+      m.posOwnerId = successor.id;
+      if (successor.name) m.ownerName = successor.name;
+      const ex = Array.isArray(m.additionalOwnerIds) ? m.additionalOwnerIds.map(String) : [];
+      m.additionalOwnerIds = Array.from(new Set([...ex.filter(id => (stayAsCoOwner || id !== leavingId) && id !== successorId), ...remainingCoOwners]));
+    });
+
+    const oldIds = new Set([leavingId, orgOwnerId].filter(Boolean));
+    orgMembers.forEach(m => {
+      if (String(m.id) !== successorId) m.ownerId = successor.id;
+    });
+    if (stayAsCoOwner) {
+      leavingUser.role = 'owner';
+      leavingUser.ownerId = successor.id;
+      leavingUser.isCoOwner = true;
+      leavingUser.canDisburse = true;
+    }
+    (activeState.staffInvites || []).forEach(iv => {
+      if (iv && iv.ownerId && oldIds.has(String(iv.ownerId))) iv.ownerId = successor.id;
+    });
+    ['posProducts', 'posTables', 'posOrders', 'posShifts', 'loyaltyPools'].forEach(col => {
+      if (!Array.isArray(activeState[col])) return;
+      activeState[col].forEach(item => {
+        if (!item) return;
+        if (item.ownerId && oldIds.has(String(item.ownerId))) item.ownerId = successor.id;
+        if (item.ownerUserId && oldIds.has(String(item.ownerUserId))) item.ownerUserId = successor.id;
+        if (item.owner_id && oldIds.has(String(item.owner_id))) item.owner_id = successor.id;
+      });
+    });
+
+    if (!activeState.isDemo && env?.KOSTKU_KV) {
+      const remainingStaffForKv = [
+        ...orgMembers.filter(m => String(m.id) !== successorId),
+        ...(stayAsCoOwner ? [leavingUser] : [])
+      ];
+      const kvOps = [
+        saveUserToKv(env, successor),
+        ...remainingStaffForKv.map(m => saveUserToKv(env, m)),
+        ...orgKosts.map(k => saveKostToKv(env, k)),
+        ...orgMerchants.map(m => saveMerchantToKv(env, m, false)),
+        kvPutJson(env, `owner:staff:${successorId}`, remainingStaffForKv),
+        kvPutJson(env, `owner:invites:${successorId}`, (activeState.staffInvites || []).filter(iv => String(iv.ownerId || '') === successorId)),
+        ...(orgMerchants.length > 0 ? [saveMerchantListToKv(env, successorId, orgMerchants)] : []),
+        ...(orgKosts.length > 0 ? [kvPutJson(env, `kosts:owner:${successorId}`, orgKosts), kvPutJson(env, `kost:owner:${successorId}`, orgKosts[0])] : [])
+      ];
+      const [oldProducts, oldOrders, oldShifts] = await Promise.all([
+        getStoreProductsFromKv(env, '', orgOwnerId),
+        getStoreOrdersFromKv(env, '', orgOwnerId),
+        getStoreShiftsFromKv(env, '', orgOwnerId)
+      ]);
+      if (Array.isArray(oldProducts)) kvOps.push(saveStoreProductsToKv(env, '', successorId, oldProducts));
+      if (Array.isArray(oldOrders)) kvOps.push(kvPutJson(env, `orders:owner:${successorId}`, oldOrders));
+      if (Array.isArray(oldShifts)) kvOps.push(saveStoreShiftsToKv(env, '', successorId, oldShifts));
+      await Promise.all(kvOps);
+    }
+
+    const handoverSummary = stayAsCoOwner
+      ? `Kepemilikan utama diserahkan oleh "${leavingUser.name}" kepada "${successor.name}" (tetap bergabung sebagai Co-Owner).`
+      : (promotedFromAdmin
+          ? `Kepemilikan dialihkan: Admin "${successor.name}" resmi menjadi Owner karena ${leavingUser.name} keluar.`
+          : `Kepemilikan utama dialihkan dari "${leavingUser.name}" kepada Owner "${successor.name}".`);
+    await buildAndRecordEdgeTransfer({
+      successorUser: successor,
+      action: stayAsCoOwner ? 'transfer_stay' : (options.mode === 'delete' ? 'account_delete' : 'leave'),
+      promoted: promotedFromAdmin,
+      summary: handoverSummary
+    });
+
+    return { transferred: true, keepOrgAssets: true, successor, promotedFromAdmin, stayAsCoOwner, orgOwnerId, orgKosts, orgMerchants };
+  };
+
+  // ── Leave Ownership / Team Gracefully ────────────────────────────
+  if (path === '/owner/leave' && method === 'POST') {
+    const body = await request.json().catch(() => ({}));
+    const headerUserId = String(request.headers.get('x-user-id') || '').trim();
+    const targetId = String(body.userId || body.id || headerUserId || '').trim();
+    const preferredSuccessorId = String(body.preferredSuccessorId || body.successorId || '').trim();
+    if (!targetId) {
+      return new Response(JSON.stringify({ error: 'ID akun wajib disertakan.' }), { status: 400, headers: corsHeaders });
+    }
+    if (headerUserId && headerUserId !== targetId) {
+      return new Response(JSON.stringify({ error: 'Tidak dapat mengeluarkan akun pengguna lain.' }), { status: 403, headers: corsHeaders });
+    }
+    let leavingUser = (activeState.edgeUsers || []).find(u => u && String(u.id) === targetId) || null;
+    if (!leavingUser && !activeState.isDemo && env?.KOSTKU_KV) {
+      leavingUser = await findUserInKv(env, { id: targetId });
+      if (leavingUser) activeState.edgeUsers.push(leavingUser);
+    }
+    if (!leavingUser) {
+      return new Response(JSON.stringify({ error: 'Akun pengguna tidak ditemukan.' }), { status: 404, headers: corsHeaders });
+    }
+    const leavingRole = String(leavingUser.role || '').toLowerCase();
+    const succession = await runEdgeOwnerDepartureSuccession(leavingUser, { preferredSuccessorId });
+    if (succession.invalidPreferredSuccessor) {
+      return new Response(JSON.stringify({ error: 'Penerus kepemilikan yang dipilih tidak ditemukan dalam daftar Owner/Admin tim Anda.' }), { status: 400, headers: corsHeaders });
+    }
+    if (['owner', 'mitra', 'master'].includes(leavingRole) && !succession.transferred) {
+      return new Response(JSON.stringify({
+        error: 'Anda adalah satu-satunya Owner dan belum ada Owner lain atau Admin yang menggantikan. Tambahkan Owner lain atau Admin terlebih dahulu, atau gunakan Hapus Akun Permanen.'
+      }), { status: 400, headers: corsHeaders });
+    }
+    leavingUser.role = 'user';
+    leavingUser.ownerId = null;
+    leavingUser.isCoOwner = false;
+    leavingUser.canDisburse = false;
+    leavingUser.kostUid = '';
+    leavingUser.merchantId = '';
+    delete leavingUser.roles;
+    delete leavingUser.jobTitle;
+    if (!activeState.isDemo && env?.KOSTKU_KV) {
+      await saveUserToKv(env, leavingUser);
+    }
+    const successorPayload = succession.successor
+      ? { id: succession.successor.id, name: succession.successor.name, role: succession.successor.role, promotedFromAdmin: succession.promotedFromAdmin }
+      : null;
+    return new Response(JSON.stringify({
+      success: true,
+      user: stripSensitiveUser(leavingUser),
+      ownershipTransferredTo: successorPayload,
+      message: successorPayload
+        ? (successorPayload.promotedFromAdmin
+            ? `Anda resmi keluar. Admin "${successorPayload.name}" otomatis naik menjadi Owner.`
+            : `Anda resmi keluar. Kepemilikan dialihkan kepada Owner "${successorPayload.name}".`)
+        : 'Anda resmi keluar dari tim pengelola properti/toko.'
+    }), { headers: corsHeaders });
+  }
+
+  // ── Manual Primary Ownership Transfer (stay as Co-Owner or leave) ─
+  if (path === '/owner/transfer-ownership' && method === 'POST') {
+    const body = await request.json().catch(() => ({}));
+    const headerUserId = String(request.headers.get('x-user-id') || '').trim();
+    const actorId = String(body.userId || body.actorId || headerUserId || '').trim();
+    const successorId = String(body.successorId || body.preferredSuccessorId || '').trim();
+    const leaveTeam = Boolean(body.leaveTeam);
+    if (!actorId || !successorId) {
+      return new Response(JSON.stringify({ error: 'ID Owner saat ini dan ID penerus kepemilikan wajib diisi.' }), { status: 400, headers: corsHeaders });
+    }
+    if (headerUserId && headerUserId !== actorId) {
+      return new Response(JSON.stringify({ error: 'Tidak dapat mengalihkan kepemilikan atas nama akun lain.' }), { status: 403, headers: corsHeaders });
+    }
+    let actorUser = (activeState.edgeUsers || []).find(u => u && String(u.id) === actorId) || null;
+    if (!actorUser && !activeState.isDemo && env?.KOSTKU_KV) {
+      actorUser = await findUserInKv(env, { id: actorId });
+      if (actorUser) activeState.edgeUsers.push(actorUser);
+    }
+    if (!actorUser) {
+      return new Response(JSON.stringify({ error: 'Akun Owner tidak ditemukan.' }), { status: 404, headers: corsHeaders });
+    }
+    const actorRole = String(actorUser.role || '').toLowerCase();
+    if (!['owner', 'mitra', 'master'].includes(actorRole)) {
+      return new Response(JSON.stringify({ error: 'Hanya akun Owner yang dapat mentransfer kepemilikan utama.' }), { status: 403, headers: corsHeaders });
+    }
+    const succession = await runEdgeOwnerDepartureSuccession(actorUser, {
+      preferredSuccessorId: successorId,
+      stayAsCoOwner: !leaveTeam
+    });
+    if (succession.invalidPreferredSuccessor || !succession.transferred || !succession.successor) {
+      return new Response(JSON.stringify({ error: 'Kandidat penerus harus berupa Owner (Co-Owner) atau Admin aktif di tim Anda.' }), { status: 400, headers: corsHeaders });
+    }
+    if (leaveTeam) {
+      actorUser.role = 'user';
+      actorUser.ownerId = null;
+      actorUser.isCoOwner = false;
+      actorUser.canDisburse = false;
+      actorUser.kostUid = '';
+      actorUser.merchantId = '';
+      delete actorUser.roles;
+      delete actorUser.jobTitle;
+      if (!activeState.isDemo && env?.KOSTKU_KV) await saveUserToKv(env, actorUser);
+    }
+    const successorPayload = {
+      id: succession.successor.id,
+      name: succession.successor.name,
+      role: succession.successor.role,
+      promotedFromAdmin: succession.promotedFromAdmin
+    };
+    return new Response(JSON.stringify({
+      success: true,
+      user: stripSensitiveUser(actorUser),
+      ownershipTransferredTo: successorPayload,
+      stayAsCoOwner: !leaveTeam,
+      message: leaveTeam
+        ? `Kepemilikan utama diserahkan ke "${successorPayload.name}" dan Anda keluar dari tim.`
+        : `Kepemilikan utama berhasil diserahkan ke "${successorPayload.name}". Anda kini berstatus Co-Owner dengan akses penuh.`
+    }), { headers: corsHeaders });
+  }
+
+  // ── Ownership Transfer & Succession Audit History ────────────────
+  if (path === '/owner/ownership-history' && method === 'GET') {
+    const reqUserId = String(url.searchParams.get('userId') || request.headers.get('x-user-id') || '').trim();
+    const reqOwnerId = String(url.searchParams.get('ownerId') || '').trim();
+    const lookupId = reqUserId || reqOwnerId;
+    if (!lookupId) {
+      return new Response(JSON.stringify([]), { headers: corsHeaders });
+    }
+    const orgId = await resolveEdgeOrgOwnerId(lookupId);
+    const mergedMap = new Map();
+    let orgKostSet = new Set();
+    let orgStoreSet = new Set();
+    if (!activeState.isDemo && env?.KOSTKU_KV) {
+      const [histOrg, histUser, kvKosts, kvStores] = await Promise.all([
+        orgId ? kvGetJson(env, `owner:ownership_history:${orgId}`) : [],
+        lookupId !== orgId ? kvGetJson(env, `owner:ownership_history:${lookupId}`) : [],
+        orgId ? getOwnerKostsFromKv(env, orgId) : [],
+        orgId ? getOwnerMerchantsFromKv(env, orgId) : []
+      ]);
+      for (const k of (Array.isArray(kvKosts) ? kvKosts : [])) {
+        if (k?.uid) orgKostSet.add(String(k.uid));
+      }
+      for (const m of (Array.isArray(kvStores) ? kvStores : [])) {
+        if (m?.id) orgStoreSet.add(String(m.id));
+      }
+      for (const item of [...(Array.isArray(histOrg) ? histOrg : []), ...(Array.isArray(histUser) ? histUser : [])]) {
+        if (item?.id && !mergedMap.has(item.id)) mergedMap.set(item.id, item);
+      }
+    }
+    (activeState.edgeKosts || []).forEach(k => {
+      if (k && String(k.ownerId || '') === orgId && k.uid) orgKostSet.add(String(k.uid));
+    });
+    (activeState.registeredMerchants || []).forEach(m => {
+      if (m && (String(m.ownerUserId || '') === orgId || String(m.posOwnerId || '') === orgId) && m.id) orgStoreSet.add(String(m.id));
+    });
+    for (const item of (activeState.ownershipTransfers || [])) {
+      if (!item?.id || mergedMap.has(item.id)) continue;
+      const matchesOrg =
+        String(item.orgOwnerId || '') === orgId ||
+        String(item.previousOrgOwnerId || '') === orgId ||
+        String(item.fromUserId || '') === lookupId ||
+        String(item.toUserId || '') === lookupId ||
+        String(item.fromUserId || '') === orgId ||
+        String(item.toUserId || '') === orgId ||
+        (Array.isArray(item.kostUids) && item.kostUids.some(k => orgKostSet.has(String(k)))) ||
+        (Array.isArray(item.storeIds) && item.storeIds.some(s => orgStoreSet.has(String(s))));
+      if (matchesOrg) mergedMap.set(item.id, item);
+    }
+    const list = Array.from(mergedMap.values())
+      .sort((a, b) => new Date(b.timestamp || 0).getTime() - new Date(a.timestamp || 0).getTime());
+    return new Response(JSON.stringify(list), { headers: corsHeaders });
+  }
+
   // ── User Account Permanent Deletion ──────────────────────────────
   if ((path === '/user/account' && method === 'DELETE') || (path === '/user/delete-account' && method === 'POST')) {
     const body = await request.json().catch(() => ({}));
@@ -3127,80 +3637,81 @@ async function handleApi(request, url, env) {
       return new Response(JSON.stringify({ error: 'Konfirmasi penghapusan akun diperlukan (email akun atau ketik HAPUS).' }), { status: 400, headers: corsHeaders });
     }
 
-    // Delete owned merchants / warung in memory and KV
-    if (!activeState.isDemo && env?.KOSTKU_KV) {
-      const kvStores = await getOwnerMerchantsFromKv(env, targetId);
-      for (const st of kvStores) {
-        if (st?.id && !(activeState.registeredMerchants || []).some(m => m && String(m.id) === String(st.id))) {
-          (activeState.registeredMerchants = activeState.registeredMerchants || []).push(st);
-        }
-      }
-    }
-    const ownedStores = (activeState.registeredMerchants || []).filter(m =>
-      m && (String(m.ownerUserId || '') === targetId || (user.merchantId && String(m.id) === String(user.merchantId)))
-    );
-    const ownedStoreIds = new Set(ownedStores.map(m => String(m.id)));
-    if (ownedStoreIds.size > 0) {
-      activeState.registeredMerchants = (activeState.registeredMerchants || []).filter(m => !m || !ownedStoreIds.has(String(m.id)));
-      ownedStoreIds.forEach(sid => {
-        if (activeState.merchantWallets) delete activeState.merchantWallets[sid];
-      });
-      if (Array.isArray(activeState.posProducts)) {
-        activeState.posProducts = activeState.posProducts.filter(p => !p || !ownedStoreIds.has(String(p.storeId || '')));
-      }
-      if (Array.isArray(activeState.posTables)) {
-        activeState.posTables = activeState.posTables.filter(t => !t || !ownedStoreIds.has(String(t.storeId || '')));
-      }
-      if (activeState.posStore && ownedStoreIds.has(String(activeState.posStore.merchantId || activeState.posStore.uid || ''))) {
-        Object.assign(activeState.posStore, {
-          uid: '',
-          merchantId: '',
-          activeBranch: '',
-          storeName: '',
-          name: '',
-          saldoNota: 0,
-          kuotaNota: 0,
-          isValidated: false
+    const succession = await runEdgeOwnerDepartureSuccession(user, { mode: 'delete' });
+    let deletedStoresCount = 0;
+    let deletedKostsCount = 0;
+    const kvDeleteOps = !activeState.isDemo && env?.KOSTKU_KV ? [deleteUserFromKv(env, user)] : [];
+
+    if (!succession.keepOrgAssets) {
+      const ownedStores = (activeState.registeredMerchants || []).filter(m =>
+        m && (String(m.ownerUserId || '') === targetId || (user.merchantId && String(m.id) === String(user.merchantId)))
+      );
+      const ownedStoreIds = new Set(ownedStores.map(m => String(m.id)));
+      deletedStoresCount = ownedStoreIds.size;
+      if (ownedStoreIds.size > 0) {
+        activeState.registeredMerchants = (activeState.registeredMerchants || []).filter(m => !m || !ownedStoreIds.has(String(m.id)));
+        ownedStoreIds.forEach(sid => {
+          if (activeState.merchantWallets) delete activeState.merchantWallets[sid];
         });
-      }
-    }
-
-    // Delete owned kosts in memory and KV
-    if (!activeState.isDemo && env?.KOSTKU_KV) {
-      const kvKosts = await getOwnerKostsFromKv(env, targetId);
-      for (const k of kvKosts) {
-        if (k?.uid && !(activeState.edgeKosts || []).some(ek => ek && String(ek.uid) === String(k.uid))) {
-          (activeState.edgeKosts = activeState.edgeKosts || []).push(k);
+        if (Array.isArray(activeState.posProducts)) {
+          activeState.posProducts = activeState.posProducts.filter(p => !p || !ownedStoreIds.has(String(p.storeId || '')));
+        }
+        if (Array.isArray(activeState.posTables)) {
+          activeState.posTables = activeState.posTables.filter(t => !t || !ownedStoreIds.has(String(t.storeId || '')));
+        }
+        if (activeState.posStore && ownedStoreIds.has(String(activeState.posStore.merchantId || activeState.posStore.uid || ''))) {
+          Object.assign(activeState.posStore, {
+            uid: '',
+            merchantId: '',
+            activeBranch: '',
+            storeName: '',
+            name: '',
+            saldoNota: 0,
+            kuotaNota: 0,
+            isValidated: false
+          });
         }
       }
-    }
-    const ownedKosts = (activeState.edgeKosts || []).filter(k => k && String(k.ownerId || '') === targetId);
-    const ownedKostUids = new Set(ownedKosts.map(k => String(k.uid)));
-    if (ownedKostUids.size > 0) {
-      activeState.edgeKosts = (activeState.edgeKosts || []).filter(k => !k || !ownedKostUids.has(String(k.uid)));
+
+      const ownedKosts = (activeState.edgeKosts || []).filter(k => k && String(k.ownerId || '') === targetId);
+      const ownedKostUids = new Set(ownedKosts.map(k => String(k.uid)));
+      deletedKostsCount = ownedKostUids.size;
+      if (ownedKostUids.size > 0) {
+        activeState.edgeKosts = (activeState.edgeKosts || []).filter(k => !k || !ownedKostUids.has(String(k.uid)));
+      }
+
+      if (!activeState.isDemo && env?.KOSTKU_KV) {
+        kvDeleteOps.push(
+          env.KOSTKU_KV.delete(`merchant:owner:${targetId}`).catch(() => {}),
+          env.KOSTKU_KV.delete(`merchants:owner:${targetId}`).catch(() => {}),
+          env.KOSTKU_KV.delete(`kost:owner:${targetId}`).catch(() => {}),
+          env.KOSTKU_KV.delete(`kosts:owner:${targetId}`).catch(() => {})
+        );
+        ownedStoreIds.forEach(sid => kvDeleteOps.push(deleteMerchantStoreKeysFromKv(env, sid)));
+        ownedKostUids.forEach(kUid => kvDeleteOps.push(env.KOSTKU_KV.delete(`kost:uid:${kUid}`).catch(() => {})));
+      }
     }
 
-    // Remove user from RAM & purge KV records
     activeState.edgeUsers = (activeState.edgeUsers || []).filter(u => !u || String(u.id) !== targetId);
-    if (!activeState.isDemo && env?.KOSTKU_KV) {
-      const kvDeleteOps = [
-        deleteUserFromKv(env, user),
-        env.KOSTKU_KV.delete(`merchant:owner:${targetId}`).catch(() => {}),
-        env.KOSTKU_KV.delete(`merchants:owner:${targetId}`).catch(() => {}),
-        env.KOSTKU_KV.delete(`kost:owner:${targetId}`).catch(() => {}),
-        env.KOSTKU_KV.delete(`kosts:owner:${targetId}`).catch(() => {})
-      ];
-      ownedStoreIds.forEach(sid => kvDeleteOps.push(deleteMerchantStoreKeysFromKv(env, sid)));
-      ownedKostUids.forEach(kUid => kvDeleteOps.push(env.KOSTKU_KV.delete(`kost:uid:${kUid}`).catch(() => {})));
+    if (kvDeleteOps.length > 0) {
       await Promise.all(kvDeleteOps);
     }
+
+    const successorPayload = succession.successor
+      ? { id: succession.successor.id, name: succession.successor.name, role: succession.successor.role, promotedFromAdmin: succession.promotedFromAdmin }
+      : null;
 
     return new Response(JSON.stringify({
       success: true,
       deletedUserId: targetId,
-      deletedStoresCount: ownedStoreIds.size,
-      deletedKostsCount: ownedKostUids.size,
-      message: 'Akun beserta data warung/kost terkait berhasil dihapus permanen dari database KostKu.'
+      deletedStoresCount,
+      deletedKostsCount,
+      ownershipTransferredTo: successorPayload,
+      message: successorPayload
+        ? (successorPayload.promotedFromAdmin
+            ? `Akun dihapus & kepemilikan otomatis beralih ke Admin "${successorPayload.name}" sebagai Owner baru.`
+            : `Akun dihapus & kepemilikan otomatis beralih ke Owner "${successorPayload.name}".`)
+        : 'Akun beserta data warung/kost terkait berhasil dihapus permanen dari database KostKu.'
     }), { headers: corsHeaders });
   }
 
@@ -3476,7 +3987,7 @@ async function handleApi(request, url, env) {
         caller = await findUserInKv(env, { id: rawOwnerId });
         if (caller) activeState.edgeUsers.push(caller);
       }
-      if (caller && String(caller.role || '').toLowerCase() === 'admin' && caller.ownerId) {
+      if (caller && ['admin', 'owner', 'mitra', 'master'].includes(String(caller.role || '').toLowerCase()) && caller.ownerId) {
         ownerId = String(caller.ownerId);
       }
     }
@@ -3489,7 +4000,12 @@ async function handleApi(request, url, env) {
         else activeState.edgeKosts.push(kvKost);
       }
     }
-    const matching = activeState.edgeKosts.filter(k => !ownerId || String(k.ownerId) === String(ownerId));
+    const matching = activeState.edgeKosts.filter(k =>
+      !ownerId ||
+      String(k.ownerId) === String(ownerId) ||
+      String(k.ownerId) === String(rawOwnerId) ||
+      (Array.isArray(k.additionalOwnerIds) && (k.additionalOwnerIds.map(String).includes(String(ownerId)) || k.additionalOwnerIds.map(String).includes(String(rawOwnerId))))
+    );
     const source = matching.length > 0 ? matching : (activeState.isDemo ? activeState.edgeKosts : []);
     const list = source.map(k => {
       const rooms = k.settings?.rooms || [];
@@ -3531,7 +4047,7 @@ async function handleApi(request, url, env) {
       if (caller) activeState.edgeUsers.push(caller);
     }
     let ownerUser = caller;
-    if (caller && String(caller.role || '').toLowerCase() === 'admin' && caller.ownerId) {
+    if (caller && ['admin', 'owner', 'mitra', 'master'].includes(String(caller.role || '').toLowerCase()) && caller.ownerId) {
       ownerId = String(caller.ownerId);
       ownerUser = (activeState.edgeUsers || []).find(u => String(u.id) === ownerId) || null;
       if (!ownerUser && !activeState.isDemo && env?.KOSTKU_KV) {
@@ -3600,13 +4116,15 @@ async function handleApi(request, url, env) {
     if (!targetKost) {
       return new Response(JSON.stringify({ error: 'Properti kost tujuan tidak ditemukan' }), { status: 404, headers: corsHeaders });
     }
-    const effectiveOwnerId = (String(user.role || '').toLowerCase() === 'admin' && user.ownerId)
+    const effectiveOwnerId = (['admin', 'owner', 'mitra', 'master'].includes(String(user.role || '').toLowerCase()) && user.ownerId)
       ? String(user.ownerId)
       : String(user.id);
+    const hasCoOwnerAccess = Array.isArray(targetKost.additionalOwnerIds) && targetKost.additionalOwnerIds.map(String).includes(String(user.id));
     if (
       !activeState.isDemo &&
       targetKost.ownerId &&
       String(targetKost.ownerId) !== effectiveOwnerId &&
+      !hasCoOwnerAccess &&
       String(user.role || '').toLowerCase() !== 'superadmin'
     ) {
       return new Response(JSON.stringify({ error: 'Anda tidak memiliki akses ke properti kost ini' }), { status: 403, headers: corsHeaders });
@@ -3722,16 +4240,11 @@ async function handleApi(request, url, env) {
     }), { headers: corsHeaders });
   }
 
-  // ── Staff Invites, Staff Listing, Direct Create & Admin Role (KV-Backed) ──
+  // ── Staff Invites, Staff Listing, Direct Create & Role Management (KV-Backed) ──
   if (path === '/owner/staff' && method === 'GET') {
     const reqOwnerId = url.searchParams.get('ownerId') || '';
     const reqKostUid = url.searchParams.get('kostUid') || '';
-    let caller = reqOwnerId ? activeState.edgeUsers.find(u => String(u.id) === String(reqOwnerId)) : null;
-    if (!caller && !activeState.isDemo && reqOwnerId) {
-      caller = await findUserInKv(env, { id: reqOwnerId });
-      if (caller) activeState.edgeUsers.push(caller);
-    }
-    const resolvedOwnerId = (caller && caller.ownerId) ? caller.ownerId : reqOwnerId;
+    const resolvedOwnerId = reqOwnerId ? await resolveEdgeOrgOwnerId(reqOwnerId) : '';
     if (!activeState.isDemo && resolvedOwnerId) {
       const kvStaff = await getOwnerStaffFromKv(env, resolvedOwnerId);
       for (const s of kvStaff) {
@@ -3741,7 +4254,10 @@ async function handleApi(request, url, env) {
       }
     }
     const list = (activeState.edgeUsers || []).filter(u => {
-      if (!['staff', 'admin', 'karyawan'].includes(String(u.role || '').toLowerCase())) return false;
+      const r = String(u.role || '').toLowerCase();
+      const isTeamMember = ['staff', 'admin', 'karyawan', 'pegawai'].includes(r) ||
+        (['owner', 'mitra', 'master'].includes(r) && Boolean(u.isCoOwner || (u.ownerId && String(u.ownerId) !== String(u.id))));
+      if (!isTeamMember) return false;
       if (reqKostUid && u.kostUid !== reqKostUid) return false;
       if (resolvedOwnerId && u.ownerId && String(u.ownerId) !== String(resolvedOwnerId)) return false;
       return true;
@@ -3762,12 +4278,16 @@ async function handleApi(request, url, env) {
       : String(request.headers.get('x-user-role') || body.actorRole || 'owner').toLowerCase();
     if (!['owner', 'mitra', 'master', 'admin'].includes(actorRole)) {
       return new Response(JSON.stringify({
-        error: 'Hanya Pemilik (Owner / Mitra) atau Admin yang dapat menambahkan akun staf/admin.'
+        error: 'Hanya Pemilik (Owner / Mitra) atau Admin yang dapat menambahkan akun karyawan/staf.'
       }), { status: 403, headers: corsHeaders });
     }
-    const rawTargetRole = String(body.targetRole || body.accountRole || body.accessRole || 'staff').trim().toLowerCase();
-    const assignedRole = rawTargetRole === 'admin' ? 'admin' : 'staff';
-    const resolvedOwnerId = String((actor && actor.role === 'admin' && actor.ownerId) ? actor.ownerId : (body.ownerId || rawActorId || '')).trim();
+    const assignedRole = normalizeEdgeStaffRole(body.targetRole || body.accountRole || body.accessRole || body.role, 'staff');
+    if (assignedRole === 'owner' && !['owner', 'mitra', 'master'].includes(actorRole)) {
+      return new Response(JSON.stringify({
+        error: 'Hanya Pemilik (Owner / Mitra) yang dapat menambahkan akun dengan level Owner.'
+      }), { status: 403, headers: corsHeaders });
+    }
+    const resolvedOwnerId = await resolveEdgeOrgOwnerId(body.ownerId || rawActorId || '');
     const cleanName = String(body.name || '').trim();
     const cleanEmail = String(body.email || '').trim().toLowerCase();
     const cleanPhone = String(body.phone || '').trim();
@@ -3785,9 +4305,21 @@ async function handleApi(request, url, env) {
     const rawPassword = String(body.password || 'kostku123');
     const passwordSalt = randomHexEdge(8);
     const passwordHash = await hashPasswordEdge(rawPassword, passwordSalt);
+    const resolvedStaffType = normalizeEdgeStaffType(body.staffType, body.roles, body.jobTitle, body.kostUid);
+    const fallbackRoleTitle = assignedRole === 'owner'
+      ? 'Co-Owner (Hak Akses Penuh)'
+      : (assignedRole === 'admin'
+          ? 'Admin Pengelola (Akses Owner Tanpa Tarik Dana)'
+          : (resolvedStaffType === 'mitra' ? 'Kasir Toko (Mitra POS)' : 'Penjaga Kost'));
     const rolesArr = Array.isArray(body.roles) && body.roles.length > 0
       ? body.roles
-      : [assignedRole === 'admin' ? 'Admin Pengelola (Akses Owner Tanpa Tarik Dana)' : 'Kasir Toko (Mitra POS)'];
+      : [fallbackRoleTitle];
+    const bossMerchant = (activeState.registeredMerchants || []).find(m =>
+      m && m.status !== 'deleted' && (String(m.ownerUserId || '') === resolvedOwnerId || String(m.posOwnerId || '') === resolvedOwnerId)
+    );
+    const effectiveKostUid = (resolvedStaffType === 'mitra' && assignedRole !== 'owner')
+      ? ((body.kostUid && String(body.kostUid).startsWith('MITRA-')) ? body.kostUid : `MITRA-${resolvedOwnerId}`)
+      : (body.kostUid || actor?.kostUid || '');
     const newStaff = {
       id: 'usr-stf-' + Date.now() + '-' + randomHexEdge(2),
       name: cleanName,
@@ -3796,18 +4328,23 @@ async function handleApi(request, url, env) {
       passwordHash,
       passwordSalt,
       role: assignedRole,
+      staffType: resolvedStaffType,
       ownerId: resolvedOwnerId,
-      kostUid: body.kostUid || actor?.kostUid || '',
-      merchantId: body.merchantId || actor?.merchantId || '',
+      isCoOwner: assignedRole === 'owner',
+      kostUid: effectiveKostUid,
+      merchantId: body.merchantId || bossMerchant?.id || actor?.merchantId || '',
       roles: rolesArr,
       jobTitle: String(body.jobTitle || rolesArr.join(', ')),
       assignedStoreIds: Array.isArray(body.assignedStoreIds) && body.assignedStoreIds.length > 0 ? body.assignedStoreIds : ['all'],
       salary: Number(body.salary) || 0,
       status: 'active',
-      canDisburse: false,
+      canDisburse: assignedRole === 'owner',
       createdAt: new Date().toISOString()
     };
     activeState.edgeUsers.push(newStaff);
+    if (assignedRole === 'owner') {
+      await syncEdgeCoOwnerMembership(resolvedOwnerId, newStaff.id, true);
+    }
     if (!activeState.isDemo && resolvedOwnerId) {
       await saveOwnerStaffMemberToKv(env, resolvedOwnerId, newStaff);
     } else if (!activeState.isDemo) {
@@ -3817,9 +4354,11 @@ async function handleApi(request, url, env) {
       success: true,
       staff: stripSensitiveUser(newStaff),
       user: stripSensitiveUser(newStaff),
-      message: assignedRole === 'admin'
-        ? `Akun Admin "${cleanName}" berhasil dibuat (akses setara Owner tanpa izin tarik dana).`
-        : `Akun staf "${cleanName}" berhasil dibuat.`
+      message: assignedRole === 'owner'
+        ? `Akun Owner "${cleanName}" berhasil dibuat dengan hak akses penuh setara Owner!`
+        : (assignedRole === 'admin'
+            ? `Akun Admin "${cleanName}" berhasil dibuat (akses setara Owner tanpa izin tarik dana).`
+            : `Akun staf "${cleanName}" berhasil dibuat.`)
     }), { status: 201, headers: corsHeaders });
   }
 
@@ -3828,9 +4367,11 @@ async function handleApi(request, url, env) {
     const tid = decodeURIComponent(staffRoleMatch[1]);
     const body = await request.json().catch(() => ({}));
     const rawNext = String(body.role || body.accountRole || '').trim().toLowerCase();
-    const nextRole = rawNext === 'admin' ? 'admin' : (rawNext === 'staff' || rawNext === 'karyawan' ? 'staff' : '');
+    const nextRole = ['owner', 'co-owner', 'coowner'].includes(rawNext)
+      ? 'owner'
+      : (rawNext === 'admin' ? 'admin' : (rawNext === 'staff' || rawNext === 'karyawan' ? 'staff' : ''));
     if (!nextRole) {
-      return new Response(JSON.stringify({ error: 'Role tujuan harus "admin" atau "staff".' }), { status: 400, headers: corsHeaders });
+      return new Response(JSON.stringify({ error: 'Role tujuan harus "owner", "admin", atau "staff".' }), { status: 400, headers: corsHeaders });
     }
     const actorId = request.headers.get('x-user-id') || body.actorId || body.ownerId || '';
     let actor = activeState.edgeUsers.find(u => String(u.id) === String(actorId));
@@ -3840,56 +4381,193 @@ async function handleApi(request, url, env) {
     }
     const actorRole = actor ? String(actor.role || '').toLowerCase() : String(request.headers.get('x-user-role') || '').toLowerCase();
     if (!['owner', 'mitra', 'master', 'admin'].includes(actorRole)) {
-      return new Response(JSON.stringify({ error: 'Hanya Pemilik (Owner / Mitra) atau Admin yang dapat menaikkan/mengubah role karyawan.' }), { status: 403, headers: corsHeaders });
+      return new Response(JSON.stringify({ error: 'Hanya Pemilik (Owner / Mitra) atau Admin yang dapat mengubah role karyawan.' }), { status: 403, headers: corsHeaders });
     }
     let target = activeState.edgeUsers.find(u => String(u.id) === tid);
     if (!target && !activeState.isDemo) {
       target = await findUserInKv(env, { id: tid });
       if (target) activeState.edgeUsers.push(target);
     }
-    if (!target || ['owner', 'mitra', 'master'].includes(String(target.role || '').toLowerCase())) {
-      return new Response(JSON.stringify({ error: 'Karyawan tidak ditemukan atau merupakan akun Pemilik.' }), { status: target ? 403 : 404, headers: corsHeaders });
+    if (!target) {
+      return new Response(JSON.stringify({ error: 'Karyawan tidak ditemukan.' }), { status: 404, headers: corsHeaders });
+    }
+    const targetRoleLower = String(target.role || '').toLowerCase();
+    if (nextRole === 'owner' && !['owner', 'mitra', 'master'].includes(actorRole)) {
+      return new Response(JSON.stringify({ error: 'Hanya Pemilik (Owner) yang dapat menjadikan karyawan/Admin sebagai Owner.' }), { status: 403, headers: corsHeaders });
+    }
+    if (['owner', 'mitra', 'master'].includes(targetRoleLower) && !['owner', 'mitra', 'master'].includes(actorRole)) {
+      return new Response(JSON.stringify({ error: 'Admin tidak dapat menurunkan atau mengubah akun Owner.' }), { status: 403, headers: corsHeaders });
+    }
+    const targetOwner = await resolveEdgeOrgOwnerId(target.ownerId || actor?.id || actorId);
+    if (['owner', 'mitra', 'master'].includes(targetRoleLower) && nextRole !== 'owner') {
+      const otherOwners = (activeState.edgeUsers || []).filter(u =>
+        u && String(u.id) !== tid && ['owner', 'mitra', 'master'].includes(String(u.role || '').toLowerCase()) &&
+        (String(u.id) === targetOwner || String(u.ownerId || '') === targetOwner)
+      );
+      if (otherOwners.length === 0) {
+        return new Response(JSON.stringify({ error: 'Tidak dapat menurunkan satu-satunya Owner aktif.' }), { status: 400, headers: corsHeaders });
+      }
     }
     target.role = nextRole;
-    target.canDisburse = false;
+    target.canDisburse = nextRole === 'owner';
+    target.ownerId = targetOwner;
+    target.isCoOwner = nextRole === 'owner' && String(target.id) !== String(targetOwner);
+    await syncEdgeCoOwnerMembership(targetOwner, target.id, nextRole === 'owner');
     if (!activeState.isDemo) {
-      const targetOwner = target.ownerId || (actor?.ownerId || actorId);
       if (targetOwner) await saveOwnerStaffMemberToKv(env, targetOwner, target);
       else await saveUserToKv(env, target);
     }
     return new Response(JSON.stringify({
       success: true,
-      message: nextRole === 'admin' ? `${target.name} dinaikkan menjadi Admin (tanpa izin tarik dana).` : `${target.name} diturunkan ke Karyawan.`,
+      message: nextRole === 'owner'
+        ? `${target.name} resmi dijadikan Owner dengan hak akses penuh yang sama!`
+        : (nextRole === 'admin' ? `${target.name} dinaikkan menjadi Admin (tanpa izin tarik dana).` : `${target.name} diturunkan ke Karyawan.`),
       staff: stripSensitiveUser(target)
     }), { headers: corsHeaders });
+  }
+
+  const singleStaffMatch = path.match(/^\/owner\/staff\/([^/]+)$/);
+  if (singleStaffMatch && method === 'PUT') {
+    const tid = decodeURIComponent(singleStaffMatch[1]);
+    const body = await request.json().catch(() => ({}));
+    let target = activeState.edgeUsers.find(u => String(u.id) === tid);
+    if (!target && !activeState.isDemo) {
+      target = await findUserInKv(env, { id: tid });
+      if (target) activeState.edgeUsers.push(target);
+    }
+    if (!target) {
+      return new Response(JSON.stringify({ error: 'Akun staf tidak ditemukan' }), { status: 404, headers: corsHeaders });
+    }
+    if (body.name) target.name = String(body.name).trim();
+    if (body.phone !== undefined) target.phone = body.phone;
+    if (Array.isArray(body.roles)) {
+      target.roles = body.roles;
+      target.jobTitle = body.roles.join(', ');
+    } else if (body.jobTitle) {
+      target.jobTitle = body.jobTitle;
+      target.roles = String(body.jobTitle).split(',').map(r => r.trim()).filter(Boolean);
+    }
+    if (body.assignedStoreIds !== undefined) {
+      target.assignedStoreIds = Array.isArray(body.assignedStoreIds) && body.assignedStoreIds.length > 0 ? body.assignedStoreIds : ['all'];
+    }
+    if (body.salary !== undefined) target.salary = Number(body.salary) || 0;
+    if (body.staffType !== undefined) {
+      target.staffType = normalizeEdgeStaffType(body.staffType, body.roles || target.roles, body.jobTitle || target.jobTitle, body.kostUid || target.kostUid);
+      if (target.staffType === 'mitra' && target.role !== 'owner') {
+        const orgOwnerId = await resolveEdgeOrgOwnerId(target.ownerId || target.id);
+        target.kostUid = `MITRA-${orgOwnerId}`;
+      } else if (body.kostUid) {
+        target.kostUid = body.kostUid;
+      }
+    } else if (body.kostUid) {
+      target.kostUid = body.kostUid;
+    }
+    if (body.newPassword && String(body.newPassword).trim()) {
+      target.passwordSalt = randomHexEdge(8);
+      target.passwordHash = await hashPasswordEdge(String(body.newPassword).trim(), target.passwordSalt);
+    }
+    if (!activeState.isDemo) {
+      const targetOwner = await resolveEdgeOrgOwnerId(target.ownerId || target.id);
+      if (targetOwner) await saveOwnerStaffMemberToKv(env, targetOwner, target);
+      else await saveUserToKv(env, target);
+    }
+    return new Response(JSON.stringify({ message: 'Data staf berhasil diperbarui', staff: stripSensitiveUser(target) }), { headers: corsHeaders });
+  }
+
+  if (singleStaffMatch && method === 'DELETE') {
+    const tid = decodeURIComponent(singleStaffMatch[1]);
+    const actorId = request.headers.get('x-user-id') || url.searchParams.get('actorId') || '';
+    let actor = actorId ? activeState.edgeUsers.find(u => String(u.id) === String(actorId)) : null;
+    if (!actor && !activeState.isDemo && actorId) {
+      actor = await findUserInKv(env, { id: actorId });
+      if (actor) activeState.edgeUsers.push(actor);
+    }
+    const actorRole = actor ? String(actor.role || '').toLowerCase() : String(request.headers.get('x-user-role') || 'owner').toLowerCase();
+    if (!['owner', 'mitra', 'master', 'admin'].includes(actorRole)) {
+      return new Response(JSON.stringify({ error: 'Hanya Pemilik (Owner) atau Admin yang dapat menghapus akses karyawan.' }), { status: 403, headers: corsHeaders });
+    }
+    const idx = activeState.edgeUsers.findIndex(u => String(u.id) === tid);
+    if (idx === -1) {
+      return new Response(JSON.stringify({ error: 'Akun staf tidak ditemukan' }), { status: 404, headers: corsHeaders });
+    }
+    const staff = activeState.edgeUsers[idx];
+    if (['owner', 'mitra', 'master'].includes(String(staff.role || '').toLowerCase())) {
+      if (!['owner', 'mitra', 'master'].includes(actorRole)) {
+        return new Response(JSON.stringify({ error: 'Admin tidak dapat menghapus akun Owner.' }), { status: 403, headers: corsHeaders });
+      }
+      const succession = await runEdgeOwnerDepartureSuccession(staff);
+      if (!succession.transferred) {
+        return new Response(JSON.stringify({ error: 'Tidak dapat menghapus satu-satunya Owner aktif.' }), { status: 400, headers: corsHeaders });
+      }
+    }
+    const orgOwnerId = await resolveEdgeOrgOwnerId(staff.ownerId || staff.id);
+    await syncEdgeCoOwnerMembership(orgOwnerId, staff.id, false);
+    activeState.edgeUsers.splice(idx, 1);
+    if (!activeState.isDemo && env?.KOSTKU_KV) {
+      await deleteUserFromKv(env, staff);
+      if (orgOwnerId) {
+        const curList = await getOwnerStaffFromKv(env, orgOwnerId);
+        await kvPutJson(env, `owner:staff:${orgOwnerId}`, curList.filter(u => u && String(u.id) !== tid));
+      }
+    }
+    return new Response(JSON.stringify({ success: true, message: `Akun karyawan ${staff.name} berhasil dihapus dari sistem kost.` }), { headers: corsHeaders });
   }
 
   if (path === '/owner/staff-invites') {
     activeState.staffInvites = activeState.staffInvites || [];
     if (method === 'GET') {
-      const ownerId = url.searchParams.get('ownerId') || '';
-      if (!activeState.isDemo && ownerId) {
-        const kvInvs = await getOwnerInvitesFromKv(env, ownerId);
+      const reqOwnerId = url.searchParams.get('ownerId') || '';
+      const resolvedOwnerId = reqOwnerId ? await resolveEdgeOrgOwnerId(reqOwnerId) : '';
+      if (!activeState.isDemo && resolvedOwnerId) {
+        const kvInvs = await getOwnerInvitesFromKv(env, resolvedOwnerId);
         for (const ki of kvInvs) {
           if (ki && !activeState.staffInvites.some(x => x.id === ki.id || x.token === ki.token)) {
             activeState.staffInvites.push(ki);
           }
         }
       }
-      const list = activeState.staffInvites.filter(i => !ownerId || String(i.ownerId) === String(ownerId));
+      const statusFilter = url.searchParams.get('status') || '';
+      let list = activeState.staffInvites.filter(i => !resolvedOwnerId || String(i.ownerId) === String(resolvedOwnerId) || String(i.ownerId) === String(reqOwnerId));
+      if (statusFilter) list = list.filter(i => i.status === statusFilter);
       return new Response(JSON.stringify(list), { headers: corsHeaders });
     }
     if (method === 'POST') {
       const body = await request.json().catch(() => ({}));
-      const rawTargetRole = String(body.targetRole || body.accountRole || body.accessRole || 'staff').trim().toLowerCase();
-      const targetRole = rawTargetRole === 'admin' ? 'admin' : 'staff';
+      const rawActorId = request.headers.get('x-user-id') || body.actorId || body.ownerId || '';
+      let actor = rawActorId ? activeState.edgeUsers.find(u => String(u.id) === String(rawActorId)) : null;
+      if (!actor && !activeState.isDemo && rawActorId) {
+        actor = await findUserInKv(env, { id: rawActorId });
+        if (actor) activeState.edgeUsers.push(actor);
+      }
+      const actorRole = actor ? String(actor.role || '').toLowerCase() : String(request.headers.get('x-user-role') || 'owner').toLowerCase();
+      if (!['owner', 'mitra', 'master', 'admin'].includes(actorRole)) {
+        return new Response(JSON.stringify({ error: 'Hanya Pemilik (Owner / Mitra) atau Admin yang dapat membuat undangan.' }), { status: 403, headers: corsHeaders });
+      }
+      const targetRole = normalizeEdgeStaffRole(body.targetRole || body.accountRole || body.accessRole, 'staff');
+      if (targetRole === 'owner' && !['owner', 'mitra', 'master'].includes(actorRole)) {
+        return new Response(JSON.stringify({ error: 'Hanya Pemilik (Owner / Mitra) yang dapat mengundang anggota dengan level Owner.' }), { status: 403, headers: corsHeaders });
+      }
+      const effectiveOwnerId = await resolveEdgeOrgOwnerId(body.ownerId || rawActorId || '');
+      const inviteStaffType = normalizeEdgeStaffType(body.staffType, body.roles, body.jobTitle, body.kostUid);
       const token = 'inv_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+      const matchedKost = body.kostUid ? (activeState.edgeKosts || []).find(k => k.uid === body.kostUid) : null;
+      const bossMerchant = (activeState.registeredMerchants || []).find(m =>
+        m && m.status !== 'deleted' && (String(m.ownerUserId || '') === effectiveOwnerId || String(m.posOwnerId || '') === effectiveOwnerId)
+      );
+      const effectiveInviteKostUid = (inviteStaffType === 'mitra' && targetRole !== 'owner')
+        ? `MITRA-${effectiveOwnerId}`
+        : (body.kostUid || actor?.kostUid || '');
+      const effectiveInviteKostName = (inviteStaffType === 'mitra' && targetRole !== 'owner')
+        ? (bossMerchant?.name || bossMerchant?.storeName || 'Kasir POS')
+        : (matchedKost?.kostName || body.kostName || 'KostKu');
+      const fallbackRoles = [inviteStaffType === 'mitra' ? 'Kasir Toko (Mitra POS)' : 'Penjaga Kost'];
       const inv = {
         id: 'INV-' + Date.now(),
         token,
-        ownerId: body.ownerId || '',
-        kostUid: body.kostUid || '',
-        kostName: body.kostName || 'KostKu',
+        ownerId: effectiveOwnerId || body.ownerId || '',
+        ownerName: actor?.name || 'Pemilik Kost',
+        kostUid: effectiveInviteKostUid,
+        kostName: effectiveInviteKostName,
         channel: body.channel || 'whatsapp',
         target: body.target || body.phone || body.email || '',
         suggestedName: body.name || '',
@@ -3897,17 +4575,35 @@ async function handleApi(request, url, env) {
         phone: body.phone || '',
         targetRole,
         accountRole: targetRole,
-        roles: Array.isArray(body.roles) && body.roles.length > 0 ? body.roles : ['Penjaga Kost'],
-        jobTitle: body.jobTitle || 'Penjaga Kost',
+        staffType: inviteStaffType,
+        roles: Array.isArray(body.roles) && body.roles.length > 0 ? body.roles : fallbackRoles,
+        jobTitle: body.jobTitle || fallbackRoles.join(', '),
         assignedStoreIds: Array.isArray(body.assignedStoreIds) && body.assignedStoreIds.length > 0 ? body.assignedStoreIds : ['all'],
         salary: Number(body.salary) || 0,
         status: 'pending',
-        inviteUrl: `${body.origin || url.origin}/invite-staff/${token}`
+        inviteUrl: `${body.origin || url.origin}/invite-staff/${token}`,
+        createdAt: new Date().toISOString()
       };
       activeState.staffInvites.unshift(inv);
       if (!activeState.isDemo) await saveStaffInviteToKv(env, inv);
       return new Response(JSON.stringify({ success: true, invite: inv, inviteUrl: inv.inviteUrl }), { status: 201, headers: corsHeaders });
     }
+  }
+
+  const singleInviteMatch = path.match(/^\/owner\/staff-invites\/([^/]+)$/);
+  if (singleInviteMatch && method === 'DELETE') {
+    const invId = decodeURIComponent(singleInviteMatch[1]);
+    activeState.staffInvites = activeState.staffInvites || [];
+    const idx = activeState.staffInvites.findIndex(i => String(i.id) === invId);
+    if (idx === -1) {
+      return new Response(JSON.stringify({ error: 'Undangan tidak ditemukan.' }), { status: 404, headers: corsHeaders });
+    }
+    const [removed] = activeState.staffInvites.splice(idx, 1);
+    if (!activeState.isDemo && env?.KOSTKU_KV && removed?.ownerId) {
+      const kvList = await getOwnerInvitesFromKv(env, removed.ownerId);
+      await kvPutJson(env, `owner:invites:${removed.ownerId}`, kvList.filter(i => String(i.id) !== invId));
+    }
+    return new Response(JSON.stringify({ success: true, message: `Undangan untuk ${removed?.target || ''} dibatalkan.` }), { headers: corsHeaders });
   }
 
   const acceptInviteMatch = path.match(/^\/staff-invites\/([^/]+)\/accept$/);
@@ -3937,6 +4633,12 @@ async function handleApi(request, url, env) {
       user = { id: 'usr-' + Date.now(), createdAt: new Date().toISOString() };
       activeState.edgeUsers.push(user);
     }
+    const effectiveOrgOwnerId = await resolveEdgeOrgOwnerId(inv.ownerId);
+    const acceptedRole = normalizeEdgeStaffRole(inv.targetRole || inv.accountRole, 'staff');
+    const acceptedStaffType = normalizeEdgeStaffType(inv.staffType, inv.roles, inv.jobTitle, inv.kostUid);
+    const bossMerchant = (activeState.registeredMerchants || []).find(m =>
+      m && m.status !== 'deleted' && (String(m.ownerUserId || '') === effectiveOrgOwnerId || String(m.posOwnerId || '') === effectiveOrgOwnerId)
+    );
     user.name = String(body.name || inv.suggestedName || user.name || 'Karyawan').trim();
     if (cleanEmail) user.email = cleanEmail;
     if (body.phone || inv.phone) user.phone = body.phone || inv.phone;
@@ -3944,27 +4646,37 @@ async function handleApi(request, url, env) {
       user.passwordSalt = randomHexEdge(8);
       user.passwordHash = await hashPasswordEdge(String(body.password).trim(), user.passwordSalt);
     }
-    user.role = inv.targetRole === 'admin' ? 'admin' : 'staff';
-    user.canDisburse = false;
-    user.ownerId = inv.ownerId;
-    user.kostUid = inv.kostUid;
+    user.role = acceptedRole;
+    user.staffType = acceptedStaffType;
+    user.canDisburse = acceptedRole === 'owner';
+    user.ownerId = effectiveOrgOwnerId || inv.ownerId;
+    user.isCoOwner = acceptedRole === 'owner' && String(user.id) !== String(user.ownerId);
+    user.kostUid = (acceptedStaffType === 'mitra' && acceptedRole !== 'owner') ? `MITRA-${user.ownerId}` : inv.kostUid;
+    if ((acceptedRole === 'owner' || acceptedStaffType === 'mitra') && bossMerchant && !user.merchantId) {
+      user.merchantId = bossMerchant.id;
+    }
     user.roles = inv.roles || ['Penjaga Kost'];
     user.jobTitle = inv.jobTitle || 'Penjaga Kost';
     user.assignedStoreIds = inv.assignedStoreIds || ['all'];
     inv.status = 'accepted';
     inv.acceptedUserId = user.id;
     inv.acceptedName = user.name;
+    if (acceptedRole === 'owner') {
+      await syncEdgeCoOwnerMembership(user.ownerId, user.id, true);
+    }
     if (!activeState.isDemo) {
       await Promise.all([
-        inv.ownerId ? saveOwnerStaffMemberToKv(env, inv.ownerId, user) : saveUserToKv(env, user),
+        user.ownerId ? saveOwnerStaffMemberToKv(env, user.ownerId, user) : saveUserToKv(env, user),
         saveStaffInviteToKv(env, inv)
       ]);
     }
     return new Response(JSON.stringify({
       success: true,
-      message: user.role === 'admin'
-        ? `Selamat bergabung ${user.name}! Akun Admin Anda resmi aktif (akses Owner tanpa izin tarik dana).`
-        : `Selamat bergabung ${user.name}! Akun karyawan Anda resmi aktif.`,
+      message: user.role === 'owner'
+        ? `Selamat bergabung ${user.name}! Akun Owner Anda resmi aktif dengan hak akses penuh.`
+        : (user.role === 'admin'
+            ? `Selamat bergabung ${user.name}! Akun Admin Anda resmi aktif (akses Owner tanpa izin tarik dana).`
+            : `Selamat bergabung ${user.name}! Akun karyawan Anda resmi aktif.`),
       user: stripSensitiveUser(user),
       kostName: inv.kostName || 'KostKu',
       staffRole: user.jobTitle

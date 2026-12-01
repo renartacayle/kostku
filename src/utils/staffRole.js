@@ -24,11 +24,26 @@ export function isPrimaryOwnerRole(role) {
 }
 
 export function canDisburseMoney(userOrRole) {
+  if (typeof userOrRole === 'object' && userOrRole && userOrRole.canDisburse === false) {
+    const objRole = normalizeRole(userOrRole?.role);
+    if (objRole === 'admin' || objRole === 'staff' || objRole === 'karyawan' || objRole === 'pegawai') {
+      return false;
+    }
+  }
   const role = typeof userOrRole === 'string'
     ? normalizeRole(userOrRole)
     : normalizeRole(userOrRole?.role);
   if (role === 'admin') return false;
   return role === 'owner' || role === 'mitra' || role === 'master' || role === 'merchant' || role === 'bisnis';
+}
+
+export function resolveEffectiveOwnerId(user) {
+  if (!user) return '';
+  const role = normalizeRole(user.role);
+  if (['admin', 'staff', 'karyawan', 'pegawai', 'owner', 'mitra', 'master'].includes(role) && user.ownerId) {
+    return String(user.ownerId);
+  }
+  return String(user.id || user.uid || '');
 }
 
 export function isMitraRole(role) {
@@ -67,6 +82,10 @@ export function isMitraStaff(user) {
 export function getStaffDefaultPath(user) {
   if (!user) return '/';
   if (isMitraRole(user.role) || isMitraStaff(user)) {
+    return '/kasir';
+  }
+  const kostUid = String(user.kostUid || '').trim();
+  if (isOwnerRole(user.role) && (user.staffType === 'mitra' || kostUid.startsWith('MITRA-') || (!kostUid && user.merchantId))) {
     return '/kasir';
   }
   return '/dashboard';

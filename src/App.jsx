@@ -315,6 +315,8 @@ function App() {
         const dbUser = res?.user || (res?.id ? res : null);
         if (dbUser && dbUser.role && isMounted) {
           const merged = normalizeDefaultRole({ ...stored, ...dbUser });
+          if (dbUser.ownerId === null) merged.ownerId = null;
+          if (dbUser.isCoOwner === false) merged.isCoOwner = false;
           setUser(merged);
           localStorage.setItem('kostUser', JSON.stringify(merged));
           if (res.kostName) {
@@ -573,7 +575,7 @@ function App() {
             path="/karyawan" 
             element={activeUser ? (
               <MainLayout user={activeUser} onLogout={handleLogout} onSwitchKost={handleSwitchKost}>
-                {['owner', 'mitra', 'master', 'admin'].includes(activeUser.role) ? (
+                {['owner', 'mitra', 'master', 'admin'].includes(String(activeUser.role || '').toLowerCase()) ? (
                   <Karyawan user={activeUser} />
                 ) : (
                   <Navigate to="/dashboard" replace />

@@ -63,7 +63,7 @@ const AVAILABLE_ROLES = [
   { id: 'Resepsionis / Tour Kamar', label: 'Resepsionis / Tour Calon Penghuni', category: 'kost', desc: 'Melayani survei calon penghuni & check-in', color: '#3b82f6' }
 ];
 
-export default function StaffManagementCard({ user, selectedStaffId, onSelectStaff }) {
+export default function StaffManagementCard({ user, selectedStaffId, onSelectStaff, defaultStaffType = null }) {
   const { theme } = useTheme();
   const isLight = theme === 'light';
 
@@ -80,7 +80,8 @@ export default function StaffManagementCard({ user, selectedStaffId, onSelectSta
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
   const [copiedId, setCopiedId] = useState(null);
-  const isMitraContext = Boolean(user?.role === 'mitra' || user?.isMitra || user?.merchantId);
+  const isMitraContext = Boolean(defaultStaffType === 'mitra' || user?.role === 'mitra' || user?.isMitra || (user?.merchantId && !user?.kostUid));
+  const [staffDivisionFilter, setStaffDivisionFilter] = useState('all'); // 'all' | 'mitra' | 'kost' | 'managers'
   const prioritizedRoles = [...AVAILABLE_ROLES].sort((a, b) => {
     if (isMitraContext) {
       if (a.category === 'pos' && b.category !== 'pos') return -1;
@@ -110,9 +111,12 @@ export default function StaffManagementCard({ user, selectedStaffId, onSelectSta
     salary: '',
     kostUid: user?.kostUid || ''
   });
+  const [formStaffType, setFormStaffType] = useState(defaultStaffType === 'mitra' || user?.role === 'mitra' ? 'mitra' : 'kost'); // 'mitra' | 'kost'
   const [formRoleMode, setFormRoleMode] = useState('single'); // 'single' | 'multiple'
-  const [formAccountRole, setFormAccountRole] = useState('staff'); // 'staff' | 'admin'
-  const [formSelectedRoles, setFormSelectedRoles] = useState(['Penjaga Kost']);
+  const [formAccountRole, setFormAccountRole] = useState('staff'); // 'staff' | 'admin' | 'owner'
+  const [formSelectedRoles, setFormSelectedRoles] = useState(
+    (defaultStaffType === 'mitra' || user?.role === 'mitra') ? ['Kasir Toko (Mitra POS)'] : ['Penjaga Kost']
+  );
   const [formAssignedStoreIds, setFormAssignedStoreIds] = useState(['all']);
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
@@ -125,6 +129,9 @@ export default function StaffManagementCard({ user, selectedStaffId, onSelectSta
 
   // Edit Role & Branch Modal State
   const [roleModalStaff, setRoleModalStaff] = useState(null);
+  const [editStaffType, setEditStaffType] = useState('kost'); // 'mitra' | 'kost'
+  const [editAccountRole, setEditAccountRole] = useState('staff'); // 'staff' | 'admin' | 'owner'
+  const [editKostUid, setEditKostUid] = useState('');
   const [editRoleMode, setEditRoleMode] = useState('single');
   const [editSelectedRoles, setEditSelectedRoles] = useState([]);
   const [editAssignedStoreIds, setEditAssignedStoreIds] = useState(['all']);
@@ -136,10 +143,25 @@ export default function StaffManagementCard({ user, selectedStaffId, onSelectSta
   const [deletingStaff, setDeletingStaff] = useState(false);
   const [promotingStaffId, setPromotingStaffId] = useState(null);
 
-  const canManageAdminRoles = ['owner', 'mitra', 'master', 'admin'].includes(String(user?.role || '').toLowerCase());
-  const effectiveOwnerId = (String(user?.role || '').toLowerCase() === 'admin' && user?.ownerId)
+  const userRoleLower = String(user?.role || '').toLowerCase();
+  const isPrimaryOrCoOwner = isPrimaryOwnerRole(userRoleLower);
+  const canManageAdminRoles = ['owner', 'mitra', 'master', 'admin'].includes(userRoleLower);
+  const effectiveOwnerId = (['admin', 'owner', 'mitra', 'master'].includes(userRoleLower) && user?.ownerId)
     ? user.ownerId
     : user?.id;
+
+  const inferMemberStaffType = (member) => {
+    if (!member) return 'kost';
+    if (member.staffType === 'mitra') return 'mitra';
+    if (member.staffType === 'kost') return 'kost';
+    if (String(member.kostUid || '').startsWith('MITRA-')) return 'mitra';
+    const text = `${Array.isArray(member.roles) ? member.roles.join(', ') : ''} ${member.jobTitle || ''}`.trim();
+    const hasPos = /\b(kasir|toko|warung|mitra|dapur|kitchen|kds|barista|waiter|pelayan|pos|kantin|cafe|kedai|chef|koki|laundry)\b/i.test(text);
+    const hasKost = /\b(penjaga\s*kost|kebersihan|housekeeping|teknisi|satpam|keamanan|resepsionis|kamar|kost)\b/i.test(text);
+    if (hasPos && !hasKost) return 'mitra';
+    if (!member.kostUid && member.merchantId) return 'mitra';
+    return 'kost';
+  };
 
   const loadStaffAndKosts = async () => {
     if (!user?.id) return;
@@ -179,11 +201,38 @@ export default function StaffManagementCard({ user, selectedStaffId, onSelectSta
     loadStaffAndKosts();
   }, [user?.id, user?.kostUid]);
 
-  const defaultStaffRoles = (user?.role === 'mitra' || (ownedKosts.length === 0 && posStores.length > 0))
-    ? ['Kasir Toko (Mitra POS)']
-    : ['Penjaga Kost'];
+  const preferredDivision = (defaultStaffType === 'mitra' || user?.role === 'mitra' || (ownedKosts.length === 0 && posStores.length > 0))
+    ? 'mitra'
+    : 'kost';
+
+  const getDefaultRolesForType = (sType) => (
+    sType === 'mitra' ? ['Kasir Toko (Mitra POS)'] : ['Penjaga Kost']
+  );
+
+  const handleSwitchFormStaffType = (nextType) => {
+    setFormStaffType(nextType);
+    const allowedIds = AVAILABLE_ROLES
+      .filter(r => r.category === (nextType === 'mitra' ? 'pos' : 'kost'))
+      .map(r => r.id);
+    setFormSelectedRoles(prev => {
+      const kept = prev.filter(id => allowedIds.includes(id));
+      return kept.length > 0 ? kept : getDefaultRolesForType(nextType);
+    });
+  };
+
+  const handleSwitchEditStaffType = (nextType) => {
+    setEditStaffType(nextType);
+    const allowedIds = AVAILABLE_ROLES
+      .filter(r => r.category === (nextType === 'mitra' ? 'pos' : 'kost'))
+      .map(r => r.id);
+    setEditSelectedRoles(prev => {
+      const kept = prev.filter(id => allowedIds.includes(id));
+      return kept.length > 0 ? kept : getDefaultRolesForType(nextType);
+    });
+  };
 
   const resetFormFields = () => {
+    const initialDiv = preferredDivision;
     setFormData({
       name: '',
       email: '',
@@ -192,7 +241,8 @@ export default function StaffManagementCard({ user, selectedStaffId, onSelectSta
       salary: '',
       kostUid: ownedKosts[0]?.uid || user?.kostUid || ''
     });
-    setFormSelectedRoles(defaultStaffRoles);
+    setFormStaffType(initialDiv);
+    setFormSelectedRoles(getDefaultRolesForType(initialDiv));
     setFormAssignedStoreIds(['all']);
     setFormAccountRole('staff');
     setFormRoleMode('single');
@@ -211,7 +261,9 @@ export default function StaffManagementCard({ user, selectedStaffId, onSelectSta
     e.preventDefault();
     setErrorMsg('');
 
-    const effectiveKostUid = formData.kostUid || ownedKosts[0]?.uid || user?.kostUid || '';
+    const effectiveKostUid = (formStaffType === 'mitra' && formAccountRole !== 'owner')
+      ? `MITRA-${effectiveOwnerId || user.id}`
+      : (formData.kostUid || ownedKosts[0]?.uid || user?.kostUid || '');
     if (formSelectedRoles.length === 0) {
       setErrorMsg('Pilih minimal 1 role penugasan karyawan.');
       return;
@@ -235,6 +287,7 @@ export default function StaffManagementCard({ user, selectedStaffId, onSelectSta
       setSubmitting(true);
       try {
         const res = await apiCreateStaffInvite({
+          actorId: user?.id,
           ownerId: effectiveOwnerId || user.id,
           kostUid: effectiveKostUid,
           channel: inviteChannel,
@@ -245,6 +298,7 @@ export default function StaffManagementCard({ user, selectedStaffId, onSelectSta
           salary: formData.salary,
           accountRole: formAccountRole,
           targetRole: formAccountRole,
+          staffType: formStaffType,
           roles: formSelectedRoles,
           jobTitle: formSelectedRoles.join(', '),
           assignedStoreIds: formAssignedStoreIds
@@ -272,7 +326,7 @@ export default function StaffManagementCard({ user, selectedStaffId, onSelectSta
       setErrorMsg('Isi minimal alamat Gmail atau nomor WhatsApp aktif karyawan.');
       return;
     }
-    if (!effectiveKostUid && posStores.length === 0) {
+    if (formStaffType === 'kost' && !effectiveKostUid && posStores.length === 0) {
       setErrorMsg('Pilih cabang penempatan karyawan terlebih dahulu.');
       return;
     }
@@ -282,10 +336,12 @@ export default function StaffManagementCard({ user, selectedStaffId, onSelectSta
       const effectivePassword = formData.password && formData.password.trim() ? formData.password.trim() : 'kostku123';
       const res = await apiCreateStaff({
         ...formData,
+        actorId: user?.id,
         kostUid: effectiveKostUid,
         password: effectivePassword,
         accountRole: formAccountRole,
         targetRole: formAccountRole,
+        staffType: formStaffType,
         roles: formSelectedRoles,
         jobTitle: formSelectedRoles.join(', '),
         assignedStoreIds: formAssignedStoreIds,
@@ -297,9 +353,15 @@ export default function StaffManagementCard({ user, selectedStaffId, onSelectSta
       }
       setShowModal(false);
       resetFormFields();
-      setActionMsg(formAccountRole === 'admin'
-        ? 'Akun Admin berhasil dibuat (akses setara Owner tanpa izin tarik dana).'
-        : 'Akun login staf berhasil dibuat!');
+      setActionMsg(
+        res?.message || (
+          formAccountRole === 'owner'
+            ? 'Akun Owner berhasil dibuat dengan hak akses penuh setara Owner!'
+            : (formAccountRole === 'admin'
+                ? 'Akun Admin berhasil dibuat (akses setara Owner tanpa izin tarik dana).'
+                : `Akun ${formStaffType === 'mitra' ? 'Karyawan Kasir POS' : 'Karyawan Kost'} berhasil dibuat!`)
+        )
+      );
       setTimeout(() => setActionMsg(null), 4000);
       loadStaffAndKosts();
     } catch (err) {
@@ -332,9 +394,9 @@ export default function StaffManagementCard({ user, selectedStaffId, onSelectSta
     if (!deleteConfirmStaff) return;
     setDeletingStaff(true);
     try {
-      await apiDeleteStaff(deleteConfirmStaff.id);
+      await apiDeleteStaff(deleteConfirmStaff.id, user?.id);
       setStaffList(prev => prev.filter(s => s.id !== deleteConfirmStaff.id));
-      setActionMsg(`Akun staf ${deleteConfirmStaff.name} berhasil dihapus.`);
+      setActionMsg(`Akun ${deleteConfirmStaff.name} berhasil dihapus.`);
       setTimeout(() => setActionMsg(null), 4000);
       setDeleteConfirmStaff(null);
     } catch (err) {
@@ -370,9 +432,18 @@ export default function StaffManagementCard({ user, selectedStaffId, onSelectSta
   const handleOpenEditRoles = (staff) => {
     setRoleModalStaff(staff);
     setEditRoleError('');
+    const detectedType = inferMemberStaffType(staff);
+    setEditStaffType(detectedType);
+    const staffSysRole = String(staff.role || '').toLowerCase();
+    setEditAccountRole(staffSysRole === 'owner' ? 'owner' : (staffSysRole === 'admin' ? 'admin' : 'staff'));
+    setEditKostUid(
+      staff.kostUid && !String(staff.kostUid).startsWith('MITRA-')
+        ? staff.kostUid
+        : (ownedKosts[0]?.uid || '')
+    );
     const existingRoles = Array.isArray(staff.roles) && staff.roles.length > 0
       ? staff.roles
-      : (staff.jobTitle ? staff.jobTitle.split(',').map(r => r.trim()).filter(Boolean) : ['Penjaga Kost']);
+      : (staff.jobTitle ? staff.jobTitle.split(',').map(r => r.trim()).filter(Boolean) : getDefaultRolesForType(detectedType));
     setEditSelectedRoles(existingRoles);
     setEditAssignedStoreIds(
       Array.isArray(staff.assignedStoreIds) && staff.assignedStoreIds.length > 0 ? staff.assignedStoreIds : ['all']
@@ -389,40 +460,50 @@ export default function StaffManagementCard({ user, selectedStaffId, onSelectSta
     setSavingRoles(true);
     setEditRoleError('');
     try {
+      const currentRole = String(roleModalStaff.role || '').toLowerCase();
+      if (editAccountRole !== currentRole) {
+        await apiUpdateStaffAccessRole(roleModalStaff.id, editAccountRole, user?.id);
+      }
       await apiUpdateStaff(roleModalStaff.id, {
+        actorId: user?.id,
+        staffType: editStaffType,
+        kostUid: (editStaffType === 'mitra' && editAccountRole !== 'owner') ? `MITRA-${effectiveOwnerId || user?.id}` : (editKostUid || roleModalStaff.kostUid),
         roles: editSelectedRoles,
         jobTitle: editSelectedRoles.join(', '),
         assignedStoreIds: editAssignedStoreIds
       });
       setRoleModalStaff(null);
-      setActionMsg(`Penugasan role & cabang untuk ${roleModalStaff.name} berhasil diperbarui.`);
+      setActionMsg(`Penugasan role, divisi, & cabang untuk ${roleModalStaff.name} berhasil diperbarui.`);
       loadStaffAndKosts();
       setTimeout(() => setActionMsg(null), 4000);
     } catch (err) {
-      setEditRoleError('Gagal memperbarui role: ' + (err.message || 'Terjadi kesalahan'));
+      setEditRoleError(err?.message || 'Gagal memperbarui role & level akses.');
     } finally {
       setSavingRoles(false);
     }
   };
 
-  const handleToggleAdminRole = async (staff) => {
+  const handleSetStaffAccessRole = async (staff, nextRole) => {
     if (!canManageAdminRoles || !staff?.id || promotingStaffId) return;
-    const isCurrentlyAdmin = String(staff.role || '').toLowerCase() === 'admin';
-    const nextRole = isCurrentlyAdmin ? 'staff' : 'admin';
+    if (nextRole === 'owner' && !isPrimaryOrCoOwner) return;
     setPromotingStaffId(staff.id);
     setActionError(null);
     setActionMsg(null);
     try {
       const res = await apiUpdateStaffAccessRole(staff.id, nextRole, user?.id);
-      setStaffList(prev => prev.map(s => (String(s.id) === String(staff.id) ? { ...s, role: nextRole } : s)));
+      setStaffList(prev => prev.map(s => (String(s.id) === String(staff.id) ? { ...s, role: nextRole, canDisburse: nextRole === 'owner' } : s)));
       setActionMsg(
-        res?.message || (nextRole === 'admin'
-          ? `${staff.name} berhasil dinaikkan menjadi Admin!`
-          : `${staff.name} diturunkan kembali menjadi Karyawan.`)
+        res?.message || (
+          nextRole === 'owner'
+            ? `${staff.name} resmi dijadikan Owner dengan hak akses penuh!`
+            : (nextRole === 'admin'
+                ? `${staff.name} berhasil dinaikkan menjadi Admin!`
+                : `${staff.name} diturunkan kembali menjadi Karyawan.`)
+        )
       );
       setTimeout(() => setActionMsg(null), 4500);
     } catch (err) {
-      setActionError(err?.message || 'Gagal mengubah level Admin/Karyawan.');
+      setActionError(err?.message || 'Gagal mengubah level akses.');
     } finally {
       setPromotingStaffId(null);
     }
@@ -833,263 +914,348 @@ export default function StaffManagementCard({ user, selectedStaffId, onSelectSta
             Klik tombol <strong>"+ Tambah Karyawan Baru"</strong> untuk mendaftarkan staf dan menentukan peran kerja mereka.
           </span>
         </div>
-      ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-          {staffList.map(staff => {
-            const rolesArr = Array.isArray(staff.roles) && staff.roles.length > 0
-              ? staff.roles
-              : (staff.jobTitle ? staff.jobTitle.split(',').map(r => r.trim()).filter(Boolean) : ['Penjaga Kost']);
-            const isMultiRole = rolesArr.length > 1;
-            const isSelected = selectedStaffId && String(selectedStaffId) === String(staff.id);
+      ) : (() => {
+        const kasirCount = staffList.filter(s => inferMemberStaffType(s) === 'mitra').length;
+        const kostCount = staffList.filter(s => inferMemberStaffType(s) === 'kost').length;
+        const managerCount = staffList.filter(s => ['owner', 'admin', 'mitra', 'master'].includes(String(s.role || '').toLowerCase())).length;
+        const filteredStaff = staffList.filter(s => {
+          if (staffDivisionFilter === 'mitra') return inferMemberStaffType(s) === 'mitra';
+          if (staffDivisionFilter === 'kost') return inferMemberStaffType(s) === 'kost';
+          if (staffDivisionFilter === 'managers') return ['owner', 'admin', 'mitra', 'master'].includes(String(s.role || '').toLowerCase());
+          return true;
+        });
 
-            return (
-              <div
-                key={staff.id}
-                style={{
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  flexWrap: 'wrap',
-                  gap: '12px',
-                  padding: '1.1rem',
-                  borderRadius: '14px',
-                  background: isSelected ? 'rgba(59, 130, 246, 0.08)' : 'rgba(255, 255, 255, 0.03)',
-                  border: isSelected ? '1.5px solid #3b82f6' : '1px solid var(--border-color)',
-                  boxShadow: isSelected ? '0 0 16px rgba(59, 130, 246, 0.25)' : 'none',
-                  transition: 'all 0.2s',
-                  cursor: onSelectStaff ? 'pointer' : 'default'
-                }}
-              >
-                {/* Staff Info & Role Pills */}
-                <div 
-                  onClick={() => onSelectStaff && onSelectStaff(staff)}
-                  style={{ display: 'flex', alignItems: 'flex-start', gap: '12px', minWidth: '240px', flex: 1 }}
+        return (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+            {/* Division & Level Filter Tabs */}
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+              {[
+                { key: 'all', label: `Semua (${staffList.length})`, color: '#3b82f6' },
+                { key: 'mitra', label: `🏪 Kasir POS (${kasirCount})`, color: '#2563eb' },
+                { key: 'kost', label: `🏠 Kost (${kostCount})`, color: '#10b981' },
+                { key: 'managers', label: `👑 Owner & Admin (${managerCount})`, color: '#f59e0b' }
+              ].map(tab => {
+                const active = staffDivisionFilter === tab.key;
+                return (
+                  <button
+                    key={tab.key}
+                    type="button"
+                    data-testid={`staff-filter-${tab.key}`}
+                    onClick={() => setStaffDivisionFilter(tab.key)}
+                    style={{
+                      padding: '6px 12px',
+                      borderRadius: '999px',
+                      fontSize: '0.75rem',
+                      fontWeight: active ? 800 : 600,
+                      border: active ? `1.5px solid ${tab.color}` : '1px solid var(--border-color)',
+                      background: active ? `${tab.color}20` : 'transparent',
+                      color: active ? (isLight ? tab.color : '#f8fafc') : 'var(--text-secondary)',
+                      cursor: 'pointer'
+                    }}
+                  >
+                    {tab.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            {filteredStaff.length === 0 ? (
+              <div style={{
+                textAlign: 'center',
+                padding: '1.5rem',
+                borderRadius: '12px',
+                border: '1px dashed var(--border-color)',
+                color: 'var(--text-secondary)',
+                fontSize: '0.84rem'
+              }}>
+                Belum ada anggota pada kategori ini.
+              </div>
+            ) : filteredStaff.map(staff => {
+              const rolesArr = Array.isArray(staff.roles) && staff.roles.length > 0
+                ? staff.roles
+                : (staff.jobTitle ? staff.jobTitle.split(',').map(r => r.trim()).filter(Boolean) : ['Penjaga Kost']);
+              const isMultiRole = rolesArr.length > 1;
+              const isSelected = selectedStaffId && String(selectedStaffId) === String(staff.id);
+              const memberStaffType = inferMemberStaffType(staff);
+              const staffRoleLower = String(staff.role || '').toLowerCase();
+              const isCoOwnerCard = ['owner', 'mitra', 'master'].includes(staffRoleLower);
+              const isAdminCard = staffRoleLower === 'admin';
+              const canEditThisMember = isPrimaryOrCoOwner || !isCoOwnerCard;
+
+              return (
+                <div
+                  key={staff.id}
+                  data-testid={`staff-card-${staff.id}`}
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    flexWrap: 'wrap',
+                    gap: '12px',
+                    padding: '1.1rem',
+                    borderRadius: '14px',
+                    background: isSelected ? 'rgba(59, 130, 246, 0.08)' : 'rgba(255, 255, 255, 0.03)',
+                    border: isSelected
+                      ? '1.5px solid #3b82f6'
+                      : (isCoOwnerCard ? '1px solid rgba(168, 85, 247, 0.45)' : '1px solid var(--border-color)'),
+                    boxShadow: isSelected ? '0 0 16px rgba(59, 130, 246, 0.25)' : 'none',
+                    transition: 'all 0.2s',
+                    cursor: onSelectStaff ? 'pointer' : 'default'
+                  }}
                 >
-                  {staff.picture ? (
-                    <img 
-                      src={staff.picture} 
-                      alt={staff.name || 'Staff'} 
-                      style={{
+                  {/* Staff Info & Role Pills */}
+                  <div
+                    onClick={() => onSelectStaff && onSelectStaff(staff)}
+                    style={{ display: 'flex', alignItems: 'flex-start', gap: '12px', minWidth: '240px', flex: 1 }}
+                  >
+                    {staff.picture ? (
+                      <img
+                        src={staff.picture}
+                        alt={staff.name || 'Staff'}
+                        style={{
+                          width: '44px',
+                          height: '44px',
+                          borderRadius: '12px',
+                          objectFit: 'cover',
+                          border: isSelected ? '2px solid #3b82f6' : '1.5px solid var(--border-color)',
+                          flexShrink: 0,
+                          boxShadow: isSelected ? '0 4px 12px rgba(59, 130, 246, 0.4)' : 'none'
+                        }}
+                      />
+                    ) : (
+                      <div style={{
                         width: '44px',
                         height: '44px',
                         borderRadius: '12px',
-                        objectFit: 'cover',
-                        border: isSelected ? '2px solid #3b82f6' : '1.5px solid var(--border-color)',
+                        background: isCoOwnerCard
+                          ? 'linear-gradient(135deg, #8b5cf6 0%, #6366f1 100%)'
+                          : (isSelected ? 'linear-gradient(135deg, #3b82f6 0%, #2563eb 100%)' : 'linear-gradient(135deg, #10b981 0%, #3b82f6 100%)'),
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        fontWeight: 800,
+                        color: 'white',
+                        fontSize: '1.1rem',
                         flexShrink: 0,
                         boxShadow: isSelected ? '0 4px 12px rgba(59, 130, 246, 0.4)' : 'none'
-                      }}
-                    />
-                  ) : (
-                    <div style={{
-                      width: '44px',
-                      height: '44px',
-                      borderRadius: '12px',
-                      background: isSelected ? 'linear-gradient(135deg, #3b82f6 0%, #2563eb 100%)' : 'linear-gradient(135deg, #10b981 0%, #3b82f6 100%)',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      fontWeight: 800,
-                      color: 'white',
-                      fontSize: '1.1rem',
-                      flexShrink: 0,
-                      boxShadow: isSelected ? '0 4px 12px rgba(59, 130, 246, 0.4)' : 'none'
-                    }}>
-                      {staff.name ? staff.name.charAt(0).toUpperCase() : 'S'}
-                    </div>
-                  )}
-
-                  <div style={{ minWidth: 0, flex: 1 }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
-                      <strong style={{ fontSize: '1rem', color: 'var(--text-primary)' }}>{staff.name}</strong>
-                      <span
-                        data-testid={`staff-level-badge-${staff.id}`}
-                        style={{
-                          fontSize: '0.68rem',
-                          padding: '2px 8px',
-                          borderRadius: '999px',
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: '4px',
-                          background: staff.role === 'admin'
-                            ? 'rgba(245, 158, 11, 0.2)'
-                            : 'rgba(16, 185, 129, 0.16)',
-                          color: staff.role === 'admin'
-                            ? (isLight ? '#b45309' : '#fbbf24')
-                            : (isLight ? '#047857' : '#6ee7b7'),
-                          border: staff.role === 'admin'
-                            ? '1px solid rgba(245, 158, 11, 0.45)'
-                            : '1px solid rgba(16, 185, 129, 0.35)',
-                          fontWeight: 800
-                        }}
-                      >
-                        {staff.role === 'admin' ? <><Crown size={11} /> Admin &bull; Tanpa Tarik Dana</> : 'Karyawan'}
-                      </span>
-                      <span style={{
-                        fontSize: '0.68rem',
-                        padding: '2px 7px',
-                        borderRadius: '4px',
-                        background: 'rgba(16, 185, 129, 0.2)',
-                        color: '#6ee7b7',
-                        fontWeight: 700
                       }}>
-                        Login Aktif
-                      </span>
-                      {isSelected && (
-                        <span style={{
-                          fontSize: '0.68rem',
-                          padding: '2px 7px',
-                          borderRadius: '4px',
-                          background: 'rgba(59, 130, 246, 0.25)',
-                          color: '#93c5fd',
-                          fontWeight: 700,
-                          border: '1px solid #3b82f6'
-                        }}>
-                          Kalender Aktif
-                        </span>
-                      )}
-                      {staff.avgRating && (
-                        <span style={{
-                          fontSize: '0.68rem',
-                          padding: '2px 7px',
-                          borderRadius: '4px',
-                          background: 'rgba(245, 158, 11, 0.2)',
-                          color: '#fbbf24',
-                          fontWeight: 700,
-                          border: '1px solid rgba(245, 158, 11, 0.35)'
-                        }}>
-                          {staff.avgRating} ({staff.totalReviews || 0})
-                        </span>
-                      )}
-                      {isMultiRole && (
-                        <span style={{
-                          fontSize: '0.68rem',
-                          padding: '2px 7px',
-                          borderRadius: '4px',
-                          background: 'rgba(139, 92, 246, 0.2)',
-                          color: '#c4b5fd',
-                          fontWeight: 700,
-                          border: '1px solid rgba(139, 92, 246, 0.3)'
-                        }}>
-                          Multiple Roles ({rolesArr.length})
-                        </span>
-                      )}
-                    </div>
-
-                    {/* Roles Badges */}
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginTop: '6px', flexWrap: 'wrap' }}>
-                      {rolesArr.map((r, i) => {
-                        const matched = AVAILABLE_ROLES.find(ar => ar.id === r);
-                        return (
-                          <span 
-                            key={i}
-                            style={{
-                              fontSize: '0.74rem',
-                              padding: '2px 8px',
-                              borderRadius: '6px',
-                              background: matched ? `${matched.color}20` : 'rgba(59, 130, 246, 0.15)',
-                              color: matched ? matched.color : '#93c5fd',
-                              fontWeight: 600,
-                              border: matched ? `1px solid ${matched.color}50` : '1px solid rgba(59, 130, 246, 0.3)'
-                            }}
-                          >
-                            {r}
-                          </span>
-                        );
-                      })}
-                    </div>
-
-                    <div style={{ fontSize: '0.78rem', color: '#94a3b8', marginTop: '4px', display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
-                      <span>Cabang Kost: <strong style={{ color: 'var(--text-primary)' }}>{staff.kostName}</strong></span>
-                      <span>·</span>
-                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', flexWrap: 'wrap' }}>
-                        <Store size={12} color="#10b981" />
-                        {resolveAssignedStoreLabels(staff.assignedStoreIds, staff.assignedStoreNames).map((stName, idx) => (
-                          <span
-                            key={idx}
-                            data-testid="staff-assigned-store-badge"
-                            style={{
-                              fontSize: '0.7rem',
-                              padding: '1px 7px',
-                              borderRadius: '5px',
-                              background: 'rgba(16, 185, 129, 0.14)',
-                              color: isLight ? '#047857' : '#6ee7b7',
-                              border: '1px solid rgba(16, 185, 129, 0.28)',
-                              fontWeight: 700
-                            }}
-                          >
-                            {stName}
-                          </span>
-                        ))}
-                      </span>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Contact info & salary */}
-                <div style={{ display: 'flex', alignItems: 'center', gap: '16px', flexWrap: 'wrap' }}>
-                  <div style={{ fontSize: '0.78rem', color: modalSubText, lineHeight: 1.5, display: 'flex', flexDirection: 'column', gap: '3px' }}>
-                    {staff.email && (
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
-                        <span style={{
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: '3px',
-                          background: 'rgba(239, 68, 68, 0.14)',
-                          color: isLight ? '#dc2626' : '#f87171',
-                          border: '1px solid rgba(239, 68, 68, 0.25)',
-                          padding: '1px 6px',
-                          borderRadius: '4px',
-                          fontSize: '0.68rem',
-                          fontWeight: 700
-                        }}>
-                          <Mail size={10} /> Gmail
-                        </span>
-                        <span style={{ color: 'var(--text-primary)', fontWeight: 600 }}>{staff.email}</span>
+                        {staff.name ? staff.name.charAt(0).toUpperCase() : 'S'}
                       </div>
                     )}
-                    {staff.phone && (
+
+                    <div style={{ minWidth: 0, flex: 1 }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                        <strong style={{ fontSize: '1rem', color: 'var(--text-primary)' }}>{staff.name}</strong>
+                        <span
+                          data-testid={`staff-level-badge-${staff.id}`}
+                          style={{
+                            fontSize: '0.68rem',
+                            padding: '2px 8px',
+                            borderRadius: '999px',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '4px',
+                            background: isCoOwnerCard
+                              ? 'rgba(139, 92, 246, 0.22)'
+                              : (isAdminCard ? 'rgba(245, 158, 11, 0.2)' : 'rgba(16, 185, 129, 0.16)'),
+                            color: isCoOwnerCard
+                              ? (isLight ? '#6d28d9' : '#d8b4fe')
+                              : (isAdminCard ? (isLight ? '#b45309' : '#fbbf24') : (isLight ? '#047857' : '#6ee7b7')),
+                            border: isCoOwnerCard
+                              ? '1px solid rgba(139, 92, 246, 0.48)'
+                              : (isAdminCard ? '1px solid rgba(245, 158, 11, 0.45)' : '1px solid rgba(16, 185, 129, 0.35)'),
+                            fontWeight: 800
+                          }}
+                        >
+                          {isCoOwnerCard ? (
+                            <><Crown size={11} /> Owner &bull; Akses Penuh</>
+                          ) : isAdminCard ? (
+                            <><ShieldCheck size={11} /> Admin &bull; Tanpa Tarik Dana</>
+                          ) : 'Karyawan'}
+                        </span>
+                        <span
+                          data-testid={`staff-division-badge-${staff.id}`}
+                          style={{
+                            fontSize: '0.68rem',
+                            padding: '2px 8px',
+                            borderRadius: '999px',
+                            background: memberStaffType === 'mitra' ? 'rgba(37, 99, 235, 0.16)' : 'rgba(16, 185, 129, 0.14)',
+                            color: memberStaffType === 'mitra' ? (isLight ? '#1d4ed8' : '#93c5fd') : (isLight ? '#047857' : '#6ee7b7'),
+                            border: memberStaffType === 'mitra' ? '1px solid rgba(37, 99, 235, 0.35)' : '1px solid rgba(16, 185, 129, 0.3)',
+                            fontWeight: 700
+                          }}
+                        >
+                          {memberStaffType === 'mitra' ? '🏪 Kasir POS' : '🏠 Kost'}
+                        </span>
                         <span style={{
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: '3px',
-                          background: 'rgba(16, 185, 129, 0.14)',
-                          color: isLight ? '#059669' : '#4ade80',
-                          border: '1px solid rgba(16, 185, 129, 0.28)',
-                          padding: '1px 6px',
-                          borderRadius: '4px',
                           fontSize: '0.68rem',
+                          padding: '2px 7px',
+                          borderRadius: '4px',
+                          background: 'rgba(16, 185, 129, 0.2)',
+                          color: '#6ee7b7',
                           fontWeight: 700
                         }}>
-                          <MessageCircle size={10} /> WA
+                          Login Aktif
                         </span>
-                        <span style={{ color: 'var(--text-primary)', fontWeight: 600 }}>{staff.phone}</span>
+                        {isSelected && (
+                          <span style={{
+                            fontSize: '0.68rem',
+                            padding: '2px 7px',
+                            borderRadius: '4px',
+                            background: 'rgba(59, 130, 246, 0.25)',
+                            color: '#93c5fd',
+                            fontWeight: 700,
+                            border: '1px solid #3b82f6'
+                          }}>
+                            Kalender Aktif
+                          </span>
+                        )}
+                        {staff.avgRating && (
+                          <span style={{
+                            fontSize: '0.68rem',
+                            padding: '2px 7px',
+                            borderRadius: '4px',
+                            background: 'rgba(245, 158, 11, 0.2)',
+                            color: '#fbbf24',
+                            fontWeight: 700,
+                            border: '1px solid rgba(245, 158, 11, 0.35)'
+                          }}>
+                            {staff.avgRating} ({staff.totalReviews || 0})
+                          </span>
+                        )}
+                        {isMultiRole && (
+                          <span style={{
+                            fontSize: '0.68rem',
+                            padding: '2px 7px',
+                            borderRadius: '4px',
+                            background: 'rgba(139, 92, 246, 0.2)',
+                            color: '#c4b5fd',
+                            fontWeight: 700,
+                            border: '1px solid rgba(139, 92, 246, 0.3)'
+                          }}>
+                            Multiple Roles ({rolesArr.length})
+                          </span>
+                        )}
+                      </div>
+
+                      {/* Roles Badges */}
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginTop: '6px', flexWrap: 'wrap' }}>
+                        {rolesArr.map((r, i) => {
+                          const matched = AVAILABLE_ROLES.find(ar => ar.id === r);
+                          return (
+                            <span
+                              key={i}
+                              style={{
+                                fontSize: '0.74rem',
+                                padding: '2px 8px',
+                                borderRadius: '6px',
+                                background: matched ? `${matched.color}20` : 'rgba(59, 130, 246, 0.15)',
+                                color: matched ? matched.color : '#93c5fd',
+                                fontWeight: 600,
+                                border: matched ? `1px solid ${matched.color}50` : '1px solid rgba(59, 130, 246, 0.3)'
+                              }}
+                            >
+                              {r}
+                            </span>
+                          );
+                        })}
+                      </div>
+
+                      <div style={{ fontSize: '0.78rem', color: '#94a3b8', marginTop: '4px', display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                        {memberStaffType !== 'mitra' && (
+                          <>
+                            <span>Cabang Kost: <strong style={{ color: 'var(--text-primary)' }}>{staff.kostName}</strong></span>
+                            <span>·</span>
+                          </>
+                        )}
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', flexWrap: 'wrap' }}>
+                          <Store size={12} color="#10b981" />
+                          {resolveAssignedStoreLabels(staff.assignedStoreIds, staff.assignedStoreNames).map((stName, idx) => (
+                            <span
+                              key={idx}
+                              data-testid="staff-assigned-store-badge"
+                              style={{
+                                fontSize: '0.7rem',
+                                padding: '1px 7px',
+                                borderRadius: '5px',
+                                background: 'rgba(16, 185, 129, 0.14)',
+                                color: isLight ? '#047857' : '#6ee7b7',
+                                border: '1px solid rgba(16, 185, 129, 0.28)',
+                                fontWeight: 700
+                              }}
+                            >
+                              {stName}
+                            </span>
+                          ))}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Contact info & salary */}
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '16px', flexWrap: 'wrap' }}>
+                    <div style={{ fontSize: '0.78rem', color: modalSubText, lineHeight: 1.5, display: 'flex', flexDirection: 'column', gap: '3px' }}>
+                      {staff.email && (
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                          <span style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '3px',
+                            background: 'rgba(239, 68, 68, 0.14)',
+                            color: isLight ? '#dc2626' : '#f87171',
+                            border: '1px solid rgba(239, 68, 68, 0.25)',
+                            padding: '1px 6px',
+                            borderRadius: '4px',
+                            fontSize: '0.68rem',
+                            fontWeight: 700
+                          }}>
+                            <Mail size={10} /> Gmail
+                          </span>
+                          <span style={{ color: 'var(--text-primary)', fontWeight: 600 }}>{staff.email}</span>
+                        </div>
+                      )}
+                      {staff.phone && (
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                          <span style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '3px',
+                            background: 'rgba(16, 185, 129, 0.14)',
+                            color: isLight ? '#059669' : '#4ade80',
+                            border: '1px solid rgba(16, 185, 129, 0.28)',
+                            padding: '1px 6px',
+                            borderRadius: '4px',
+                            fontSize: '0.68rem',
+                            fontWeight: 700
+                          }}>
+                            <MessageCircle size={10} /> WA
+                          </span>
+                          <span style={{ color: 'var(--text-primary)', fontWeight: 600 }}>{staff.phone}</span>
+                        </div>
+                      )}
+                    </div>
+
+                    {staff.salary > 0 && (
+                      <div style={{ textAlign: 'right' }}>
+                        <span style={{ fontSize: '0.7rem', color: modalSubText, display: 'block' }}>Gaji Pokok</span>
+                        <span style={{ fontSize: '0.88rem', fontWeight: 700, color: isLight ? '#d97706' : '#fbbf24' }}>
+                          {formatRupiah(staff.salary)}
+                        </span>
                       </div>
                     )}
                   </div>
 
-                  {staff.salary > 0 && (
-                    <div style={{ textAlign: 'right' }}>
-                      <span style={{ fontSize: '0.7rem', color: modalSubText, display: 'block' }}>Gaji Pokok</span>
-                      <span style={{ fontSize: '0.88rem', fontWeight: 700, color: isLight ? '#d97706' : '#fbbf24' }}>
-                        {formatRupiah(staff.salary)}
-                      </span>
-                    </div>
-                  )}
-                </div>
-
-                {/* Action Buttons */}
-                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
-                  {onSelectStaff && (
-                    <div style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                  {/* Action Buttons */}
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                    {onSelectStaff && (
                       <button
                         type="button"
                         onClick={() => onSelectStaff(staff)}
                         className="btn btn-sm"
                         style={{
                           gap: '5px',
-                          fontSize: '0.78rem',
-                          padding: '6px 12px',
+                          fontSize: '0.76rem',
+                          padding: '6px 11px',
                           background: isSelected ? 'linear-gradient(135deg, #3b82f6 0%, #2563eb 100%)' : 'rgba(59, 130, 246, 0.15)',
                           color: isSelected ? '#ffffff' : (isLight ? '#1d4ed8' : '#ffffff'),
                           border: isSelected ? '1px solid #3b82f6' : '1px solid rgba(59, 130, 246, 0.35)',
@@ -1099,147 +1265,138 @@ export default function StaffManagementCard({ user, selectedStaffId, onSelectSta
                         title="Buka Kalender Kerja & Riwayat Harian Karyawan Ini"
                       >
                         {isSelected ? <Check size={13} /> : <CalendarIcon size={13} />}
-                        <span>{isSelected ? 'Kalender Aktif' : 'Buka Kalender'}</span>
+                        <span>{isSelected ? 'Kalender Aktif' : 'Kalender'}</span>
                       </button>
-                      <ActionTutorialBadge
-                        isLight={isLight}
-                        size="sm"
-                        title="Kalender Tugas Karyawan"
-                        description="Menampilkan jadwal absensi dan laporan foto kerja harian milik karyawan ini."
-                      />
-                    </div>
-                  )}
+                    )}
 
-                  {canManageAdminRoles && String(staff.id) !== String(user?.id) && (
-                    <div style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                    {canManageAdminRoles && canEditThisMember && String(staff.id) !== String(user?.id) && (
                       <button
                         type="button"
                         data-testid={`toggle-admin-btn-${staff.id}`}
                         disabled={promotingStaffId === staff.id}
-                        onClick={() => handleToggleAdminRole(staff)}
+                        onClick={() => handleSetStaffAccessRole(staff, isAdminCard ? 'staff' : (isCoOwnerCard ? 'admin' : 'admin'))}
                         className="btn btn-secondary btn-sm"
                         style={{
                           gap: '5px',
-                          fontSize: '0.78rem',
+                          fontSize: '0.76rem',
                           padding: '6px 10px',
-                          background: staff.role === 'admin' ? 'rgba(245, 158, 11, 0.16)' : 'rgba(139, 92, 246, 0.15)',
-                          color: staff.role === 'admin' ? (isLight ? '#b45309' : '#fbbf24') : (isLight ? '#6d28d9' : '#c4b5fd'),
-                          borderColor: staff.role === 'admin' ? 'rgba(245, 158, 11, 0.4)' : 'rgba(139, 92, 246, 0.38)',
+                          background: isCoOwnerCard ? 'rgba(139, 92, 246, 0.15)' : (isAdminCard ? 'rgba(245, 158, 11, 0.16)' : 'rgba(139, 92, 246, 0.15)'),
+                          color: isCoOwnerCard ? (isLight ? '#6d28d9' : '#d8b4fe') : (isAdminCard ? (isLight ? '#b45309' : '#fbbf24') : (isLight ? '#6d28d9' : '#c4b5fd')),
+                          borderColor: isCoOwnerCard ? 'rgba(139, 92, 246, 0.4)' : (isAdminCard ? 'rgba(245, 158, 11, 0.4)' : 'rgba(139, 92, 246, 0.38)'),
                           fontWeight: 700
                         }}
-                        title={staff.role === 'admin' ? 'Turunkan kembali dari Admin ke Karyawan biasa' : 'Naikkan level akses karyawan menjadi Admin'}
+                        title={isCoOwnerCard ? 'Turunkan dari Owner ke Admin' : (isAdminCard ? 'Turunkan dari Admin ke Karyawan' : 'Naikkan menjadi Admin')}
                       >
                         <Crown size={13} />
                         <span>
                           {promotingStaffId === staff.id
                             ? 'Memproses...'
-                            : (staff.role === 'admin' ? 'Turunkan ke Karyawan' : 'Naikkan Jadi Admin')}
+                            : (isCoOwnerCard ? 'Turunkan ke Admin' : (isAdminCard ? 'Turunkan ke Karyawan' : 'Naikkan Jadi Admin'))}
                         </span>
                       </button>
-                      <ActionTutorialBadge
-                        isLight={isLight}
-                        size="sm"
-                        title="Akses Admin Karyawan"
-                        description="Hanya Pemilik (Owner) atau Admin yang bisa menaikkan/menurunkan karyawan menjadi Admin agar bisa ikut mengelola kost, keuangan, & karyawan."
-                      />
-                    </div>
-                  )}
+                    )}
 
-                  <div style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                    <button
-                      type="button"
-                      onClick={() => handleOpenEditRoles(staff)}
-                      className="btn btn-secondary btn-sm"
-                      style={{ gap: '5px', fontSize: '0.78rem', padding: '6px 10px', color: isLight ? '#2563eb' : '#60a5fa', borderColor: 'rgba(59, 130, 246, 0.35)' }}
-                      title="Ubah peran kerja & penugasan cabang toko"
-                    >
-                      <Tag size={13} />
-                      <span>Atur Role &amp; Cabang</span>
-                    </button>
-                    <ActionTutorialBadge
-                      isLight={isLight}
-                      size="sm"
-                      title="Atur Role & Cabang"
-                      description="Ubah tugas (Single / Multiple Roles) serta pilih cabang toko POS mana saja yang dikelola karyawan ini."
-                    />
-                  </div>
+                    {isPrimaryOrCoOwner && !isCoOwnerCard && String(staff.id) !== String(user?.id) && (
+                      <button
+                        type="button"
+                        data-testid={`promote-owner-btn-${staff.id}`}
+                        disabled={promotingStaffId === staff.id}
+                        onClick={() => handleSetStaffAccessRole(staff, 'owner')}
+                        className="btn btn-secondary btn-sm"
+                        style={{
+                          gap: '5px',
+                          fontSize: '0.76rem',
+                          padding: '6px 10px',
+                          background: 'rgba(139, 92, 246, 0.15)',
+                          color: isLight ? '#6d28d9' : '#d8b4fe',
+                          borderColor: 'rgba(139, 92, 246, 0.4)',
+                          fontWeight: 700
+                        }}
+                        title="Jadikan Owner (hak akses penuh sama Owner)"
+                      >
+                        <Crown size={13} />
+                        <span>Jadikan Owner</span>
+                      </button>
+                    )}
 
-                  <div style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                    {canEditThisMember && (
+                      <button
+                        type="button"
+                        data-testid={`edit-role-btn-${staff.id}`}
+                        onClick={() => handleOpenEditRoles(staff)}
+                        className="btn btn-secondary btn-sm"
+                        style={{
+                          gap: '5px',
+                          fontSize: '0.76rem',
+                          padding: '6px 10px',
+                          color: isLight ? '#2563eb' : '#60a5fa',
+                          borderColor: 'rgba(59, 130, 246, 0.35)',
+                          fontWeight: 700
+                        }}
+                        title="Ubah divisi, level akses, tugas, & cabang toko"
+                      >
+                        <Tag size={13} />
+                        <span>Atur Role</span>
+                      </button>
+                    )}
+
                     <button
                       type="button"
                       onClick={() => copyCredentials(staff)}
                       className="btn btn-secondary btn-sm"
-                      style={{ gap: '5px', fontSize: '0.78rem', padding: '6px 10px' }}
+                      style={{ gap: '5px', fontSize: '0.76rem', padding: '6px 10px' }}
                       title="Salin pesan info login untuk dikirim ke WhatsApp staf"
                     >
                       {copiedId === staff.id ? <Check size={13} color="#10b981" /> : <Copy size={13} />}
-                      <span>{copiedId === staff.id ? 'Tersalin!' : 'Salin Info WA'}</span>
+                      <span>{copiedId === staff.id ? 'Tersalin!' : 'Info WA'}</span>
                     </button>
-                    <ActionTutorialBadge
-                      isLight={isLight}
-                      size="sm"
-                      title="Salin Info Login WA"
-                      description="Menyalin teks ringkasan akun Gmail/WA & cabang ke clipboard untuk dikirim ulang ke karyawan."
-                    />
-                  </div>
 
-                  <div style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setResetModalStaff(staff);
-                        setNewPassword('');
-                        setResetError('');
-                      }}
-                      className="btn btn-secondary btn-sm"
-                      style={{ gap: '5px', fontSize: '0.78rem', padding: '6px 10px' }}
-                      title="Ganti atau reset password staf"
-                    >
-                      <Key size={13} />
-                      <span>Reset Sandi</span>
-                    </button>
-                    <ActionTutorialBadge
-                      isLight={isLight}
-                      size="sm"
-                      title="Reset Sandi Karyawan"
-                      description="Mengatur ulang kata sandi login jika karyawan lupa password."
-                    />
-                  </div>
+                    {canEditThisMember && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setResetModalStaff(staff);
+                          setNewPassword('');
+                          setResetError('');
+                        }}
+                        className="btn btn-secondary btn-sm"
+                        style={{ gap: '5px', fontSize: '0.76rem', padding: '6px 10px' }}
+                        title="Ganti atau reset password staf"
+                      >
+                        <Key size={13} />
+                        <span>Sandi</span>
+                      </button>
+                    )}
 
-                  <div style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                    <button
-                      type="button"
-                      onClick={() => setDeleteConfirmStaff(staff)}
-                      className="btn btn-secondary btn-sm"
-                      style={{
-                        gap: '5px',
-                        fontSize: '0.78rem',
-                        padding: '6px 12px',
-                        background: 'rgba(239, 68, 68, 0.12)',
-                        color: isLight ? '#dc2626' : '#f87171',
-                        border: '1px solid rgba(239, 68, 68, 0.35)',
-                        borderRadius: '8px',
-                        fontWeight: 700,
-                        cursor: 'pointer'
-                      }}
-                      title="Hapus akun karyawan dan cabut hak akses dari sistem kost"
-                    >
-                      <Trash2 size={13} />
-                      <span>Hapus Akses</span>
-                    </button>
-                    <ActionTutorialBadge
-                      isLight={isLight}
-                      size="sm"
-                      title="Hapus Akses Karyawan"
-                      description="Mencabut akses login karyawan dari sistem secara permanen (memerlukan konfirmasi di layar)."
-                    />
+                    {canEditThisMember && String(staff.id) !== String(user?.id) && (
+                      <button
+                        type="button"
+                        onClick={() => setDeleteConfirmStaff(staff)}
+                        className="btn btn-secondary btn-sm"
+                        style={{
+                          gap: '5px',
+                          fontSize: '0.76rem',
+                          padding: '6px 10px',
+                          background: 'rgba(239, 68, 68, 0.12)',
+                          color: isLight ? '#dc2626' : '#f87171',
+                          border: '1px solid rgba(239, 68, 68, 0.35)',
+                          borderRadius: '8px',
+                          fontWeight: 700,
+                          cursor: 'pointer'
+                        }}
+                        title="Hapus akun dan cabut hak akses"
+                      >
+                        <Trash2 size={13} />
+                        <span>Hapus</span>
+                      </button>
+                    )}
                   </div>
                 </div>
-              </div>
-            );
-          })}
-        </div>
-      )}
+              );
+            })}
+          </div>
+        );
+      })()}
 
       {/* CREATE / INVITE STAFF MODAL (LINK VIA WA / GMAIL OR DIRECT CREATE) */}
       {showModal && createPortal(
@@ -1718,7 +1875,63 @@ export default function StaffManagementCard({ user, selectedStaffId, onSelectSta
                   </>
                 )}
 
-                {/* LEVEL AKSES AKUN (STAF BIASA VS ADMIN SETARA OWNER) */}
+                {/* DIVISI KARYAWAN (KASIR POS VS OPERASIONAL KOST) */}
+                <div style={{
+                  background: modalPanelBg,
+                  border: `1px solid ${modalBorder}`,
+                  borderRadius: '12px',
+                  padding: '12px'
+                }}>
+                  <label style={{ fontSize: '0.82rem', fontWeight: 700, color: modalText, display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '8px' }}>
+                    <Building2 size={14} color="#2563eb" /> Divisi / Jenis Karyawan *
+                  </label>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+                    <button
+                      type="button"
+                      data-testid="select-staff-type-mitra"
+                      onClick={() => handleSwitchFormStaffType('mitra')}
+                      style={{
+                        padding: '10px 11px',
+                        borderRadius: '10px',
+                        border: formStaffType === 'mitra' ? '2px solid #2563eb' : `1px solid ${modalBorder}`,
+                        background: formStaffType === 'mitra' ? (isLight ? '#eff6ff' : 'rgba(37, 99, 235, 0.18)') : 'transparent',
+                        color: formStaffType === 'mitra' ? (isLight ? '#1d4ed8' : '#93c5fd') : modalSubText,
+                        textAlign: 'left',
+                        cursor: 'pointer'
+                      }}
+                    >
+                      <div style={{ fontSize: '0.8rem', fontWeight: 800, display: 'flex', alignItems: 'center', gap: '5px' }}>
+                        <Store size={13} /> Karyawan Kasir POS
+                      </div>
+                      <div style={{ fontSize: '0.67rem', opacity: 0.88, marginTop: '2px' }}>
+                        Masuk ke Terminal Kasir, Dapur KDS, &amp; Stok Toko
+                      </div>
+                    </button>
+                    <button
+                      type="button"
+                      data-testid="select-staff-type-kost"
+                      onClick={() => handleSwitchFormStaffType('kost')}
+                      style={{
+                        padding: '10px 11px',
+                        borderRadius: '10px',
+                        border: formStaffType === 'kost' ? '2px solid #10b981' : `1px solid ${modalBorder}`,
+                        background: formStaffType === 'kost' ? (isLight ? '#ecfdf5' : 'rgba(16, 185, 129, 0.16)') : 'transparent',
+                        color: formStaffType === 'kost' ? (isLight ? '#047857' : '#34d399') : modalSubText,
+                        textAlign: 'left',
+                        cursor: 'pointer'
+                      }}
+                    >
+                      <div style={{ fontSize: '0.8rem', fontWeight: 800, display: 'flex', alignItems: 'center', gap: '5px' }}>
+                        <Building2 size={13} /> Karyawan Kost
+                      </div>
+                      <div style={{ fontSize: '0.67rem', opacity: 0.88, marginTop: '2px' }}>
+                        Masuk ke Portal Penjaga, Meteran, &amp; Inspeksi Kost
+                      </div>
+                    </button>
+                  </div>
+                </div>
+
+                {/* LEVEL AKSES AKUN (KARYAWAN VS ADMIN VS OWNER) */}
                 {canManageAdminRoles && (
                   <div style={{
                     background: modalPanelBg,
@@ -1729,7 +1942,11 @@ export default function StaffManagementCard({ user, selectedStaffId, onSelectSta
                     <label style={{ fontSize: '0.82rem', fontWeight: 700, color: modalText, display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '8px' }}>
                       <Crown size={14} color="#f59e0b" /> Tingkat Akses Akun *
                     </label>
-                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+                    <div style={{
+                      display: 'grid',
+                      gridTemplateColumns: isPrimaryOrCoOwner ? 'repeat(auto-fit, minmax(145px, 1fr))' : '1fr 1fr',
+                      gap: '8px'
+                    }}>
                       <button
                         type="button"
                         data-testid="select-account-role-staff"
@@ -1744,7 +1961,7 @@ export default function StaffManagementCard({ user, selectedStaffId, onSelectSta
                           cursor: 'pointer'
                         }}
                       >
-                        <div style={{ fontSize: '0.78rem', fontWeight: 800 }}>Karyawan / Kasir</div>
+                        <div style={{ fontSize: '0.78rem', fontWeight: 800 }}>Karyawan</div>
                         <div style={{ fontSize: '0.67rem', opacity: 0.85, marginTop: '2px' }}>Operasional sesuai tugas shift</div>
                       </button>
                       <button
@@ -1762,10 +1979,31 @@ export default function StaffManagementCard({ user, selectedStaffId, onSelectSta
                         }}
                       >
                         <div style={{ fontSize: '0.78rem', fontWeight: 800, display: 'flex', alignItems: 'center', gap: '4px' }}>
-                          <Crown size={12} /> Admin Pengelola
+                          <ShieldCheck size={12} /> Admin
                         </div>
-                        <div style={{ fontSize: '0.67rem', opacity: 0.9, marginTop: '2px' }}>Hak akses sama Owner, tidak bisa tarik/keluarkan dana</div>
+                        <div style={{ fontSize: '0.67rem', opacity: 0.9, marginTop: '2px' }}>Akses Owner + tambah karyawan, tanpa tarik dana</div>
                       </button>
+                      {isPrimaryOrCoOwner && (
+                        <button
+                          type="button"
+                          data-testid="select-account-role-owner"
+                          onClick={() => setFormAccountRole('owner')}
+                          style={{
+                            padding: '9px 10px',
+                            borderRadius: '10px',
+                            border: formAccountRole === 'owner' ? '2px solid #8b5cf6' : `1px solid ${modalBorder}`,
+                            background: formAccountRole === 'owner' ? (isLight ? '#f5f3ff' : 'rgba(139, 92, 246, 0.18)') : 'transparent',
+                            color: formAccountRole === 'owner' ? (isLight ? '#6d28d9' : '#d8b4fe') : modalSubText,
+                            textAlign: 'left',
+                            cursor: 'pointer'
+                          }}
+                        >
+                          <div style={{ fontSize: '0.78rem', fontWeight: 800, display: 'flex', alignItems: 'center', gap: '4px' }}>
+                            <Crown size={12} /> Owner (Co-Owner)
+                          </div>
+                          <div style={{ fontSize: '0.67rem', opacity: 0.9, marginTop: '2px' }}>Privilege penuh sama Owner, ganti jika Owner keluar</div>
+                        </button>
+                      )}
                     </div>
                   </div>
                 )}
@@ -1779,7 +2017,7 @@ export default function StaffManagementCard({ user, selectedStaffId, onSelectSta
                 }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px', flexWrap: 'wrap', gap: '6px' }}>
                     <label style={{ fontSize: '0.82rem', fontWeight: 700, color: modalText, display: 'flex', alignItems: 'center', gap: '6px' }}>
-                      <Layers size={14} color="#3b82f6" /> Mode Penugasan Peran (Role) *
+                      <Layers size={14} color="#3b82f6" /> Peran {formStaffType === 'mitra' ? 'Kasir & Toko POS' : 'Operasional Kost'} *
                     </label>
                     <div style={{ display: 'flex', gap: '4px' }}>
                       <button
@@ -1822,73 +2060,46 @@ export default function StaffManagementCard({ user, selectedStaffId, onSelectSta
                     </div>
                   </div>
 
-                  <p style={{ margin: '0 0 10px 0', fontSize: '0.75rem', color: modalSubText }}>
-                    {formRoleMode === 'single'
-                      ? 'Pilih 1 peran fokus untuk staf ini.'
-                      : 'Pilih beberapa peran sekaligus jika staf merangkap tugas.'}
-                  </p>
-
-                  {/* Role Options */}
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: '6px' }}>
-                    {prioritizedRoles.map((r, idx) => {
+                  {/* Role Options filtered cleanly by chosen division */}
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '8px' }}>
+                    {AVAILABLE_ROLES.filter(r => r.category === (formStaffType === 'mitra' ? 'pos' : 'kost')).map((r) => {
                       const isSelected = formSelectedRoles.includes(r.id);
-                      const prev = prioritizedRoles[idx - 1];
-                      const isNewCategory = !prev || prev.category !== r.category;
                       return (
-                        <React.Fragment key={r.id}>
-                          {isNewCategory && (
-                            <div style={{
-                              fontSize: '0.72rem',
-                              fontWeight: 800,
-                              color: r.category === 'pos' ? '#2563eb' : '#10b981',
-                              textTransform: 'uppercase',
-                              letterSpacing: '0.04em',
-                              marginTop: idx > 0 ? '8px' : '0px',
-                              marginBottom: '2px',
-                              display: 'flex',
-                              alignItems: 'center',
-                              gap: '6px'
-                            }}>
-                              <span>{r.category === 'pos' ? '🏪 Peran Kasir & Usaha Toko (UMKM)' : '🏠 Peran Operasional Kost'}</span>
-                            </div>
-                          )}
-                          <div
-                            onClick={() => toggleFormRole(r.id)}
-                            style={{
-                              display: 'flex',
-                              alignItems: 'center',
-                              gap: '10px',
-                              padding: '8px 12px',
-                              borderRadius: '8px',
-                              border: isSelected ? `1.5px solid ${r.color}` : `1px solid ${modalBorder}`,
-                              background: isSelected ? `${r.color}18` : 'transparent',
-                              cursor: 'pointer',
-                              transition: 'all 0.15s'
-                            }}
-                          >
-                            {isSelected ? (
-                              <CheckSquare size={16} color={r.color} />
-                            ) : (
-                              <Square size={16} color="#64748b" />
-                            )}
-                            <div style={{ display: 'flex', flexDirection: 'column' }}>
-                              <span style={{ fontSize: '0.82rem', color: isSelected ? modalText : modalSubText, fontWeight: isSelected ? 700 : 500 }}>
-                                {r.label}
-                              </span>
-                              {r.desc && (
-                                <span style={{ fontSize: '0.68rem', color: isSelected ? r.color : modalSubText, marginTop: '2px' }}>
-                                  {r.desc}
-                                </span>
-                              )}
-                            </div>
+                        <div
+                          key={r.id}
+                          onClick={() => toggleFormRole(r.id)}
+                          style={{
+                            display: 'flex',
+                            alignItems: 'flex-start',
+                            gap: '9px',
+                            padding: '9px 11px',
+                            borderRadius: '10px',
+                            border: isSelected ? `1.5px solid ${r.color}` : `1px solid ${modalBorder}`,
+                            background: isSelected ? `${r.color}18` : 'transparent',
+                            cursor: 'pointer',
+                            transition: 'all 0.15s'
+                          }}
+                        >
+                          <div style={{ marginTop: '2px', flexShrink: 0 }}>
+                            {isSelected ? <CheckSquare size={15} color={r.color} /> : <Square size={15} color="#64748b" />}
                           </div>
-                        </React.Fragment>
+                          <div style={{ display: 'flex', flexDirection: 'column' }}>
+                            <span style={{ fontSize: '0.8rem', color: isSelected ? modalText : modalSubText, fontWeight: isSelected ? 700 : 600 }}>
+                              {r.label}
+                            </span>
+                            {r.desc && (
+                              <span style={{ fontSize: '0.67rem', color: isSelected ? r.color : modalSubText, marginTop: '2px', lineHeight: 1.35 }}>
+                                {r.desc}
+                              </span>
+                            )}
+                          </div>
+                        </div>
                       );
                     })}
                   </div>
                 </div>
 
-                {ownedKosts.length > 0 && (
+                {(formStaffType === 'kost' || formAccountRole === 'owner') && ownedKosts.length > 0 && (
                   <div>
                     <label style={{ display: 'block', fontSize: '0.8rem', color: modalSubText, marginBottom: '4px' }}>
                       Tugaskan di Cabang Kost *
@@ -1908,7 +2119,7 @@ export default function StaffManagementCard({ user, selectedStaffId, onSelectSta
                   </div>
                 )}
 
-                {posStores.length > 0 && renderStoreAssignmentPicker(formAssignedStoreIds, setFormAssignedStoreIds, 'add-staff')}
+                {(formStaffType === 'mitra' || formAccountRole === 'owner') && posStores.length > 0 && renderStoreAssignmentPicker(formAssignedStoreIds, setFormAssignedStoreIds, 'add-staff')}
 
                 <div style={{
                   display: 'flex',
@@ -1943,7 +2154,7 @@ export default function StaffManagementCard({ user, selectedStaffId, onSelectSta
         document.body
       )}
 
-      {/* EDIT ROLE MODAL (SINGLE VS MULTIPLE) */}
+      {/* EDIT ROLE, DIVISION & ACCESS LEVEL MODAL (REDESIGNED) */}
       {roleModalStaff && createPortal(
         <div
           onClick={() => setRoleModalStaff(null)}
@@ -1956,168 +2167,361 @@ export default function StaffManagementCard({ user, selectedStaffId, onSelectSta
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-            padding: '1rem',
-            overflowY: 'auto'
+            padding: '1rem'
           }}
         >
           <div
+            data-testid="edit-role-modal"
             onClick={e => e.stopPropagation()}
             style={{
               background: modalBg,
               color: modalText,
-              border: '1px solid rgba(59, 130, 246, 0.4)',
+              border: '1px solid rgba(59, 130, 246, 0.45)',
               borderRadius: '20px',
-              maxWidth: '480px',
+              maxWidth: '600px',
               width: '100%',
-              padding: '1.5rem',
+              maxHeight: '90vh',
+              display: 'flex',
+              flexDirection: 'column',
+              overflow: 'hidden',
               boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.55)',
               boxSizing: 'border-box'
             }}
           >
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
-              <div>
-                <h3 style={{ margin: 0, fontSize: '1.15rem', color: modalText }}>
-                  Atur Role &amp; Penugasan Cabang Toko
-                </h3>
-                <span style={{ fontSize: '0.78rem', color: modalSubText }}>
-                  Staf: <strong>{roleModalStaff.name}</strong> ({roleModalStaff.kostName})
-                </span>
+            {/* Sticky Modal Header */}
+            <div style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              padding: '1.15rem 1.4rem',
+              borderBottom: `1px solid ${modalBorder}`,
+              background: modalPanelBg,
+              flexShrink: 0
+            }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                <div style={{
+                  width: '36px',
+                  height: '36px',
+                  borderRadius: '10px',
+                  background: 'linear-gradient(135deg, #2563eb 0%, #3b82f6 100%)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  color: '#ffffff',
+                  flexShrink: 0
+                }}>
+                  <Tag size={17} />
+                </div>
+                <div>
+                  <h3 style={{ margin: 0, fontSize: '1.08rem', fontWeight: 800, color: modalText }}>
+                    Atur Divisi, Level Akses &amp; Role
+                  </h3>
+                  <span style={{ fontSize: '0.76rem', color: modalSubText }}>
+                    Anggota: <strong style={{ color: modalText }}>{roleModalStaff.name}</strong>
+                  </span>
+                </div>
               </div>
               <button
                 type="button"
                 onClick={() => setRoleModalStaff(null)}
-                style={{ background: 'none', border: 'none', color: modalSubText, cursor: 'pointer', display: 'flex' }}
+                aria-label="Tutup modal atur role"
+                style={{
+                  background: isLight ? '#e2e8f0' : 'rgba(255,255,255,0.08)',
+                  border: 'none',
+                  borderRadius: '50%',
+                  width: '32px',
+                  height: '32px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  color: modalSubText,
+                  cursor: 'pointer'
+                }}
               >
-                <X size={18} />
+                <X size={16} />
               </button>
             </div>
 
-            {editRoleError && (
-              <div style={{
-                padding: '9px 12px',
-                borderRadius: '8px',
-                background: isLight ? '#fef2f2' : 'rgba(239, 68, 68, 0.15)',
-                color: isLight ? '#b91c1c' : '#fca5a5',
-                fontSize: '0.8rem',
-                marginBottom: '10px'
-              }}>
-                {editRoleError}
-              </div>
-            )}
-
-            {/* Mode Switcher */}
+            {/* Scrollable Body */}
             <div style={{
+              padding: '1.2rem 1.4rem',
+              overflowY: 'auto',
               display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              padding: '8px 12px',
-              borderRadius: '10px',
-              background: modalPanelBg,
-              border: `1px solid ${modalBorder}`,
-              marginBottom: '12px'
+              flexDirection: 'column',
+              gap: '12px',
+              flex: 1
             }}>
-              <span style={{ fontSize: '0.8rem', color: modalText, fontWeight: 600 }}>Tipe Penugasan:</span>
-              <div style={{ display: 'flex', gap: '6px' }}>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setEditRoleMode('single');
-                    setEditSelectedRoles(prev => prev.slice(0, 1));
-                  }}
-                  style={{
-                    padding: '4px 10px',
-                    borderRadius: '6px',
-                    fontSize: '0.75rem',
-                    fontWeight: 700,
-                    border: '1px solid',
-                    borderColor: editRoleMode === 'single' ? '#10b981' : modalBorder,
-                    background: editRoleMode === 'single' ? 'rgba(16, 185, 129, 0.2)' : 'transparent',
-                    color: editRoleMode === 'single' ? (isLight ? '#047857' : '#34d399') : modalSubText,
-                    cursor: 'pointer'
-                  }}
-                >
-                  Single Role
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setEditRoleMode('multiple')}
-                  style={{
-                    padding: '4px 10px',
-                    borderRadius: '6px',
-                    fontSize: '0.75rem',
-                    fontWeight: 700,
-                    border: '1px solid',
-                    borderColor: editRoleMode === 'multiple' ? '#8b5cf6' : modalBorder,
-                    background: editRoleMode === 'multiple' ? 'rgba(139, 92, 246, 0.2)' : 'transparent',
-                    color: editRoleMode === 'multiple' ? (isLight ? '#6d28d9' : '#c4b5fd') : modalSubText,
-                    cursor: 'pointer'
-                  }}
-                >
-                  Multiple Roles
-                </button>
-              </div>
-            </div>
+              {editRoleError && (
+                <div style={{
+                  padding: '9px 12px',
+                  borderRadius: '10px',
+                  background: isLight ? '#fef2f2' : 'rgba(239, 68, 68, 0.15)',
+                  border: '1px solid rgba(239, 68, 68, 0.35)',
+                  color: isLight ? '#b91c1c' : '#fca5a5',
+                  fontSize: '0.8rem'
+                }}>
+                  {editRoleError}
+                </div>
+              )}
 
-            {/* Checkbox list */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginBottom: '1.25rem' }}>
-              {prioritizedRoles.map((r, idx) => {
-                const isSelected = editSelectedRoles.includes(r.id);
-                const prev = prioritizedRoles[idx - 1];
-                const isNewCategory = !prev || prev.category !== r.category;
-                return (
-                  <React.Fragment key={r.id}>
-                    {isNewCategory && (
-                      <div style={{
-                        fontSize: '0.72rem',
-                        fontWeight: 800,
-                        color: r.category === 'pos' ? '#2563eb' : '#10b981',
-                        textTransform: 'uppercase',
-                        letterSpacing: '0.04em',
-                        marginTop: idx > 0 ? '8px' : '0px',
-                        marginBottom: '2px'
-                      }}>
-                        {r.category === 'pos' ? '🏪 Peran Kasir & Usaha Toko (UMKM)' : '🏠 Peran Operasional Kost'}
-                      </div>
-                    )}
-                    <div
-                      key={r.id}
-                      onClick={() => toggleEditRole(r.id)}
+              {/* 1. Divisi Karyawan */}
+              <div style={{
+                background: modalPanelBg,
+                border: `1px solid ${modalBorder}`,
+                borderRadius: '12px',
+                padding: '11px'
+              }}>
+                <label style={{ fontSize: '0.8rem', fontWeight: 700, color: modalText, display: 'block', marginBottom: '7px' }}>
+                  1. Divisi Penempatan
+                </label>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+                  <button
+                    type="button"
+                    data-testid="edit-staff-type-mitra"
+                    onClick={() => handleSwitchEditStaffType('mitra')}
+                    style={{
+                      padding: '8px 10px',
+                      borderRadius: '9px',
+                      border: editStaffType === 'mitra' ? '2px solid #2563eb' : `1px solid ${modalBorder}`,
+                      background: editStaffType === 'mitra' ? (isLight ? '#eff6ff' : 'rgba(37, 99, 235, 0.18)') : 'transparent',
+                      color: editStaffType === 'mitra' ? (isLight ? '#1d4ed8' : '#93c5fd') : modalSubText,
+                      fontSize: '0.78rem',
+                      fontWeight: 800,
+                      cursor: 'pointer',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: '6px'
+                    }}
+                  >
+                    <Store size={14} /> Karyawan Kasir POS
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="edit-staff-type-kost"
+                    onClick={() => handleSwitchEditStaffType('kost')}
+                    style={{
+                      padding: '8px 10px',
+                      borderRadius: '9px',
+                      border: editStaffType === 'kost' ? '2px solid #10b981' : `1px solid ${modalBorder}`,
+                      background: editStaffType === 'kost' ? (isLight ? '#ecfdf5' : 'rgba(16, 185, 129, 0.16)') : 'transparent',
+                      color: editStaffType === 'kost' ? (isLight ? '#047857' : '#34d399') : modalSubText,
+                      fontSize: '0.78rem',
+                      fontWeight: 800,
+                      cursor: 'pointer',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: '6px'
+                    }}
+                  >
+                    <Building2 size={14} /> Karyawan Kost
+                  </button>
+                </div>
+              </div>
+
+              {/* 2. Level Akses Akun */}
+              {canManageAdminRoles && String(roleModalStaff.id) !== String(user?.id) && (
+                <div style={{
+                  background: modalPanelBg,
+                  border: `1px solid ${modalBorder}`,
+                  borderRadius: '12px',
+                  padding: '11px'
+                }}>
+                  <label style={{ fontSize: '0.8rem', fontWeight: 700, color: modalText, display: 'block', marginBottom: '7px' }}>
+                    2. Tingkat Akses Akun
+                  </label>
+                  <div style={{
+                    display: 'grid',
+                    gridTemplateColumns: isPrimaryOrCoOwner ? 'repeat(auto-fit, minmax(145px, 1fr))' : '1fr 1fr',
+                    gap: '7px'
+                  }}>
+                    <button
+                      type="button"
+                      data-testid="edit-account-role-staff"
+                      onClick={() => setEditAccountRole('staff')}
                       style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '10px',
-                        padding: '8px 12px',
-                        borderRadius: '8px',
-                        border: isSelected ? `1.5px solid ${r.color}` : `1px solid ${modalBorder}`,
-                        background: isSelected ? `${r.color}18` : 'transparent',
+                        padding: '8px 10px',
+                        borderRadius: '9px',
+                        border: editAccountRole === 'staff' ? '2px solid #10b981' : `1px solid ${modalBorder}`,
+                        background: editAccountRole === 'staff' ? (isLight ? '#ecfdf5' : 'rgba(16, 185, 129, 0.16)') : 'transparent',
+                        color: editAccountRole === 'staff' ? (isLight ? '#047857' : '#34d399') : modalSubText,
+                        textAlign: 'left',
                         cursor: 'pointer'
                       }}
                     >
-                      {isSelected ? (
-                        <CheckSquare size={16} color={r.color} />
-                      ) : (
-                        <Square size={16} color="#64748b" />
-                      )}
-                      <div style={{ display: 'flex', flexDirection: 'column' }}>
-                        <span style={{ fontSize: '0.82rem', color: isSelected ? modalText : modalSubText, fontWeight: isSelected ? 700 : 500 }}>
-                          {r.label}
-                        </span>
-                        {r.desc && (
-                          <span style={{ fontSize: '0.68rem', color: isSelected ? r.color : modalSubText, marginTop: '2px' }}>
-                            {r.desc}
+                      <div style={{ fontSize: '0.76rem', fontWeight: 800 }}>Karyawan</div>
+                      <div style={{ fontSize: '0.65rem', opacity: 0.85 }}>Operasional shift</div>
+                    </button>
+                    <button
+                      type="button"
+                      data-testid="edit-account-role-admin"
+                      onClick={() => setEditAccountRole('admin')}
+                      style={{
+                        padding: '8px 10px',
+                        borderRadius: '9px',
+                        border: editAccountRole === 'admin' ? '2px solid #f59e0b' : `1px solid ${modalBorder}`,
+                        background: editAccountRole === 'admin' ? (isLight ? '#fffbeb' : 'rgba(245, 158, 11, 0.16)') : 'transparent',
+                        color: editAccountRole === 'admin' ? (isLight ? '#b45309' : '#fbbf24') : modalSubText,
+                        textAlign: 'left',
+                        cursor: 'pointer'
+                      }}
+                    >
+                      <div style={{ fontSize: '0.76rem', fontWeight: 800 }}>Admin</div>
+                      <div style={{ fontSize: '0.65rem', opacity: 0.85 }}>Tanpa tarik dana</div>
+                    </button>
+                    {isPrimaryOrCoOwner && (
+                      <button
+                        type="button"
+                        data-testid="edit-account-role-owner"
+                        onClick={() => setEditAccountRole('owner')}
+                        style={{
+                          padding: '8px 10px',
+                          borderRadius: '9px',
+                          border: editAccountRole === 'owner' ? '2px solid #8b5cf6' : `1px solid ${modalBorder}`,
+                          background: editAccountRole === 'owner' ? (isLight ? '#f5f3ff' : 'rgba(139, 92, 246, 0.18)') : 'transparent',
+                          color: editAccountRole === 'owner' ? (isLight ? '#6d28d9' : '#d8b4fe') : modalSubText,
+                          textAlign: 'left',
+                          cursor: 'pointer'
+                        }}
+                      >
+                        <div style={{ fontSize: '0.76rem', fontWeight: 800 }}>Owner</div>
+                        <div style={{ fontSize: '0.65rem', opacity: 0.85 }}>Privilege penuh</div>
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {/* 3. Tugas / Role Penugasan */}
+              <div style={{
+                background: modalPanelBg,
+                border: `1px solid ${modalBorder}`,
+                borderRadius: '12px',
+                padding: '11px'
+              }}>
+                <div style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  flexWrap: 'wrap',
+                  gap: '8px',
+                  marginBottom: '9px'
+                }}>
+                  <span style={{ fontSize: '0.8rem', color: modalText, fontWeight: 700 }}>
+                    3. Tugas {editStaffType === 'mitra' ? 'Kasir & Toko POS' : 'Operasional Kost'}
+                  </span>
+                  <div style={{ display: 'flex', gap: '5px' }}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditRoleMode('single');
+                        setEditSelectedRoles(prev => prev.slice(0, 1));
+                      }}
+                      style={{
+                        padding: '4px 9px',
+                        borderRadius: '7px',
+                        fontSize: '0.72rem',
+                        fontWeight: 700,
+                        border: '1px solid',
+                        borderColor: editRoleMode === 'single' ? '#10b981' : modalBorder,
+                        background: editRoleMode === 'single' ? 'rgba(16, 185, 129, 0.2)' : 'transparent',
+                        color: editRoleMode === 'single' ? (isLight ? '#047857' : '#34d399') : modalSubText,
+                        cursor: 'pointer'
+                      }}
+                    >
+                      Single Role
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setEditRoleMode('multiple')}
+                      style={{
+                        padding: '4px 9px',
+                        borderRadius: '7px',
+                        fontSize: '0.72rem',
+                        fontWeight: 700,
+                        border: '1px solid',
+                        borderColor: editRoleMode === 'multiple' ? '#8b5cf6' : modalBorder,
+                        background: editRoleMode === 'multiple' ? 'rgba(139, 92, 246, 0.2)' : 'transparent',
+                        color: editRoleMode === 'multiple' ? (isLight ? '#6d28d9' : '#c4b5fd') : modalSubText,
+                        cursor: 'pointer'
+                      }}
+                    >
+                      Multiple Roles
+                    </button>
+                  </div>
+                </div>
+
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '8px' }}>
+                  {AVAILABLE_ROLES.filter(r => r.category === (editStaffType === 'mitra' ? 'pos' : 'kost')).map((r) => {
+                    const isSelected = editSelectedRoles.includes(r.id);
+                    return (
+                      <div
+                        key={r.id}
+                        onClick={() => toggleEditRole(r.id)}
+                        style={{
+                          display: 'flex',
+                          alignItems: 'flex-start',
+                          gap: '9px',
+                          padding: '9px 11px',
+                          borderRadius: '10px',
+                          border: isSelected ? `1.5px solid ${r.color}` : `1px solid ${modalBorder}`,
+                          background: isSelected ? `${r.color}18` : 'transparent',
+                          cursor: 'pointer',
+                          transition: 'all 0.15s'
+                        }}
+                      >
+                        <div style={{ marginTop: '2px', flexShrink: 0 }}>
+                          {isSelected ? <CheckSquare size={15} color={r.color} /> : <Square size={15} color="#64748b" />}
+                        </div>
+                        <div style={{ display: 'flex', flexDirection: 'column' }}>
+                          <span style={{ fontSize: '0.8rem', color: isSelected ? modalText : modalSubText, fontWeight: isSelected ? 700 : 600 }}>
+                            {r.label}
                           </span>
-                        )}
+                          {r.desc && (
+                            <span style={{ fontSize: '0.67rem', color: isSelected ? r.color : modalSubText, marginTop: '2px', lineHeight: 1.35 }}>
+                              {r.desc}
+                            </span>
+                          )}
+                        </div>
                       </div>
-                    </div>
-                  </React.Fragment>
-                );
-              })}
+                    );
+                  })}
+                </div>
+              </div>
+
+              {(editStaffType === 'kost' || editAccountRole === 'owner') && ownedKosts.length > 0 && (
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: modalSubText, marginBottom: '4px' }}>
+                    Cabang Kost
+                  </label>
+                  <select
+                    value={editKostUid}
+                    onChange={e => setEditKostUid(e.target.value)}
+                    className="input-field"
+                  >
+                    {ownedKosts.map(k => (
+                      <option key={k.uid} value={k.uid}>
+                        {k.kostName}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+
+              {(editStaffType === 'mitra' || editAccountRole === 'owner') && posStores.length > 0 && renderStoreAssignmentPicker(editAssignedStoreIds, setEditAssignedStoreIds, 'edit-staff')}
             </div>
 
-            {posStores.length > 0 && renderStoreAssignmentPicker(editAssignedStoreIds, setEditAssignedStoreIds, 'edit-staff')}
-
-            {/* Actions */}
-            <div style={{ display: 'flex', gap: '10px', justifyContent: 'flex-end' }}>
+            {/* Sticky Modal Footer */}
+            <div style={{
+              display: 'flex',
+              gap: '10px',
+              justifyContent: 'flex-end',
+              padding: '0.95rem 1.4rem',
+              borderTop: `1px solid ${modalBorder}`,
+              background: modalPanelBg,
+              flexShrink: 0
+            }}>
               <button
                 type="button"
                 onClick={() => setRoleModalStaff(null)}
@@ -2128,6 +2532,7 @@ export default function StaffManagementCard({ user, selectedStaffId, onSelectSta
               </button>
               <button
                 type="button"
+                data-testid="save-edit-role-btn"
                 onClick={handleSaveEditedRoles}
                 disabled={savingRoles || editSelectedRoles.length === 0}
                 className="btn btn-primary"

@@ -196,7 +196,7 @@ const resolveKasirAccountId = (userProp, storeObj) => {
       if (stored) currentUser = JSON.parse(stored);
     } catch (_) {}
   }
-  if (['staff', 'admin', 'karyawan'].includes(String(currentUser?.role || '').toLowerCase())) {
+  if (['staff', 'admin', 'karyawan', 'owner', 'mitra', 'master'].includes(String(currentUser?.role || '').toLowerCase())) {
     const staffOwner = currentUser.ownerId || currentUser.ownerUid || currentUser.employerId;
     if (staffOwner) return String(staffOwner);
   }
@@ -542,7 +542,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
   }, [user, storeInfo?.merchantId]);
   const ownerIdVal = useMemo(() => {
     const roleLower = String(user?.role || '').toLowerCase();
-    if (['admin', 'staff', 'karyawan'].includes(roleLower) && user?.ownerId) {
+    if (['admin', 'staff', 'karyawan', 'owner', 'mitra', 'master'].includes(roleLower) && user?.ownerId) {
       return String(user.ownerId);
     }
     return String(user?.id || user?.uid || '');
@@ -2512,8 +2512,8 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
       try {
         const todayStr = new Date().toISOString().split('T')[0];
         const [staffRes, attRes] = await Promise.all([
-          apiGetOwnerStaff(null, user?.id).catch(() => []),
-          apiGetStaffAttendance({ ownerId: user?.id, date: todayStr }).catch(() => [])
+          apiGetOwnerStaff(null, ownerIdVal || user?.id).catch(() => []),
+          apiGetStaffAttendance({ ownerId: ownerIdVal || user?.id, date: todayStr }).catch(() => [])
         ]);
 
         if (!isMounted) return;
@@ -6047,22 +6047,25 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
   const sidebarItemStyle = (isActive) => ({
     display: 'flex',
     alignItems: 'center',
-    gap: '9px',
-    padding: '7px 11px',
-    borderRadius: '10px',
-    border: isActive ? `1px solid ${isLight ? 'rgba(37, 99, 235, 0.3)' : 'rgba(37, 99, 235, 0.4)'}` : '1px solid transparent',
-    background: isActive 
-      ? (isLight ? 'rgba(37, 99, 235, 0.08)' : 'rgba(37, 99, 235, 0.22)') 
-      : 'transparent',
-    color: isActive ? '#2563eb' : (isLight ? '#475569' : '#94a3b8'),
+    gap: '6px',
+    padding: '6px 8px',
+    borderRadius: '9px',
+    border: isActive ? `1.5px solid ${isLight ? 'rgba(37, 99, 235, 0.45)' : 'rgba(59, 130, 246, 0.55)'}` : `1px solid ${isLight ? 'rgba(15, 23, 42, 0.06)' : 'rgba(255, 255, 255, 0.05)'}`,
+    background: isActive
+      ? (isLight ? 'rgba(37, 99, 235, 0.1)' : 'rgba(37, 99, 235, 0.24)')
+      : (isLight ? 'rgba(248, 250, 252, 0.7)' : 'rgba(255, 255, 255, 0.025)'),
+    color: isActive ? '#2563eb' : (isLight ? '#334155' : '#cbd5e1'),
     fontWeight: isActive ? 800 : 600,
-    fontSize: '0.78rem',
+    fontSize: '0.71rem',
     cursor: 'pointer',
     textAlign: 'left',
     width: '100%',
+    minWidth: 0,
     transition: 'all 0.15s ease',
     textDecoration: 'none',
-    boxSizing: 'border-box'
+    boxSizing: 'border-box',
+    whiteSpace: 'nowrap',
+    overflow: 'hidden'
   });
 
   const MANAJEMEN_TABS = ['closing', 'forecast', 'promo', 'inventory', 'loyalty', 'karyawan', 'store', 'mitra'];
@@ -6208,50 +6211,46 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
       color: textPrimary,
       fontFamily: 'var(--font-main, "Plus Jakarta Sans", sans-serif)'
     }}>
-      {/* ── DESKTOP LEFT SIDEBAR (SEBELAH KIRI) ── */}
+      {/* ── DESKTOP LEFT SIDEBAR (ZERO-SCROLL, CORRELATED 2-COL GRID) ── */}
       <aside className="pos-desktop-sidebar desktop-only" style={{
         background: bgCard,
         borderRight: `1px solid ${borderColor}`,
-        padding: '1.1rem 0.85rem',
+        padding: '0.7rem 0.65rem',
         display: 'flex',
         flexDirection: 'column',
         justifyContent: 'space-between',
-        gap: '0.75rem',
-        boxSizing: 'border-box'
+        gap: '6px',
+        boxSizing: 'border-box',
+        overflow: 'hidden'
       }}>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '7px', minHeight: 0 }}>
           {/* Header Toko / Brand KostKu POS */}
           <div style={{
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
-            gap: '8px',
-            paddingBottom: '0.75rem',
+            gap: '6px',
+            paddingBottom: '6px',
             borderBottom: `1px solid ${borderColor}`
           }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0, flex: 1 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '7px', minWidth: 0, flex: 1 }}>
               <img 
                 src={storeInfo.photo || '/logo.png'} 
                 alt={storeInfo.storeName || 'Logo KostKu'} 
-                style={{ width: '30px', height: '30px', borderRadius: '8px', objectFit: storeInfo.photo ? 'cover' : 'contain', flexShrink: 0 }} 
+                style={{ width: '28px', height: '28px', borderRadius: '8px', objectFit: storeInfo.photo ? 'cover' : 'contain', flexShrink: 0 }} 
               />
               <div style={{ minWidth: 0, flex: 1 }}>
                 <div style={{
-                  fontSize: '0.85rem',
+                  fontSize: '0.8rem',
                   fontWeight: 900,
                   color: textPrimary,
                   letterSpacing: '-0.3px',
                   display: 'flex',
                   alignItems: 'center',
-                  gap: '4px',
+                  gap: '3px',
                   minWidth: 0
                 }}>
-                  <span style={{
-                    minWidth: 0,
-                    overflow: 'hidden',
-                    textOverflow: 'ellipsis',
-                    whiteSpace: 'nowrap'
-                  }}>
+                  <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                     {storeInfo.storeName || 'KostKu POS'}
                   </span>
                   <button
@@ -6271,7 +6270,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
                     style={{
                       background: 'transparent',
                       border: 'none',
-                      padding: '2px',
+                      padding: '1px',
                       cursor: 'pointer',
                       color: textSecondary,
                       display: 'inline-flex',
@@ -6279,13 +6278,13 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
                       flexShrink: 0
                     }}
                   >
-                    <Edit3 size={12} />
+                    <Edit3 size={11} />
                   </button>
                   {storeInfo.isValidated && (
-                    <span style={{ fontSize: '0.55rem', fontWeight: 800, padding: '1px 4px', borderRadius: '999px', background: '#16a34a', color: '#ffffff' }}>✓</span>
+                    <span style={{ fontSize: '0.52rem', fontWeight: 800, padding: '1px 4px', borderRadius: '999px', background: '#16a34a', color: '#ffffff' }}>✓</span>
                   )}
                 </div>
-                <div style={{ fontSize: '0.66rem', color: textSecondary, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                <div style={{ fontSize: '0.62rem', color: textSecondary, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                   <span>{storeInfo.location || 'Kantin'}</span>
                   <span> • </span>
                   <span style={{ color: isDirectMitraNav ? '#ec4899' : '#10b981', fontWeight: 700 }}>
@@ -6303,21 +6302,21 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                width: '30px',
-                height: '30px',
-                borderRadius: '8px',
+                width: '26px',
+                height: '26px',
+                borderRadius: '7px',
                 background: isLight ? '#f1f5f9' : '#1e293b',
                 border: `1px solid ${borderColor}`,
                 color: textSecondary,
                 flexShrink: 0
               }}
             >
-              <ArrowLeft size={15} />
+              <ArrowLeft size={14} />
             </Link>
           </div>
 
-          {/* Tombol Menonjol Utama: + Tambah Menu Pelanggan */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', width: '100%' }}>
+          {/* Tombol Utama: + Tambah Menu */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: '5px', width: '100%' }}>
             <button
               type="button"
               onClick={handleOpenAddMenu}
@@ -6327,22 +6326,21 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                gap: '8px',
-                padding: '9px 12px',
-                borderRadius: '12px',
+                gap: '6px',
+                padding: '7px 10px',
+                borderRadius: '10px',
                 background: 'linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%)',
                 color: '#ffffff',
                 border: 'none',
                 fontWeight: 800,
-                fontSize: '0.8rem',
+                fontSize: '0.76rem',
                 cursor: 'pointer',
-                boxShadow: '0 4px 12px rgba(37, 99, 235, 0.35)',
-                transition: 'all 0.15s ease'
+                boxShadow: '0 3px 10px rgba(37, 99, 235, 0.32)'
               }}
               title="Tambah Menu Makanan/Minuman Baru untuk Pelanggan"
             >
-              <Plus size={17} strokeWidth={2.8} />
-              <span>+ Tambah Menu</span>
+              <Plus size={15} strokeWidth={2.8} />
+              <span>Tambah Menu</span>
             </button>
             <ActionTutorialBadge
               title="Tambah Menu Baru"
@@ -6352,275 +6350,138 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
             />
           </div>
 
-          {/* Group 1: Modul Utama Kasir */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
-            <span style={{
-              fontSize: '0.62rem',
-              fontWeight: 800,
-              textTransform: 'uppercase',
-              letterSpacing: '0.05em',
-              color: textSecondary,
-              padding: '6px 8px 2px'
-            }}>
-              Modul Kasir
+          {/* Group 1: Operasional Kasir & Shift (Correlated 2-Column Grid) */}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+            <span style={{ fontSize: '0.58rem', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.05em', color: textSecondary, paddingLeft: '2px' }}>
+              Operasional Kasir
             </span>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '4px' }}>
+              <button type="button" onClick={() => setActiveTab('pos')} style={sidebarItemStyle(activeTab === 'pos')}>
+                <ShoppingBag size={14} color={activeTab === 'pos' ? '#2563eb' : '#3b82f6'} style={{ flexShrink: 0 }} />
+                <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis' }}>Kasir POS</span>
+                {Object.values(posCart).length > 0 && (
+                  <span style={{ fontSize: '0.56rem', fontWeight: 900, background: '#2563eb', color: '#ffffff', padding: '0 4px', borderRadius: '999px' }}>
+                    {Object.values(posCart).reduce((s, it) => s + it.qty, 0)}
+                  </span>
+                )}
+              </button>
 
-            {/* 0. Dashboard Kasir & Shift */}
-            <button
-              type="button"
-              onClick={() => setActiveTab('dashboard')}
-              style={sidebarItemStyle(activeTab === 'dashboard')}
-            >
-              <LayoutDashboard size={17} strokeWidth={activeTab === 'dashboard' ? 2.5 : 2} />
-              <span style={{ flex: 1 }}>Dashboard Kasir</span>
-              {cashierShift.isOpen && (
-                <span style={{
-                  fontSize: '0.62rem',
-                  fontWeight: 800,
-                  background: '#10b981',
-                  color: '#ffffff',
-                  padding: '1px 6px',
-                  borderRadius: '999px'
-                }}>
-                  Buka
-                </span>
-              )}
-            </button>
+              <button type="button" onClick={() => setActiveTab('kds')} style={sidebarItemStyle(activeTab === 'kds')}>
+                <ChefHat size={14} color={activeTab === 'kds' ? '#2563eb' : '#f97316'} style={{ flexShrink: 0 }} />
+                <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis' }}>Dapur KDS</span>
+                {pendingOrders.length > 0 && (
+                  <span style={{ fontSize: '0.56rem', fontWeight: 900, background: '#ef4444', color: '#ffffff', padding: '0 4px', borderRadius: '999px' }}>
+                    {pendingOrders.length}
+                  </span>
+                )}
+              </button>
 
-            {/* 1. Kasir POS */}
-            <button
-              type="button"
-              onClick={() => setActiveTab('pos')}
-              style={sidebarItemStyle(activeTab === 'pos')}
-            >
-              <ShoppingBag size={17} strokeWidth={activeTab === 'pos' ? 2.5 : 2} />
-              <span style={{ flex: 1 }}>Kasir POS</span>
-              {Object.values(posCart).length > 0 && (
-                <span style={{
-                  fontSize: '0.62rem',
-                  fontWeight: 900,
-                  background: '#2563eb',
-                  color: '#ffffff',
-                  padding: '1px 6px',
-                  borderRadius: '999px'
-                }}>
-                  {Object.values(posCart).reduce((s, it) => s + it.qty, 0)}
-                </span>
-              )}
-            </button>
+              <button type="button" onClick={() => setActiveTab('dashboard')} style={sidebarItemStyle(activeTab === 'dashboard')}>
+                <LayoutDashboard size={14} style={{ flexShrink: 0 }} />
+                <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis' }}>Dashboard</span>
+                {cashierShift.isOpen && (
+                  <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: '#10b981', flexShrink: 0 }} title="Shift Buka" />
+                )}
+              </button>
 
-            {/* 2. Layar Dapur KDS */}
-            <button
-              type="button"
-              onClick={() => setActiveTab('kds')}
-              style={sidebarItemStyle(activeTab === 'kds')}
-            >
-              <ChefHat size={17} strokeWidth={activeTab === 'kds' ? 2.5 : 2} />
-              <span style={{ flex: 1 }}>Dapur (KDS)</span>
-              {pendingOrders.length > 0 && (
-                <span style={{
-                  fontSize: '0.62rem',
-                  fontWeight: 900,
-                  background: '#ef4444',
-                  color: '#ffffff',
-                  padding: '1px 6px',
-                  borderRadius: '999px'
-                }}>
-                  {pendingOrders.length}
-                </span>
-              )}
-            </button>
+              <button type="button" data-testid="kasir-nav-closing" onClick={openClosingShiftPage} style={sidebarItemStyle(activeTab === 'closing')}>
+                <Lock size={14} color={activeTab === 'closing' ? '#2563eb' : '#ef4444'} style={{ flexShrink: 0 }} />
+                <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis' }}>Tutup Shift</span>
+              </button>
 
-            {/* 2b. Halaman Khusus Tutup Shift & Rekapan Foto */}
-            <button
-              type="button"
-              data-testid="kasir-nav-closing"
-              onClick={openClosingShiftPage}
-              style={sidebarItemStyle(activeTab === 'closing')}
-            >
-              <Lock size={17} color={activeTab === 'closing' ? '#2563eb' : '#ef4444'} strokeWidth={activeTab === 'closing' ? 2.5 : 2} />
-              <span style={{ flex: 1 }}>Tutup Shift &amp; Foto</span>
-              <span style={{
-                fontSize: '0.58rem',
-                fontWeight: 800,
-                padding: '1px 6px',
-                borderRadius: '999px',
-                background: cashierShift.isOpen
-                  ? (isLight ? '#fee2e2' : 'rgba(239, 68, 68, 0.2)')
-                  : (isLight ? '#f1f5f9' : 'rgba(148, 163, 184, 0.2)'),
-                color: cashierShift.isOpen
-                  ? (isLight ? '#b91c1c' : '#fca5a5')
-                  : textSecondary,
-                border: `1px solid ${cashierShift.isOpen ? (isLight ? '#fecaca' : 'rgba(239, 68, 68, 0.35)') : borderColor}`
-              }}>
-                {cashierShift.isOpen ? 'Aktif' : 'Riwayat'}
-              </span>
-            </button>
+              <button type="button" onClick={() => setActiveTab('tables')} style={sidebarItemStyle(activeTab === 'tables')}>
+                <QrCode size={14} style={{ flexShrink: 0 }} />
+                <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis' }}>Meja QR</span>
+                <span style={{ fontSize: '0.58rem', fontWeight: 700, color: textSecondary }}>{tables.length}</span>
+              </button>
 
-            {/* 3. Keuangan */}
-            <button
-              type="button"
-              onClick={() => { setActiveTab('settings'); }}
-              style={sidebarItemStyle(activeTab === 'settings')}
-            >
-              <DollarSign size={17} strokeWidth={activeTab === 'settings' ? 2.5 : 2} />
-              <span style={{ flex: 1 }}>Keuangan</span>
-            </button>
-
-            {/* 4. Forecast (Beta — Logo Beaker Ungu Muda, di bawah Keuangan) */}
-            <button
-              type="button"
-              data-testid="kasir-nav-forecast"
-              onClick={() => setActiveTab('forecast')}
-              style={sidebarItemStyle(activeTab === 'forecast')}
-            >
-              <Beaker size={17} color="#c084fc" strokeWidth={activeTab === 'forecast' ? 2.5 : 2} />
-              <span style={{ flex: 1 }}>Forecast</span>
-              {renderForecastBetaPill(true)}
-            </button>
-
-            {/* 5. Meja QR (Di bawah Keuangan/Forecast) */}
-            <button
-              type="button"
-              onClick={() => setActiveTab('tables')}
-              style={sidebarItemStyle(activeTab === 'tables')}
-            >
-              <QrCode size={17} strokeWidth={activeTab === 'tables' ? 2.5 : 2} />
-              <span style={{ flex: 1 }}>Meja QR</span>
-              <span style={{
-                fontSize: '0.62rem',
-                fontWeight: 700,
-                color: textSecondary
-              }}>
-                {tables.length}
-              </span>
-            </button>
-
-            {/* 5. Laci & Printer (Dalam Modul Kasir) */}
-            <button
-              type="button"
-              onClick={() => setActiveTab('hardware')}
-              style={sidebarItemStyle(activeTab === 'hardware')}
-            >
-              <Printer size={17} color={activeTab === 'hardware' ? '#2563eb' : '#059669'} />
-              <span style={{ flex: 1 }}>Laci &amp; Printer</span>
-            </button>
+              <button type="button" onClick={() => setActiveTab('hardware')} style={sidebarItemStyle(activeTab === 'hardware')}>
+                <Printer size={14} color={activeTab === 'hardware' ? '#2563eb' : '#059669'} style={{ flexShrink: 0 }} />
+                <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis' }}>Laci &amp; Print</span>
+              </button>
+            </div>
           </div>
 
-          {/* Group 2: Operasional & Toko */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
-            <span style={{
-              fontSize: '0.62rem',
-              fontWeight: 800,
-              textTransform: 'uppercase',
-              letterSpacing: '0.05em',
-              color: textSecondary,
-              padding: '6px 8px 2px'
-            }}>
+          {/* Group 2: Keuangan & Analitik */}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+            <span style={{ fontSize: '0.58rem', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.05em', color: textSecondary, paddingLeft: '2px' }}>
+              Keuangan &amp; Analitik
+            </span>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '4px' }}>
+              <button type="button" onClick={() => setActiveTab('settings')} style={sidebarItemStyle(activeTab === 'settings')}>
+                <DollarSign size={14} color={activeTab === 'settings' ? '#2563eb' : '#10b981'} style={{ flexShrink: 0 }} />
+                <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis' }}>Keuangan</span>
+              </button>
+
+              <button type="button" data-testid="kasir-nav-forecast" onClick={() => setActiveTab('forecast')} style={sidebarItemStyle(activeTab === 'forecast')}>
+                <Beaker size={14} color="#c084fc" style={{ flexShrink: 0 }} />
+                <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis' }}>Forecast</span>
+                {renderForecastBetaPill(true)}
+              </button>
+            </div>
+          </div>
+
+          {/* Group 3: Manajemen Toko & Tim (Correlated 2-Column Grid) */}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+            <span style={{ fontSize: '0.58rem', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.05em', color: textSecondary, paddingLeft: '2px' }}>
               Manajemen Toko
             </span>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '4px' }}>
+              <button type="button" onClick={() => { setActiveTab('promo'); loadPromos(); }} style={sidebarItemStyle(activeTab === 'promo')}>
+                <Tag size={14} color={activeTab === 'promo' ? '#2563eb' : '#f59e0b'} style={{ flexShrink: 0 }} />
+                <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis' }}>Promo</span>
+              </button>
 
-            {/* 6. Promo */}
-            <button
-              type="button"
-              onClick={() => { setActiveTab('promo'); loadPromos(); }}
-              style={sidebarItemStyle(activeTab === 'promo')}
-            >
-              <Tag size={17} color={activeTab === 'promo' ? '#2563eb' : '#f59e0b'} />
-              <span style={{ flex: 1 }}>Promo &amp; Diskon</span>
-            </button>
+              <button type="button" data-testid="sidebar-extras-btn" onClick={() => { setActiveTab('extras'); loadStoreExtras(); }} style={sidebarItemStyle(activeTab === 'extras')}>
+                <PlusCircle size={14} color={activeTab === 'extras' ? '#2563eb' : '#d97706'} style={{ flexShrink: 0 }} />
+                <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis' }}>Extra</span>
+                {storeExtras.filter(e => e.isAvailable !== false).length > 0 && (
+                  <span style={{ fontSize: '0.56rem', fontWeight: 900, background: '#d97706', color: '#ffffff', padding: '0 4px', borderRadius: '999px' }}>
+                    {storeExtras.filter(e => e.isAvailable !== false).length}
+                  </span>
+                )}
+              </button>
 
-            {/* 6b. Extra & Topping */}
-            <button
-              type="button"
-              data-testid="sidebar-extras-btn"
-              onClick={() => { setActiveTab('extras'); loadStoreExtras(); }}
-              style={sidebarItemStyle(activeTab === 'extras')}
-            >
-              <PlusCircle size={17} color={activeTab === 'extras' ? '#2563eb' : '#d97706'} />
-              <span style={{ flex: 1 }}>Extra &amp; Topping</span>
-              {storeExtras.filter(e => e.isAvailable !== false).length > 0 && (
-                <span style={{
-                  fontSize: '0.6rem',
-                  fontWeight: 900,
-                  background: '#d97706',
-                  color: '#ffffff',
-                  padding: '1px 5px',
-                  borderRadius: '999px'
-                }}>
-                  {storeExtras.filter(e => e.isAvailable !== false).length}
-                </span>
-              )}
-            </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveTab('inventory');
+                  setInventoryTab('stock');
+                  loadInventory();
+                  loadRecipes();
+                }}
+                style={sidebarItemStyle(activeTab === 'inventory')}
+              >
+                <Package size={14} color={activeTab === 'inventory' ? '#2563eb' : '#ef4444'} style={{ flexShrink: 0 }} />
+                <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis' }}>Gudang</span>
+                {inventoryAlerts.length > 0 && (
+                  <span style={{ fontSize: '0.56rem', fontWeight: 900, background: '#ef4444', color: '#ffffff', padding: '0 4px', borderRadius: '999px' }}>
+                    {inventoryAlerts.length}!
+                  </span>
+                )}
+              </button>
 
-            {/* 7. Gudang */}
-            <button
-              type="button"
-              onClick={() => {
-                setActiveTab('inventory');
-                setInventoryTab('stock');
-                loadInventory();
-                loadRecipes();
-              }}
-              style={sidebarItemStyle(activeTab === 'inventory')}
-            >
-              <Package size={17} color={activeTab === 'inventory' ? '#2563eb' : '#ef4444'} />
-              <span style={{ flex: 1 }}>Gudang &amp; Stok</span>
-              {inventoryAlerts.length > 0 && (
-                <span style={{
-                  fontSize: '0.6rem',
-                  fontWeight: 900,
-                  background: '#ef4444',
-                  color: '#ffffff',
-                  padding: '1px 5px',
-                  borderRadius: '999px'
-                }}>
-                  {inventoryAlerts.length}!
-                </span>
-              )}
-            </button>
+              <button type="button" onClick={() => setActiveTab('loyalty')} style={sidebarItemStyle(activeTab === 'loyalty')}>
+                <Award size={14} color={activeTab === 'loyalty' ? '#2563eb' : '#3b82f6'} style={{ flexShrink: 0 }} />
+                <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis' }}>Stamp</span>
+              </button>
 
-            {/* 8. Stamp */}
-            <button
-              type="button"
-              onClick={() => setActiveTab('loyalty')}
-              style={sidebarItemStyle(activeTab === 'loyalty')}
-            >
-              <Award size={17} color={activeTab === 'loyalty' ? '#2563eb' : '#3b82f6'} />
-              <span style={{ flex: 1 }}>Stamp Loyalti</span>
-            </button>
+              <button type="button" onClick={() => setActiveTab('karyawan')} style={sidebarItemStyle(activeTab === 'karyawan')}>
+                <Users size={14} color={activeTab === 'karyawan' ? '#2563eb' : '#a855f7'} style={{ flexShrink: 0 }} />
+                <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis' }}>Karyawan</span>
+              </button>
 
-            {/* 9. Karyawan */}
-            <button
-              type="button"
-              onClick={() => setActiveTab('karyawan')}
-              style={sidebarItemStyle(activeTab === 'karyawan')}
-            >
-              <Users size={17} color={activeTab === 'karyawan' ? '#2563eb' : '#a855f7'} />
-              <span style={{ flex: 1 }}>Karyawan</span>
-            </button>
+              <button type="button" onClick={() => setActiveTab('store')} style={sidebarItemStyle(activeTab === 'store')}>
+                <MapPin size={14} color={activeTab === 'store' ? '#2563eb' : '#14b8a6'} style={{ flexShrink: 0 }} />
+                <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis' }}>Lokasi</span>
+              </button>
+            </div>
 
-            {/* 10. Lokasi Toko */}
-            <button
-              type="button"
-              onClick={() => setActiveTab('store')}
-              style={sidebarItemStyle(activeTab === 'store')}
-            >
-              <MapPin size={17} color={activeTab === 'store' ? '#2563eb' : '#14b8a6'} />
-              <span style={{ flex: 1 }}>Lokasi Toko</span>
-            </button>
-
-            {/* 11. Mitra & Usul Warung */}
-            <button
-              type="button"
-              data-testid="kasir-nav-mitra"
-              onClick={() => setActiveTab('mitra')}
-              style={sidebarItemStyle(activeTab === 'mitra')}
-            >
-              <Sparkles size={17} color={activeTab === 'mitra' ? '#2563eb' : '#059669'} />
+            <button type="button" data-testid="kasir-nav-mitra" onClick={() => setActiveTab('mitra')} style={sidebarItemStyle(activeTab === 'mitra')}>
+              <Sparkles size={14} color={activeTab === 'mitra' ? '#2563eb' : '#059669'} style={{ flexShrink: 0 }} />
               <span style={{ flex: 1 }}>Mitra &amp; Warung</span>
               <span style={{
-                fontSize: '0.58rem',
+                fontSize: '0.56rem',
                 fontWeight: 800,
                 padding: '1px 5px',
                 borderRadius: '999px',
@@ -6633,114 +6494,95 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
           </div>
         </div>
 
-        {/* Sidebar Bottom / Footer */}
+        {/* Sidebar Bottom / Footer (Compact Zero-Scroll) */}
         <div style={{
           display: 'flex',
           flexDirection: 'column',
-          gap: '8px',
-          paddingTop: '0.75rem',
-          borderTop: `1px solid ${borderColor}`
+          gap: '6px',
+          paddingTop: '6px',
+          borderTop: `1px solid ${borderColor}`,
+          flexShrink: 0
         }}>
           {/* Multi-Store Switcher & Buat Toko Baru */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '5px' }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px' }}>
-              <span style={{ fontSize: '0.64rem', fontWeight: 800, color: textSecondary, textTransform: 'uppercase', letterSpacing: '0.3px' }}>
-                Toko Aktif ({(storeInfo.allOwnerStores || []).length || 1})
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '4px' }}>
+              <span style={{ fontSize: '0.6rem', fontWeight: 800, color: textSecondary, textTransform: 'uppercase', letterSpacing: '0.3px' }}>
+                Toko ({(storeInfo.allOwnerStores || []).length || 1})
               </span>
               <div style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                <span
+                  data-testid="sidebar-mode-mitra"
+                  style={{
+                    padding: '1px 5px',
+                    borderRadius: '5px',
+                    background: isLight ? '#eff6ff' : 'rgba(37, 99, 235, 0.16)',
+                    color: isLight ? '#1d4ed8' : '#93c5fd',
+                    fontSize: '0.58rem',
+                    fontWeight: 800
+                  }}
+                >
+                  {kasirWebOnline ? '● Online' : 'Tutup'}
+                </span>
                 <button
                   type="button"
                   onClick={handleOpenCreateStoreModal}
                   style={{
                     display: 'inline-flex',
                     alignItems: 'center',
-                    gap: '3px',
-                    padding: '2px 7px',
-                    borderRadius: '6px',
+                    gap: '2px',
+                    padding: '2px 6px',
+                    borderRadius: '5px',
                     border: '1px solid #2563eb',
                     background: isLight ? '#eff6ff' : 'rgba(37, 99, 235, 0.2)',
                     color: '#2563eb',
-                    fontSize: '0.66rem',
+                    fontSize: '0.62rem',
                     fontWeight: 800,
                     cursor: 'pointer'
                   }}
                   title="Buat toko / cabang kasir baru"
                 >
-                  <Plus size={11} />
-                  <span>Buat Toko</span>
+                  <Plus size={10} />
+                  <span>Toko</span>
                 </button>
-                <ActionTutorialBadge
-                  title="Buat & Kelola Banyak Toko"
-                  description="Tambah cabang baru dari satu akun owner. Anda bisa menyalin menu dari toko lama atau mulai dari katalog kosong."
-                  size="sm"
-                  isLight={isLight}
-                />
               </div>
             </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-              <select
-                value={storeInfo.merchantId || ''}
-                onChange={(e) => handleSwitchPosStore(e.target.value)}
-                aria-label="Pilih Toko Aktif"
-                style={{
-                  flex: 1,
-                  minWidth: 0,
-                  width: '100%',
-                  padding: '6px 26px 6px 8px',
-                  borderRadius: '8px',
-                  border: `1px solid ${borderColor}`,
-                  background: isLight ? '#f8fafc' : '#0f172a',
-                  color: textPrimary,
-                  fontSize: '0.72rem',
-                  fontWeight: 700,
-                  textOverflow: 'ellipsis',
-                  overflow: 'hidden',
-                  whiteSpace: 'nowrap',
-                  cursor: 'pointer'
-                }}
-              >
-                {(storeInfo.allOwnerStores && storeInfo.allOwnerStores.length > 0) ? (
-                  storeInfo.allOwnerStores.map(s => (
-                    <option key={s.id} value={s.id}>
-                      {s.name} ({s.kuotaNota} nota)
-                    </option>
-                  ))
-                ) : (
-                  <option value={storeInfo.merchantId || ''}>
-                    {storeInfo.storeName || 'Toko Utama'}
-                  </option>
-                )}
-              </select>
-              <ActionTutorialBadge
-                title="Ganti Cabang Toko Aktif"
-                description="Memindahkan tampilan kasir, katalog menu, meja QR, dan statistik ke cabang lain yang dipilih."
-                size="sm"
-                isLight={isLight}
-              />
-            </div>
-
-            {/* Status Integrasi Wajib Mitra KostKu */}
-            <div
-              data-testid="sidebar-mode-mitra"
+            <select
+              value={storeInfo.merchantId || ''}
+              onChange={(e) => handleSwitchPosStore(e.target.value)}
+              aria-label="Pilih Toko Aktif"
               style={{
+                width: '100%',
                 padding: '5px 8px',
                 borderRadius: '7px',
-                border: '1px solid rgba(37, 99, 235, 0.35)',
-                background: isLight ? '#eff6ff' : 'rgba(37, 99, 235, 0.16)',
-                color: isLight ? '#1d4ed8' : '#93c5fd',
-                fontSize: '0.64rem',
-                fontWeight: 800,
-                textAlign: 'center'
+                border: `1px solid ${borderColor}`,
+                background: isLight ? '#f8fafc' : '#0f172a',
+                color: textPrimary,
+                fontSize: '0.69rem',
+                fontWeight: 700,
+                textOverflow: 'ellipsis',
+                overflow: 'hidden',
+                whiteSpace: 'nowrap',
+                cursor: 'pointer'
               }}
             >
-              Mitra Aktif • {kasirWebOnline ? 'Kasir Online' : 'Shift Tutup'}
-            </div>
+              {(storeInfo.allOwnerStores && storeInfo.allOwnerStores.length > 0) ? (
+                storeInfo.allOwnerStores.map(s => (
+                  <option key={s.id} value={s.id}>
+                    {s.name} ({s.kuotaNota} nota)
+                  </option>
+                ))
+              ) : (
+                <option value={storeInfo.merchantId || ''}>
+                  {storeInfo.storeName || 'Toko Utama'}
+                </option>
+              )}
+            </select>
             {storeSwitchMsg && (
               <div style={{
-                fontSize: '0.67rem',
+                fontSize: '0.63rem',
                 fontWeight: 700,
-                padding: '4px 7px',
-                borderRadius: '6px',
+                padding: '3px 6px',
+                borderRadius: '5px',
                 background: isLight ? '#dcfce7' : 'rgba(16, 185, 129, 0.2)',
                 color: isLight ? '#166534' : '#86efac',
                 border: '1px solid #86efac'
@@ -6750,29 +6592,29 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
             )}
           </div>
 
-          {/* Kuota Nota Status Card */}
+          {/* Kuota Nota Status Card (Compact) */}
           <div style={{
             display: 'flex',
             flexDirection: 'column',
-            gap: '8px',
-            padding: '9px 10px',
-            borderRadius: '11px',
+            gap: '5px',
+            padding: '6px 8px',
+            borderRadius: '9px',
             background: storeSaldoNota < storeNotaFeeIdr
               ? (isLight ? '#fee2e2' : 'rgba(239, 68, 68, 0.2)')
               : (isLight ? '#f8fafc' : '#0f172a'),
             border: `1px solid ${borderColor}`,
             boxSizing: 'border-box'
           }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', minWidth: 0 }}>
-                <Coins size={15} color="#d97706" style={{ flexShrink: 0 }} />
-                <span style={{ fontSize: '0.68rem', color: textSecondary, fontWeight: 700 }}>Kuota Nota</span>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '4px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '5px', minWidth: 0 }}>
+                <Coins size={13} color="#d97706" style={{ flexShrink: 0 }} />
+                <span style={{ fontSize: '0.64rem', color: textSecondary, fontWeight: 700 }}>Kuota Nota</span>
               </div>
-              <span style={{ fontSize: '0.78rem', fontWeight: 900, color: textPrimary, whiteSpace: 'nowrap' }}>
-                {storeKuotaNota} lembar
+              <span style={{ fontSize: '0.72rem', fontWeight: 900, color: textPrimary, whiteSpace: 'nowrap' }}>
+                {storeKuotaNota} lbr
               </span>
             </div>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '5px', width: '100%' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '4px', width: '100%' }}>
               <button
                 type="button"
                 data-testid="sidebar-claim-nota-code-btn"
@@ -6781,12 +6623,12 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
                   setShowClaimNotaModal(true);
                 }}
                 style={{
-                  padding: '5px 6px',
-                  borderRadius: '7px',
+                  padding: '4px 5px',
+                  borderRadius: '6px',
                   background: isLight ? '#fdf2f8' : 'rgba(236, 72, 153, 0.2)',
                   color: isLight ? '#be185d' : '#f472b6',
                   border: `1px solid ${isLight ? '#fbcfe8' : 'rgba(236, 72, 153, 0.4)'}`,
-                  fontSize: '0.66rem',
+                  fontSize: '0.63rem',
                   fontWeight: 800,
                   cursor: 'pointer',
                   whiteSpace: 'nowrap',
@@ -6800,12 +6642,12 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
                 type="button"
                 onClick={() => setShowPosTopupModal(true)}
                 style={{
-                  padding: '5px 6px',
-                  borderRadius: '7px',
+                  padding: '4px 5px',
+                  borderRadius: '6px',
                   background: '#2563eb',
                   color: '#ffffff',
                   border: 'none',
-                  fontSize: '0.66rem',
+                  fontSize: '0.63rem',
                   fontWeight: 800,
                   cursor: 'pointer',
                   whiteSpace: 'nowrap',
@@ -6817,90 +6659,78 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
             </div>
           </div>
 
-          {/* Utility Bar: Theme, Audio, Refresh */}
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px' }}>
+          {/* Utility Bar: Theme, Audio, Refresh, Pengaturan */}
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '4px' }}>
             <button
               onClick={toggleTheme}
               style={{
-                flex: 1,
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                gap: '5px',
-                padding: '6px',
-                borderRadius: '8px',
+                padding: '5px',
+                borderRadius: '7px',
                 background: isLight ? '#f1f5f9' : '#1e293b',
                 border: `1px solid ${borderColor}`,
                 color: textSecondary,
-                cursor: 'pointer',
-                fontSize: '0.7rem'
+                cursor: 'pointer'
               }}
               title="Ganti Tema"
             >
-              {isLight ? <Moon size={14} /> : <Sun size={14} color="#f59e0b" />}
+              {isLight ? <Moon size={13} /> : <Sun size={13} color="#f59e0b" />}
             </button>
 
             <button
               onClick={() => setAudioAlert(!audioAlert)}
               style={{
-                flex: 1,
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                gap: '5px',
-                padding: '6px',
-                borderRadius: '8px',
+                padding: '5px',
+                borderRadius: '7px',
                 background: isLight ? '#f1f5f9' : '#1e293b',
                 border: `1px solid ${borderColor}`,
                 color: audioAlert ? '#10b981' : textSecondary,
-                cursor: 'pointer',
-                fontSize: '0.7rem'
+                cursor: 'pointer'
               }}
               title={audioAlert ? 'Suara Aktif' : 'Suara Mati'}
             >
-              {audioAlert ? <Volume2 size={14} /> : <VolumeX size={14} />}
+              {audioAlert ? <Volume2 size={13} /> : <VolumeX size={13} />}
             </button>
 
             <button
               onClick={fetchData}
               style={{
-                flex: 1,
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                gap: '5px',
-                padding: '6px',
-                borderRadius: '8px',
+                padding: '5px',
+                borderRadius: '7px',
                 background: isLight ? '#f1f5f9' : '#1e293b',
                 border: `1px solid ${borderColor}`,
                 color: textSecondary,
-                cursor: 'pointer',
-                fontSize: '0.7rem'
+                cursor: 'pointer'
               }}
               title="Refresh Data"
             >
-              <RefreshCw size={14} />
+              <RefreshCw size={13} />
             </button>
 
             <Link
               to="/pengaturan"
               style={{
-                flex: 1,
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                gap: '5px',
-                padding: '6px',
-                borderRadius: '8px',
+                padding: '5px',
+                borderRadius: '7px',
                 background: isLight ? '#f1f5f9' : '#1e293b',
                 border: `1px solid ${borderColor}`,
                 color: textSecondary,
-                textDecoration: 'none',
-                fontSize: '0.7rem'
+                textDecoration: 'none'
               }}
               title="Pengaturan Akun & Keluar"
             >
-              <Settings size={14} />
+              <Settings size={13} />
             </Link>
           </div>
         </div>
@@ -16873,6 +16703,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
           <div style={{ width: '100%', minWidth: 0, boxSizing: 'border-box' }}>
             <StaffManagementCard
               user={user}
+              defaultStaffType="mitra"
               selectedStaffId={selectedKasirStaff?.id}
               onSelectStaff={(staff) => setSelectedKasirStaff(staff)}
             />
