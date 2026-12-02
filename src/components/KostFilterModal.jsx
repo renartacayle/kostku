@@ -74,7 +74,7 @@ export default function KostFilterModal({
       style={{
         position: 'fixed',
         inset: 0,
-        zIndex: 9999,
+        zIndex: 999999,
         backgroundColor: 'rgba(5, 10, 24, 0.75)',
         backdropFilter: 'blur(8px)',
         WebkitBackdropFilter: 'blur(8px)',

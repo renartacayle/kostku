@@ -12,18 +12,17 @@ async function testSingleUidUnifiedWallet() {
   console.log('Test server active on', baseUrl);
 
   try {
-    // 1. Get POS Store info
-    const storeRes = await fetch(`${baseUrl}/api/pos/store`).then(r => r.json());
-    console.log('1. POS Store Info fetched:', storeRes.storeName, 'UID:', storeRes.uid);
-    assert(storeRes.uid, 'POS store must have a UID');
-
-    const sharedUid = storeRes.uid;
-
-    // 2. Query Unified Wallet via /api/wallet/account/:uid with store UID and with 'pos' alias
+    // 1. Resolve shared unified UID via 'pos' alias, then fetch exact POS Store info
     const walletViaPosRes = await fetch(`${baseUrl}/api/wallet/account/pos`).then(r => r.json());
     assert(walletViaPosRes.success, 'Wallet via pos alias should succeed');
-    assert.strictEqual(walletViaPosRes.unifiedUid, sharedUid, 'pos alias must resolve to shared UID');
+    const sharedUid = walletViaPosRes.unifiedUid;
+    assert(sharedUid, 'pos alias must resolve to a canonical store UID');
 
+    const storeRes = await fetch(`${baseUrl}/api/pos/store?merchantId=${encodeURIComponent(sharedUid)}`).then(r => r.json());
+    console.log('1. POS Store Info fetched:', storeRes.storeName, 'UID:', storeRes.uid);
+    assert.strictEqual(storeRes.uid, sharedUid, 'POS store UID must match unified UID');
+
+    // 2. Verify wallet via explicit shared UID matches /api/wallet/account/pos
     const walletViaUidRes = await fetch(`${baseUrl}/api/wallet/account/${sharedUid}`).then(r => r.json());
     assert(walletViaUidRes.success, 'Wallet via shared UID should succeed');
     assert.strictEqual(walletViaUidRes.wallet.balance, walletViaPosRes.wallet.balance, 'Balances must match exactly');
@@ -33,12 +32,21 @@ async function testSingleUidUnifiedWallet() {
     console.log('Initial wallet balance:', initialBalance);
 
     // 3. Place and pay an order from POS Kasir
-    const products = await fetch(`${baseUrl}/api/pos/products`).then(r => r.json());
-    const tables = await fetch(`${baseUrl}/api/pos/tables`).then(r => r.json());
-    assert(products.length > 0);
-    assert(tables.length > 0);
+    const products = await fetch(`${baseUrl}/api/pos/products?merchantId=${encodeURIComponent(sharedUid)}`).then(r => r.json());
+    let tables = await fetch(`${baseUrl}/api/pos/tables?merchantId=${encodeURIComponent(sharedUid)}`).then(r => r.json());
+    assert(products.length > 0, 'POS store must have products');
+    if (tables.length === 0) {
+      const createdTbl = await fetch(`${baseUrl}/api/pos/tables`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ number: 'Meja Unified Test', storeId: sharedUid })
+      }).then(r => r.json());
+      if (createdTbl?.table) tables = [createdTbl.table];
+    }
+    assert(tables.length > 0, 'POS store must have at least 1 table');
 
     const posOrderPayload = {
+      storeId: sharedUid,
       tableToken: tables[0].qrToken,
       customerName: 'Pelanggan Meja 01',
       customerPhone: '081234567899',
@@ -61,9 +69,12 @@ async function testSingleUidUnifiedWallet() {
       body: JSON.stringify({ method: 'TRIPAY' })
     });
     // Confirm payment
-    await fetch(`${baseUrl}/api/pos/orders/${posOrder.id}/confirm-payment`, { method: 'POST' });
+    const confirmRes = await fetch(`${baseUrl}/api/pos/orders/${posOrder.id}/confirm-payment`, { method: 'POST' }).then(r => r.json());
 
-    const posNetAmount = Math.max(0, posOrder.totalAmount - 100);
+    const basePosAmt = Number(confirmRes?.order?.baseAmountBeforePaymentFee ?? posOrder.baseAmountBeforePaymentFee ?? posOrder.subtotal);
+    const feeIdr = Number(confirmRes?.order?.billing_fee_idr ?? posOrder.billing_fee_idr ?? storeRes.notaFeePerNotaIdr ?? 25);
+    const borneByCustomer = (confirmRes?.order?.notaFeeBearer ?? storeRes.notaFeeBearer) === 'customer';
+    const posNetAmount = borneByCustomer ? basePosAmt : Math.max(0, basePosAmt - feeIdr);
     console.log(`✅ 3. POS Order ${posOrder.id} confirmed paid via TriPay. Net amount: Rp ${posNetAmount}`);
 
     // Verify wallet received POS net amount
@@ -71,7 +82,13 @@ async function testSingleUidUnifiedWallet() {
     assert.strictEqual(walletAfterPos.wallet.balance, initialBalance + posNetAmount);
     console.log(`✅ Wallet balance after POS order: Rp ${walletAfterPos.wallet.balance}`);
 
-    // 4. Place and pay an order from Mitra UMKM (sharing the SAME UID)
+    // 4. Mark cashier online via heartbeat, then place and pay an order from Mitra UMKM (sharing the SAME UID)
+    await fetch(`${baseUrl}/api/pos/store/heartbeat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ merchantId: sharedUid, storeId: sharedUid })
+    });
+
     const mitraOrderPayload = {
       kostUid: 'KOST-JAKSEL-01',
       userId: 'USER-TEST-1',
@@ -126,11 +143,14 @@ async function testSingleUidUnifiedWallet() {
 
     console.log('\n🎉 ALL SINGLE UID UNIFIED WALLET TESTS PASSED WITH 100% SUCCESS!');
   } finally {
+    if (typeof server.closeAllConnections === 'function') server.closeAllConnections();
     server.close();
   }
 }
 
-testSingleUidUnifiedWallet().catch(err => {
-  console.error('❌ Test failed:', err);
-  process.exit(1);
-});
+testSingleUidUnifiedWallet()
+  .then(() => process.exit(0))
+  .catch(err => {
+    console.error('❌ Test failed:', err);
+    process.exit(1);
+  });

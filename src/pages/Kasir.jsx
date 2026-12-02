@@ -4349,11 +4349,11 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
   };
 
   // Palette definitions matching KostKu Theme
-  const bgPage = isLight ? '#f1f5f9' : '#0b0f19';
-  const bgCard = isLight ? '#ffffff' : '#131b2e';
+  const bgPage = isLight ? '#f1f5f9' : '#080d1a';
+  const bgCard = isLight ? '#ffffff' : '#0e1726';
   const textPrimary = isLight ? '#0f172a' : '#f8fafc';
   const textSecondary = isLight ? '#475569' : '#94a3b8';
-  const borderColor = isLight ? '#e2e8f0' : 'rgba(255, 255, 255, 0.1)';
+  const borderColor = isLight ? 'rgba(15, 23, 42, 0.08)' : 'rgba(255, 255, 255, 0.08)';
   const borderLight = isLight ? '#cbd5e1' : 'rgba(255, 255, 255, 0.16)';
 
   const quickPillStyle = (color) => ({
@@ -6047,16 +6047,18 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
   const sidebarItemStyle = (isActive) => ({
     display: 'flex',
     alignItems: 'center',
-    gap: '6px',
-    padding: '6px 8px',
-    borderRadius: '9px',
-    border: isActive ? `1.5px solid ${isLight ? 'rgba(37, 99, 235, 0.45)' : 'rgba(59, 130, 246, 0.55)'}` : `1px solid ${isLight ? 'rgba(15, 23, 42, 0.06)' : 'rgba(255, 255, 255, 0.05)'}`,
+    gap: '9px',
+    padding: '7px 10px',
+    borderRadius: '10px',
+    border: isActive
+      ? `1px solid ${isLight ? 'rgba(37, 99, 235, 0.35)' : 'rgba(59, 130, 246, 0.45)'}`
+      : '1px solid transparent',
     background: isActive
-      ? (isLight ? 'rgba(37, 99, 235, 0.1)' : 'rgba(37, 99, 235, 0.24)')
-      : (isLight ? 'rgba(248, 250, 252, 0.7)' : 'rgba(255, 255, 255, 0.025)'),
-    color: isActive ? '#2563eb' : (isLight ? '#334155' : '#cbd5e1'),
+      ? (isLight ? 'rgba(37, 99, 235, 0.1)' : 'rgba(37, 99, 235, 0.2)')
+      : 'transparent',
+    color: isActive ? (isLight ? '#1d4ed8' : '#60a5fa') : (isLight ? '#334155' : '#cbd5e1'),
     fontWeight: isActive ? 800 : 600,
-    fontSize: '0.71rem',
+    fontSize: '0.78rem',
     cursor: 'pointer',
     textAlign: 'left',
     width: '100%',
@@ -6090,15 +6092,42 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
 
   /** Shared responsive full-page header for all Manajemen Toko views (zero popups). */
   const renderManajemenHeader = (title, subtitle, iconEl, extraActions = null) => (
-    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
-      <div style={{ minWidth: 0 }}>
-        <h2 style={{ margin: 0, fontSize: '1.2rem', fontWeight: 800, color: textPrimary, display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <span style={{ display: 'inline-flex', flexShrink: 0 }}>{iconEl}</span>
-          <span>{title}</span>
-        </h2>
-        <p style={{ margin: '3px 0 0', fontSize: '0.8rem', color: textSecondary }}>
-          {subtitle}
-        </p>
+    <div style={{
+      display: 'flex',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      flexWrap: 'wrap',
+      gap: '12px',
+      padding: '0.95rem 1.25rem',
+      borderRadius: '18px',
+      background: isLight
+        ? 'radial-gradient(circle at top right, rgba(37, 99, 235, 0.05), transparent 55%), #ffffff'
+        : 'radial-gradient(circle at top right, rgba(56, 189, 248, 0.09), transparent 55%), #0e1726',
+      border: isLight ? '1px solid rgba(15, 23, 42, 0.08)' : '1px solid rgba(56, 189, 248, 0.16)',
+      boxShadow: isLight ? '0 4px 16px rgba(15, 23, 42, 0.04)' : '0 10px 28px rgba(2, 6, 23, 0.45)'
+    }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: '11px', minWidth: 0 }}>
+        <div style={{
+          width: '38px',
+          height: '38px',
+          borderRadius: '11px',
+          background: isLight ? '#f1f5f9' : '#080d1a',
+          border: `1px solid ${borderColor}`,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          flexShrink: 0
+        }}>
+          {iconEl}
+        </div>
+        <div style={{ minWidth: 0 }}>
+          <h2 style={{ margin: 0, fontSize: '1.18rem', fontWeight: 900, color: textPrimary, letterSpacing: '-0.25px' }}>
+            {title}
+          </h2>
+          <p style={{ margin: '2px 0 0', fontSize: '0.78rem', color: textSecondary }}>
+            {subtitle}
+          </p>
+        </div>
       </div>
       <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
         {extraActions}
@@ -6109,15 +6138,14 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
             display: 'inline-flex',
             alignItems: 'center',
             gap: '6px',
-            padding: '7px 12px',
+            padding: '8px 13px',
             borderRadius: '10px',
             border: `1px solid ${borderColor}`,
-            background: isLight ? '#ffffff' : '#1e293b',
+            background: isLight ? '#f8fafc' : '#080d1a',
             color: textPrimary,
             fontSize: '0.76rem',
             fontWeight: 700,
-            cursor: 'pointer',
-            boxShadow: 'var(--shadow-sm)'
+            cursor: 'pointer'
           }}
         >
           <ArrowLeft size={14} />
@@ -6211,43 +6239,44 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
       color: textPrimary,
       fontFamily: 'var(--font-main, "Plus Jakarta Sans", sans-serif)'
     }}>
-      {/* ── DESKTOP LEFT SIDEBAR (ZERO-SCROLL, CORRELATED 2-COL GRID) ── */}
+      {/* ── DESKTOP LEFT SIDEBAR (1-COLUMN MODUL KASIR & MANAJEMEN TOKO) ── */}
       <aside className="pos-desktop-sidebar desktop-only" style={{
-        background: bgCard,
+        background: isLight ? '#ffffff' : '#0b1220',
         borderRight: `1px solid ${borderColor}`,
-        padding: '0.7rem 0.65rem',
+        padding: '0.75rem 0.7rem',
         display: 'flex',
         flexDirection: 'column',
         justifyContent: 'space-between',
-        gap: '6px',
+        gap: '8px',
         boxSizing: 'border-box',
         overflow: 'hidden'
       }}>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '7px', minHeight: 0 }}>
+        {/* Top Fixed Brand + CTA */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '9px', flexShrink: 0 }}>
           {/* Header Toko / Brand KostKu POS */}
           <div style={{
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
             gap: '6px',
-            paddingBottom: '6px',
+            paddingBottom: '8px',
             borderBottom: `1px solid ${borderColor}`
           }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '7px', minWidth: 0, flex: 1 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0, flex: 1 }}>
               <img 
                 src={storeInfo.photo || '/logo.png'} 
                 alt={storeInfo.storeName || 'Logo KostKu'} 
-                style={{ width: '28px', height: '28px', borderRadius: '8px', objectFit: storeInfo.photo ? 'cover' : 'contain', flexShrink: 0 }} 
+                style={{ width: '32px', height: '32px', borderRadius: '9px', objectFit: storeInfo.photo ? 'cover' : 'contain', flexShrink: 0 }} 
               />
               <div style={{ minWidth: 0, flex: 1 }}>
                 <div style={{
-                  fontSize: '0.8rem',
+                  fontSize: '0.84rem',
                   fontWeight: 900,
                   color: textPrimary,
                   letterSpacing: '-0.3px',
                   display: 'flex',
                   alignItems: 'center',
-                  gap: '3px',
+                  gap: '4px',
                   minWidth: 0
                 }}>
                   <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
@@ -6270,7 +6299,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
                     style={{
                       background: 'transparent',
                       border: 'none',
-                      padding: '1px',
+                      padding: '2px',
                       cursor: 'pointer',
                       color: textSecondary,
                       display: 'inline-flex',
@@ -6278,15 +6307,15 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
                       flexShrink: 0
                     }}
                   >
-                    <Edit3 size={11} />
+                    <Edit3 size={12} />
                   </button>
                   {storeInfo.isValidated && (
-                    <span style={{ fontSize: '0.52rem', fontWeight: 800, padding: '1px 4px', borderRadius: '999px', background: '#16a34a', color: '#ffffff' }}>✓</span>
+                    <span style={{ fontSize: '0.54rem', fontWeight: 800, padding: '1px 4px', borderRadius: '999px', background: '#16a34a', color: '#ffffff' }}>✓</span>
                   )}
                 </div>
-                <div style={{ fontSize: '0.62rem', color: textSecondary, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                <div style={{ fontSize: '0.66rem', color: textSecondary, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                   <span>{storeInfo.location || 'Kantin'}</span>
-                  <span> • </span>
+                  <span> &bull; </span>
                   <span style={{ color: isDirectMitraNav ? '#ec4899' : '#10b981', fontWeight: 700 }}>
                     {(user?.name || 'Kasir').split(' ')[0]}
                   </span>
@@ -6302,10 +6331,10 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                width: '26px',
-                height: '26px',
-                borderRadius: '7px',
-                background: isLight ? '#f1f5f9' : '#1e293b',
+                width: '28px',
+                height: '28px',
+                borderRadius: '8px',
+                background: isLight ? '#f1f5f9' : '#131d31',
                 border: `1px solid ${borderColor}`,
                 color: textSecondary,
                 flexShrink: 0
@@ -6315,8 +6344,8 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
             </Link>
           </div>
 
-          {/* Tombol Utama: + Tambah Menu */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '5px', width: '100%' }}>
+          {/* Tombol Menonjol Utama: + Tambah Menu Pelanggan */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', width: '100%' }}>
             <button
               type="button"
               onClick={handleOpenAddMenu}
@@ -6326,21 +6355,21 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                gap: '6px',
-                padding: '7px 10px',
-                borderRadius: '10px',
+                gap: '8px',
+                padding: '9px 12px',
+                borderRadius: '11px',
                 background: 'linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%)',
                 color: '#ffffff',
                 border: 'none',
                 fontWeight: 800,
-                fontSize: '0.76rem',
+                fontSize: '0.8rem',
                 cursor: 'pointer',
-                boxShadow: '0 3px 10px rgba(37, 99, 235, 0.32)'
+                boxShadow: '0 4px 14px rgba(37, 99, 235, 0.35)'
               }}
               title="Tambah Menu Makanan/Minuman Baru untuk Pelanggan"
             >
-              <Plus size={15} strokeWidth={2.8} />
-              <span>Tambah Menu</span>
+              <Plus size={16} strokeWidth={2.8} />
+              <span>+ Tambah Menu</span>
             </button>
             <ActionTutorialBadge
               title="Tambah Menu Baru"
@@ -6349,141 +6378,172 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
               isLight={isLight}
             />
           </div>
+        </div>
 
-          {/* Group 1: Operasional Kasir & Shift (Correlated 2-Column Grid) */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-            <span style={{ fontSize: '0.58rem', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.05em', color: textSecondary, paddingLeft: '2px' }}>
-              Operasional Kasir
+        {/* Scrollable Middle Navigation (Classic 1-Column List) */}
+        <div
+          className="kasir-sidebar-scroll"
+          style={{
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '8px',
+            flex: 1,
+            minHeight: 0,
+            overflowY: 'auto',
+            paddingRight: '2px'
+          }}
+        >
+          {/* Group 1: MODUL KASIR */}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+            <span style={{
+              fontSize: '0.62rem',
+              fontWeight: 800,
+              textTransform: 'uppercase',
+              letterSpacing: '0.06em',
+              color: textSecondary,
+              padding: '4px 10px 2px'
+            }}>
+              MODUL KASIR
             </span>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '4px' }}>
-              <button type="button" onClick={() => setActiveTab('pos')} style={sidebarItemStyle(activeTab === 'pos')}>
-                <ShoppingBag size={14} color={activeTab === 'pos' ? '#2563eb' : '#3b82f6'} style={{ flexShrink: 0 }} />
-                <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis' }}>Kasir POS</span>
-                {Object.values(posCart).length > 0 && (
-                  <span style={{ fontSize: '0.56rem', fontWeight: 900, background: '#2563eb', color: '#ffffff', padding: '0 4px', borderRadius: '999px' }}>
-                    {Object.values(posCart).reduce((s, it) => s + it.qty, 0)}
-                  </span>
-                )}
-              </button>
 
-              <button type="button" onClick={() => setActiveTab('kds')} style={sidebarItemStyle(activeTab === 'kds')}>
-                <ChefHat size={14} color={activeTab === 'kds' ? '#2563eb' : '#f97316'} style={{ flexShrink: 0 }} />
-                <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis' }}>Dapur KDS</span>
-                {pendingOrders.length > 0 && (
-                  <span style={{ fontSize: '0.56rem', fontWeight: 900, background: '#ef4444', color: '#ffffff', padding: '0 4px', borderRadius: '999px' }}>
-                    {pendingOrders.length}
-                  </span>
-                )}
-              </button>
+            <button type="button" onClick={() => setActiveTab('dashboard')} style={sidebarItemStyle(activeTab === 'dashboard')}>
+              <LayoutDashboard size={16} strokeWidth={activeTab === 'dashboard' ? 2.5 : 2} style={{ flexShrink: 0 }} />
+              <span style={{ flex: 1 }}>Dashboard Kasir</span>
+              {cashierShift.isOpen && (
+                <span style={{ fontSize: '0.6rem', fontWeight: 800, background: '#10b981', color: '#ffffff', padding: '1px 7px', borderRadius: '999px' }}>
+                  Buka
+                </span>
+              )}
+            </button>
 
-              <button type="button" onClick={() => setActiveTab('dashboard')} style={sidebarItemStyle(activeTab === 'dashboard')}>
-                <LayoutDashboard size={14} style={{ flexShrink: 0 }} />
-                <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis' }}>Dashboard</span>
-                {cashierShift.isOpen && (
-                  <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: '#10b981', flexShrink: 0 }} title="Shift Buka" />
-                )}
-              </button>
+            <button type="button" onClick={() => setActiveTab('pos')} style={sidebarItemStyle(activeTab === 'pos')}>
+              <ShoppingBag size={16} color={activeTab === 'pos' ? (isLight ? '#1d4ed8' : '#60a5fa') : '#3b82f6'} strokeWidth={activeTab === 'pos' ? 2.5 : 2} style={{ flexShrink: 0 }} />
+              <span style={{ flex: 1 }}>Kasir POS</span>
+              {Object.values(posCart).length > 0 && (
+                <span style={{ fontSize: '0.62rem', fontWeight: 900, background: '#2563eb', color: '#ffffff', padding: '1px 6px', borderRadius: '999px' }}>
+                  {Object.values(posCart).reduce((s, it) => s + it.qty, 0)}
+                </span>
+              )}
+            </button>
 
-              <button type="button" data-testid="kasir-nav-closing" onClick={openClosingShiftPage} style={sidebarItemStyle(activeTab === 'closing')}>
-                <Lock size={14} color={activeTab === 'closing' ? '#2563eb' : '#ef4444'} style={{ flexShrink: 0 }} />
-                <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis' }}>Tutup Shift</span>
-              </button>
+            <button type="button" onClick={() => setActiveTab('kds')} style={sidebarItemStyle(activeTab === 'kds')}>
+              <ChefHat size={16} color={activeTab === 'kds' ? (isLight ? '#1d4ed8' : '#60a5fa') : '#f97316'} strokeWidth={activeTab === 'kds' ? 2.5 : 2} style={{ flexShrink: 0 }} />
+              <span style={{ flex: 1 }}>Dapur (KDS)</span>
+              {pendingOrders.length > 0 && (
+                <span style={{ fontSize: '0.62rem', fontWeight: 900, background: '#ef4444', color: '#ffffff', padding: '1px 6px', borderRadius: '999px' }}>
+                  {pendingOrders.length}
+                </span>
+              )}
+            </button>
 
-              <button type="button" onClick={() => setActiveTab('tables')} style={sidebarItemStyle(activeTab === 'tables')}>
-                <QrCode size={14} style={{ flexShrink: 0 }} />
-                <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis' }}>Meja QR</span>
-                <span style={{ fontSize: '0.58rem', fontWeight: 700, color: textSecondary }}>{tables.length}</span>
-              </button>
+            <button type="button" data-testid="kasir-nav-closing" onClick={openClosingShiftPage} style={sidebarItemStyle(activeTab === 'closing')}>
+              <Lock size={16} color={activeTab === 'closing' ? (isLight ? '#1d4ed8' : '#60a5fa') : '#ef4444'} strokeWidth={activeTab === 'closing' ? 2.5 : 2} style={{ flexShrink: 0 }} />
+              <span style={{ flex: 1 }}>Tutup Shift &amp; Foto</span>
+              <span style={{
+                fontSize: '0.58rem',
+                fontWeight: 800,
+                padding: '1px 6px',
+                borderRadius: '999px',
+                background: cashierShift.isOpen ? (isLight ? '#fee2e2' : 'rgba(239, 68, 68, 0.2)') : (isLight ? '#f1f5f9' : 'rgba(148, 163, 184, 0.2)'),
+                color: cashierShift.isOpen ? (isLight ? '#b91c1c' : '#fca5a5') : textSecondary,
+                border: `1px solid ${cashierShift.isOpen ? (isLight ? '#fecaca' : 'rgba(239, 68, 68, 0.35)') : borderColor}`
+              }}>
+                {cashierShift.isOpen ? 'Aktif' : 'Riwayat'}
+              </span>
+            </button>
 
-              <button type="button" onClick={() => setActiveTab('hardware')} style={sidebarItemStyle(activeTab === 'hardware')}>
-                <Printer size={14} color={activeTab === 'hardware' ? '#2563eb' : '#059669'} style={{ flexShrink: 0 }} />
-                <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis' }}>Laci &amp; Print</span>
-              </button>
-            </div>
+            <button type="button" onClick={() => setActiveTab('settings')} style={sidebarItemStyle(activeTab === 'settings')}>
+              <DollarSign size={16} color={activeTab === 'settings' ? (isLight ? '#1d4ed8' : '#60a5fa') : '#10b981'} strokeWidth={activeTab === 'settings' ? 2.5 : 2} style={{ flexShrink: 0 }} />
+              <span style={{ flex: 1 }}>Keuangan</span>
+            </button>
+
+            <button type="button" data-testid="kasir-nav-forecast" onClick={() => setActiveTab('forecast')} style={sidebarItemStyle(activeTab === 'forecast')}>
+              <Beaker size={16} color="#c084fc" strokeWidth={activeTab === 'forecast' ? 2.5 : 2} style={{ flexShrink: 0 }} />
+              <span style={{ flex: 1 }}>Forecast</span>
+              {renderForecastBetaPill(true)}
+            </button>
+
+            <button type="button" onClick={() => setActiveTab('tables')} style={sidebarItemStyle(activeTab === 'tables')}>
+              <QrCode size={16} strokeWidth={activeTab === 'tables' ? 2.5 : 2} style={{ flexShrink: 0 }} />
+              <span style={{ flex: 1 }}>Meja QR</span>
+              <span style={{ fontSize: '0.64rem', fontWeight: 700, color: textSecondary }}>{tables.length}</span>
+            </button>
+
+            <button type="button" onClick={() => setActiveTab('hardware')} style={sidebarItemStyle(activeTab === 'hardware')}>
+              <Printer size={16} color={activeTab === 'hardware' ? (isLight ? '#1d4ed8' : '#60a5fa') : '#059669'} style={{ flexShrink: 0 }} />
+              <span style={{ flex: 1 }}>Laci &amp; Printer</span>
+            </button>
           </div>
 
-          {/* Group 2: Keuangan & Analitik */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-            <span style={{ fontSize: '0.58rem', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.05em', color: textSecondary, paddingLeft: '2px' }}>
-              Keuangan &amp; Analitik
+          {/* Group 2: MANAJEMEN TOKO */}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+            <span style={{
+              fontSize: '0.62rem',
+              fontWeight: 800,
+              textTransform: 'uppercase',
+              letterSpacing: '0.06em',
+              color: textSecondary,
+              padding: '4px 10px 2px'
+            }}>
+              MANAJEMEN TOKO
             </span>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '4px' }}>
-              <button type="button" onClick={() => setActiveTab('settings')} style={sidebarItemStyle(activeTab === 'settings')}>
-                <DollarSign size={14} color={activeTab === 'settings' ? '#2563eb' : '#10b981'} style={{ flexShrink: 0 }} />
-                <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis' }}>Keuangan</span>
-              </button>
 
-              <button type="button" data-testid="kasir-nav-forecast" onClick={() => setActiveTab('forecast')} style={sidebarItemStyle(activeTab === 'forecast')}>
-                <Beaker size={14} color="#c084fc" style={{ flexShrink: 0 }} />
-                <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis' }}>Forecast</span>
-                {renderForecastBetaPill(true)}
-              </button>
-            </div>
-          </div>
+            <button type="button" onClick={() => { setActiveTab('promo'); loadPromos(); }} style={sidebarItemStyle(activeTab === 'promo')}>
+              <Tag size={16} color={activeTab === 'promo' ? (isLight ? '#1d4ed8' : '#60a5fa') : '#f59e0b'} style={{ flexShrink: 0 }} />
+              <span style={{ flex: 1 }}>Promo &amp; Diskon</span>
+            </button>
 
-          {/* Group 3: Manajemen Toko & Tim (Correlated 2-Column Grid) */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-            <span style={{ fontSize: '0.58rem', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.05em', color: textSecondary, paddingLeft: '2px' }}>
-              Manajemen Toko
-            </span>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '4px' }}>
-              <button type="button" onClick={() => { setActiveTab('promo'); loadPromos(); }} style={sidebarItemStyle(activeTab === 'promo')}>
-                <Tag size={14} color={activeTab === 'promo' ? '#2563eb' : '#f59e0b'} style={{ flexShrink: 0 }} />
-                <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis' }}>Promo</span>
-              </button>
+            <button type="button" data-testid="sidebar-extras-btn" onClick={() => { setActiveTab('extras'); loadStoreExtras(); }} style={sidebarItemStyle(activeTab === 'extras')}>
+              <PlusCircle size={16} color={activeTab === 'extras' ? (isLight ? '#1d4ed8' : '#60a5fa') : '#d97706'} style={{ flexShrink: 0 }} />
+              <span style={{ flex: 1 }}>Extra &amp; Topping</span>
+              {storeExtras.filter(e => e.isAvailable !== false).length > 0 && (
+                <span style={{ fontSize: '0.6rem', fontWeight: 900, background: '#d97706', color: '#ffffff', padding: '1px 5px', borderRadius: '999px' }}>
+                  {storeExtras.filter(e => e.isAvailable !== false).length}
+                </span>
+              )}
+            </button>
 
-              <button type="button" data-testid="sidebar-extras-btn" onClick={() => { setActiveTab('extras'); loadStoreExtras(); }} style={sidebarItemStyle(activeTab === 'extras')}>
-                <PlusCircle size={14} color={activeTab === 'extras' ? '#2563eb' : '#d97706'} style={{ flexShrink: 0 }} />
-                <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis' }}>Extra</span>
-                {storeExtras.filter(e => e.isAvailable !== false).length > 0 && (
-                  <span style={{ fontSize: '0.56rem', fontWeight: 900, background: '#d97706', color: '#ffffff', padding: '0 4px', borderRadius: '999px' }}>
-                    {storeExtras.filter(e => e.isAvailable !== false).length}
-                  </span>
-                )}
-              </button>
+            <button
+              type="button"
+              onClick={() => {
+                setActiveTab('inventory');
+                setInventoryTab('stock');
+                loadInventory();
+                loadRecipes();
+              }}
+              style={sidebarItemStyle(activeTab === 'inventory')}
+            >
+              <Package size={16} color={activeTab === 'inventory' ? (isLight ? '#1d4ed8' : '#60a5fa') : '#ef4444'} style={{ flexShrink: 0 }} />
+              <span style={{ flex: 1 }}>Gudang &amp; Stok</span>
+              {inventoryAlerts.length > 0 && (
+                <span style={{ fontSize: '0.6rem', fontWeight: 900, background: '#ef4444', color: '#ffffff', padding: '1px 5px', borderRadius: '999px' }}>
+                  {inventoryAlerts.length}!
+                </span>
+              )}
+            </button>
 
-              <button
-                type="button"
-                onClick={() => {
-                  setActiveTab('inventory');
-                  setInventoryTab('stock');
-                  loadInventory();
-                  loadRecipes();
-                }}
-                style={sidebarItemStyle(activeTab === 'inventory')}
-              >
-                <Package size={14} color={activeTab === 'inventory' ? '#2563eb' : '#ef4444'} style={{ flexShrink: 0 }} />
-                <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis' }}>Gudang</span>
-                {inventoryAlerts.length > 0 && (
-                  <span style={{ fontSize: '0.56rem', fontWeight: 900, background: '#ef4444', color: '#ffffff', padding: '0 4px', borderRadius: '999px' }}>
-                    {inventoryAlerts.length}!
-                  </span>
-                )}
-              </button>
+            <button type="button" onClick={() => setActiveTab('loyalty')} style={sidebarItemStyle(activeTab === 'loyalty')}>
+              <Award size={16} color={activeTab === 'loyalty' ? (isLight ? '#1d4ed8' : '#60a5fa') : '#3b82f6'} style={{ flexShrink: 0 }} />
+              <span style={{ flex: 1 }}>Stamp Loyalti</span>
+            </button>
 
-              <button type="button" onClick={() => setActiveTab('loyalty')} style={sidebarItemStyle(activeTab === 'loyalty')}>
-                <Award size={14} color={activeTab === 'loyalty' ? '#2563eb' : '#3b82f6'} style={{ flexShrink: 0 }} />
-                <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis' }}>Stamp</span>
-              </button>
+            <button type="button" onClick={() => setActiveTab('karyawan')} style={sidebarItemStyle(activeTab === 'karyawan')}>
+              <Users size={16} color={activeTab === 'karyawan' ? (isLight ? '#1d4ed8' : '#60a5fa') : '#a855f7'} style={{ flexShrink: 0 }} />
+              <span style={{ flex: 1 }}>Karyawan</span>
+            </button>
 
-              <button type="button" onClick={() => setActiveTab('karyawan')} style={sidebarItemStyle(activeTab === 'karyawan')}>
-                <Users size={14} color={activeTab === 'karyawan' ? '#2563eb' : '#a855f7'} style={{ flexShrink: 0 }} />
-                <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis' }}>Karyawan</span>
-              </button>
-
-              <button type="button" onClick={() => setActiveTab('store')} style={sidebarItemStyle(activeTab === 'store')}>
-                <MapPin size={14} color={activeTab === 'store' ? '#2563eb' : '#14b8a6'} style={{ flexShrink: 0 }} />
-                <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis' }}>Lokasi</span>
-              </button>
-            </div>
+            <button type="button" onClick={() => setActiveTab('store')} style={sidebarItemStyle(activeTab === 'store')}>
+              <MapPin size={16} color={activeTab === 'store' ? (isLight ? '#1d4ed8' : '#60a5fa') : '#14b8a6'} style={{ flexShrink: 0 }} />
+              <span style={{ flex: 1 }}>Lokasi Toko</span>
+            </button>
 
             <button type="button" data-testid="kasir-nav-mitra" onClick={() => setActiveTab('mitra')} style={sidebarItemStyle(activeTab === 'mitra')}>
-              <Sparkles size={14} color={activeTab === 'mitra' ? '#2563eb' : '#059669'} style={{ flexShrink: 0 }} />
+              <Sparkles size={16} color={activeTab === 'mitra' ? (isLight ? '#1d4ed8' : '#60a5fa') : '#059669'} style={{ flexShrink: 0 }} />
               <span style={{ flex: 1 }}>Mitra &amp; Warung</span>
               <span style={{
-                fontSize: '0.56rem',
+                fontSize: '0.58rem',
                 fontWeight: 800,
-                padding: '1px 5px',
+                padding: '1px 6px',
                 borderRadius: '999px',
                 background: isLight ? '#dbeafe' : 'rgba(37, 99, 235, 0.2)',
                 color: isLight ? '#1d4ed8' : '#93c5fd'
@@ -6494,56 +6554,48 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
           </div>
         </div>
 
-        {/* Sidebar Bottom / Footer (Compact Zero-Scroll) */}
+        {/* Bottom Fixed Footer: TOKO AKTIF, Status Pill, Kuota Nota, Utilities */}
         <div style={{
           display: 'flex',
           flexDirection: 'column',
-          gap: '6px',
-          paddingTop: '6px',
+          gap: '7px',
+          paddingTop: '8px',
           borderTop: `1px solid ${borderColor}`,
           flexShrink: 0
         }}>
-          {/* Multi-Store Switcher & Buat Toko Baru */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '4px' }}>
-              <span style={{ fontSize: '0.6rem', fontWeight: 800, color: textSecondary, textTransform: 'uppercase', letterSpacing: '0.3px' }}>
-                Toko ({(storeInfo.allOwnerStores || []).length || 1})
+              <span style={{ fontSize: '0.62rem', fontWeight: 800, color: textSecondary, textTransform: 'uppercase', letterSpacing: '0.3px' }}>
+                TOKO AKTIF ({(storeInfo.allOwnerStores || []).length || 1})
               </span>
               <div style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                <span
-                  data-testid="sidebar-mode-mitra"
-                  style={{
-                    padding: '1px 5px',
-                    borderRadius: '5px',
-                    background: isLight ? '#eff6ff' : 'rgba(37, 99, 235, 0.16)',
-                    color: isLight ? '#1d4ed8' : '#93c5fd',
-                    fontSize: '0.58rem',
-                    fontWeight: 800
-                  }}
-                >
-                  {kasirWebOnline ? '● Online' : 'Tutup'}
-                </span>
                 <button
                   type="button"
                   onClick={handleOpenCreateStoreModal}
                   style={{
                     display: 'inline-flex',
                     alignItems: 'center',
-                    gap: '2px',
-                    padding: '2px 6px',
-                    borderRadius: '5px',
-                    border: '1px solid #2563eb',
-                    background: isLight ? '#eff6ff' : 'rgba(37, 99, 235, 0.2)',
-                    color: '#2563eb',
-                    fontSize: '0.62rem',
+                    gap: '3px',
+                    padding: '2px 7px',
+                    borderRadius: '6px',
+                    border: '1px solid rgba(59, 130, 246, 0.45)',
+                    background: isLight ? '#eff6ff' : 'rgba(37, 99, 235, 0.18)',
+                    color: isLight ? '#1d4ed8' : '#60a5fa',
+                    fontSize: '0.64rem',
                     fontWeight: 800,
                     cursor: 'pointer'
                   }}
                   title="Buat toko / cabang kasir baru"
                 >
                   <Plus size={10} />
-                  <span>Toko</span>
+                  <span>Buat Toko</span>
                 </button>
+                <ActionTutorialBadge
+                  title="Multi-Toko & Switch Cabang"
+                  description="Kelola beberapa cabang toko atau usaha sekaligus dan berpindah antar cabang dengan satu klik."
+                  size="sm"
+                  isLight={isLight}
+                />
               </div>
             </div>
             <select
@@ -6552,12 +6604,12 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
               aria-label="Pilih Toko Aktif"
               style={{
                 width: '100%',
-                padding: '5px 8px',
-                borderRadius: '7px',
+                padding: '6px 8px',
+                borderRadius: '8px',
                 border: `1px solid ${borderColor}`,
-                background: isLight ? '#f8fafc' : '#0f172a',
+                background: isLight ? '#f8fafc' : '#0e1726',
                 color: textPrimary,
-                fontSize: '0.69rem',
+                fontSize: '0.72rem',
                 fontWeight: 700,
                 textOverflow: 'ellipsis',
                 overflow: 'hidden',
@@ -6577,6 +6629,21 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
                 </option>
               )}
             </select>
+            <div
+              data-testid="sidebar-mode-mitra"
+              style={{
+                padding: '4px 8px',
+                borderRadius: '7px',
+                border: `1px solid ${borderColor}`,
+                background: isLight ? '#eff6ff' : 'rgba(37, 99, 235, 0.12)',
+                color: isLight ? '#1d4ed8' : '#60a5fa',
+                fontSize: '0.64rem',
+                fontWeight: 800,
+                textAlign: 'center'
+              }}
+            >
+              Mitra Aktif &bull; {kasirWebOnline ? 'Kasir Online' : 'Tutup'}
+            </div>
             {storeSwitchMsg && (
               <div style={{
                 fontSize: '0.63rem',
@@ -6592,29 +6659,29 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
             )}
           </div>
 
-          {/* Kuota Nota Status Card (Compact) */}
+          {/* Kuota Nota Card */}
           <div style={{
             display: 'flex',
             flexDirection: 'column',
             gap: '5px',
-            padding: '6px 8px',
-            borderRadius: '9px',
+            padding: '7px 8px',
+            borderRadius: '10px',
             background: storeSaldoNota < storeNotaFeeIdr
-              ? (isLight ? '#fee2e2' : 'rgba(239, 68, 68, 0.2)')
-              : (isLight ? '#f8fafc' : '#0f172a'),
+              ? (isLight ? '#fee2e2' : 'rgba(239, 68, 68, 0.16)')
+              : (isLight ? '#f8fafc' : '#0e1726'),
             border: `1px solid ${borderColor}`,
             boxSizing: 'border-box'
           }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '4px' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '5px', minWidth: 0 }}>
                 <Coins size={13} color="#d97706" style={{ flexShrink: 0 }} />
-                <span style={{ fontSize: '0.64rem', color: textSecondary, fontWeight: 700 }}>Kuota Nota</span>
+                <span style={{ fontSize: '0.66rem', color: textSecondary, fontWeight: 700 }}>Kuota Nota</span>
               </div>
-              <span style={{ fontSize: '0.72rem', fontWeight: 900, color: textPrimary, whiteSpace: 'nowrap' }}>
-                {storeKuotaNota} lbr
+              <span style={{ fontSize: '0.74rem', fontWeight: 900, color: textPrimary, whiteSpace: 'nowrap' }}>
+                {storeKuotaNota} lembar
               </span>
             </div>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '4px', width: '100%' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '5px', width: '100%' }}>
               <button
                 type="button"
                 data-testid="sidebar-claim-nota-code-btn"
@@ -6623,12 +6690,12 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
                   setShowClaimNotaModal(true);
                 }}
                 style={{
-                  padding: '4px 5px',
-                  borderRadius: '6px',
-                  background: isLight ? '#fdf2f8' : 'rgba(236, 72, 153, 0.2)',
+                  padding: '5px 6px',
+                  borderRadius: '7px',
+                  background: isLight ? '#fdf2f8' : 'rgba(236, 72, 153, 0.16)',
                   color: isLight ? '#be185d' : '#f472b6',
-                  border: `1px solid ${isLight ? '#fbcfe8' : 'rgba(236, 72, 153, 0.4)'}`,
-                  fontSize: '0.63rem',
+                  border: `1px solid ${isLight ? '#fbcfe8' : 'rgba(236, 72, 153, 0.35)'}`,
+                  fontSize: '0.65rem',
                   fontWeight: 800,
                   cursor: 'pointer',
                   whiteSpace: 'nowrap',
@@ -6642,12 +6709,12 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
                 type="button"
                 onClick={() => setShowPosTopupModal(true)}
                 style={{
-                  padding: '4px 5px',
-                  borderRadius: '6px',
+                  padding: '5px 6px',
+                  borderRadius: '7px',
                   background: '#2563eb',
                   color: '#ffffff',
                   border: 'none',
-                  fontSize: '0.63rem',
+                  fontSize: '0.65rem',
                   fontWeight: 800,
                   cursor: 'pointer',
                   whiteSpace: 'nowrap',
@@ -6667,9 +6734,9 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                padding: '5px',
-                borderRadius: '7px',
-                background: isLight ? '#f1f5f9' : '#1e293b',
+                padding: '6px',
+                borderRadius: '8px',
+                background: isLight ? '#f1f5f9' : '#131d31',
                 border: `1px solid ${borderColor}`,
                 color: textSecondary,
                 cursor: 'pointer'
@@ -6685,9 +6752,9 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                padding: '5px',
-                borderRadius: '7px',
-                background: isLight ? '#f1f5f9' : '#1e293b',
+                padding: '6px',
+                borderRadius: '8px',
+                background: isLight ? '#f1f5f9' : '#131d31',
                 border: `1px solid ${borderColor}`,
                 color: audioAlert ? '#10b981' : textSecondary,
                 cursor: 'pointer'
@@ -6703,9 +6770,9 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                padding: '5px',
-                borderRadius: '7px',
-                background: isLight ? '#f1f5f9' : '#1e293b',
+                padding: '6px',
+                borderRadius: '8px',
+                background: isLight ? '#f1f5f9' : '#131d31',
                 border: `1px solid ${borderColor}`,
                 color: textSecondary,
                 cursor: 'pointer'
@@ -6721,9 +6788,9 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                padding: '5px',
-                borderRadius: '7px',
-                background: isLight ? '#f1f5f9' : '#1e293b',
+                padding: '6px',
+                borderRadius: '8px',
+                background: isLight ? '#f1f5f9' : '#131d31',
                 border: `1px solid ${borderColor}`,
                 color: textSecondary,
                 textDecoration: 'none'
@@ -8019,58 +8086,102 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
             </div>
           )}
 
-          {/* Streamlined Single-Row Header Bar (Desktop Only — Mobile Integrated inside Hero Card) */}
+          {/* Streamlined Executive Command Banner (Desktop Only — Mobile Integrated inside Hero Card) */}
           <div
             className="bento-header-wrap bento-desktop-only"
             style={{
               display: 'flex',
               justifyContent: 'space-between',
               alignItems: 'center',
-              marginBottom: '0.9rem',
+              marginBottom: '1rem',
+              padding: '0.95rem 1.25rem',
+              borderRadius: '18px',
+              background: isLight
+                ? 'radial-gradient(circle at top right, rgba(37, 99, 235, 0.06), transparent 55%), #ffffff'
+                : 'radial-gradient(circle at top right, rgba(56, 189, 248, 0.1), transparent 55%), #0e1726',
+              border: isLight ? '1px solid rgba(15, 23, 42, 0.08)' : '1px solid rgba(56, 189, 248, 0.18)',
+              boxShadow: isLight ? '0 4px 16px rgba(15, 23, 42, 0.04)' : '0 10px 28px rgba(2, 6, 23, 0.45)',
               flexWrap: 'wrap',
-              gap: '10px'
+              gap: '12px'
             }}
           >
-            <div style={{ minWidth: 0 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                <h2 style={{
-                  margin: 0,
-                  fontSize: '1.22rem',
-                  fontWeight: 900,
-                  color: textPrimary,
-                  letterSpacing: '-0.3px'
-                }}>
-                  Dashboard Kasir
-                </h2>
-                <span style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '5px',
-                  padding: '3px 9px',
-                  borderRadius: '999px',
-                  fontSize: '0.7rem',
-                  fontWeight: 800,
-                  whiteSpace: 'nowrap',
-                  background: cashierShift.isOpen ? (isLight ? '#dcfce7' : 'rgba(16, 185, 129, 0.2)') : (isLight ? '#fee2e2' : 'rgba(239, 68, 68, 0.2)'),
-                  color: cashierShift.isOpen ? (isLight ? '#047857' : '#34d399') : '#ef4444',
-                  border: cashierShift.isOpen ? '1px solid rgba(16, 185, 129, 0.4)' : '1px solid rgba(239, 68, 68, 0.4)'
-                }}>
-                  <span style={{
-                    width: '6px',
-                    height: '6px',
-                    borderRadius: '50%',
-                    background: cashierShift.isOpen ? '#10b981' : '#ef4444'
-                  }} />
-                  {cashierShift.isOpen ? 'Shift Aktif' : 'Shift Tutup'}
-                </span>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '12px', minWidth: 0 }}>
+              <div style={{
+                width: '40px',
+                height: '40px',
+                borderRadius: '12px',
+                background: 'linear-gradient(135deg, #2563eb 0%, #3b82f6 100%)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                color: '#ffffff',
+                flexShrink: 0,
+                boxShadow: '0 6px 16px rgba(37, 99, 235, 0.35)'
+              }}>
+                <LayoutDashboard size={20} />
               </div>
-              <p style={{ margin: '2px 0 0', fontSize: '0.76rem', color: textSecondary }}>
-                <strong>{cashierShift.cashierName}</strong> &middot; {storeInfo.storeName || 'Kantin KostKu POS'} &middot; {new Date().toLocaleDateString('id-ID', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}
-              </p>
+              <div style={{ minWidth: 0 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                  <h2 style={{
+                    margin: 0,
+                    fontSize: '1.25rem',
+                    fontWeight: 900,
+                    color: textPrimary,
+                    letterSpacing: '-0.35px'
+                  }}>
+                    Dashboard Kasir
+                  </h2>
+                  <span style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '5px',
+                    padding: '3px 10px',
+                    borderRadius: '999px',
+                    fontSize: '0.7rem',
+                    fontWeight: 800,
+                    whiteSpace: 'nowrap',
+                    background: cashierShift.isOpen ? (isLight ? '#dcfce7' : 'rgba(16, 185, 129, 0.16)') : (isLight ? '#fee2e2' : 'rgba(239, 68, 68, 0.16)'),
+                    color: cashierShift.isOpen ? (isLight ? '#047857' : '#34d399') : (isLight ? '#b91c1c' : '#f87171'),
+                    border: cashierShift.isOpen ? '1px solid rgba(16, 185, 129, 0.35)' : '1px solid rgba(239, 68, 68, 0.35)'
+                  }}>
+                    <span style={{
+                      width: '6px',
+                      height: '6px',
+                      borderRadius: '50%',
+                      background: cashierShift.isOpen ? '#10b981' : '#ef4444'
+                    }} />
+                    {cashierShift.isOpen ? 'Shift Aktif' : 'Shift Tutup'}
+                  </span>
+                </div>
+                <p style={{ margin: '3px 0 0', fontSize: '0.77rem', color: textSecondary }}>
+                  <strong>{cashierShift.cashierName}</strong> &middot; {storeInfo.storeName || 'Kantin KostKu POS'} &middot; {new Date().toLocaleDateString('id-ID', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}
+                </p>
+              </div>
             </div>
 
-            {/* Clean Shift & Utility Controls */}
+            {/* Unified Command Pill Strip */}
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                onClick={() => setActiveTab('pos')}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  padding: '8px 14px',
+                  borderRadius: '10px',
+                  border: 'none',
+                  background: 'linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%)',
+                  color: '#ffffff',
+                  fontSize: '0.76rem',
+                  fontWeight: 800,
+                  cursor: 'pointer',
+                  boxShadow: '0 4px 12px rgba(37, 99, 235, 0.3)'
+                }}
+              >
+                <ShoppingBag size={14} />
+                <span>Buka Kasir POS</span>
+              </button>
               {cashierShift.isOpen ? (
                 <>
                   <button
@@ -8083,10 +8194,10 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
                       display: 'inline-flex',
                       alignItems: 'center',
                       gap: '6px',
-                      padding: '7px 12px',
+                      padding: '8px 12px',
                       borderRadius: '10px',
                       border: `1px solid ${borderColor}`,
-                      background: bgCard,
+                      background: isLight ? '#f8fafc' : '#080d1a',
                       color: textPrimary,
                       fontSize: '0.76rem',
                       fontWeight: 700,
@@ -8104,10 +8215,10 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
                       display: 'inline-flex',
                       alignItems: 'center',
                       gap: '6px',
-                      padding: '7px 13px',
+                      padding: '8px 13px',
                       borderRadius: '10px',
-                      border: 'none',
-                      background: '#dc2626',
+                      border: '1px solid rgba(239, 68, 68, 0.4)',
+                      background: isLight ? '#dc2626' : 'rgba(220, 38, 38, 0.88)',
                       color: '#ffffff',
                       fontSize: '0.76rem',
                       fontWeight: 800,
@@ -8126,10 +8237,10 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
                     display: 'inline-flex',
                     alignItems: 'center',
                     gap: '6px',
-                    padding: '7px 14px',
+                    padding: '8px 14px',
                     borderRadius: '10px',
                     border: 'none',
-                    background: '#2563eb',
+                    background: '#10b981',
                     color: '#ffffff',
                     fontSize: '0.78rem',
                     fontWeight: 800,
@@ -8150,11 +8261,11 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
                   display: 'inline-flex',
                   alignItems: 'center',
                   gap: '5px',
-                  padding: '7px 12px',
+                  padding: '8px 12px',
                   borderRadius: '10px',
-                  border: isLight ? '1px solid #bfdbfe' : '1px solid rgba(59, 130, 246, 0.35)',
-                  background: isLight ? '#eff6ff' : 'rgba(37, 99, 235, 0.16)',
-                  color: isLight ? '#1d4ed8' : '#93c5fd',
+                  border: isLight ? '1px solid #bfdbfe' : '1px solid rgba(56, 189, 248, 0.3)',
+                  background: isLight ? '#eff6ff' : 'rgba(56, 189, 248, 0.12)',
+                  color: isLight ? '#1d4ed8' : '#7dd3fc',
                   fontSize: '0.76rem',
                   fontWeight: 700,
                   cursor: 'pointer'
@@ -8203,7 +8314,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
                 { idx: 2, label: 'Tahunan', color: '#8b5cf6' }
               ];
               const currentMonthShort = new Date().toLocaleDateString('id-ID', { month: 'short' });
-              const tileShadow = isLight ? '0 1px 4px rgba(15, 23, 42, 0.04)' : '0 2px 8px rgba(0, 0, 0, 0.2)';
+              const tileShadow = isLight ? '0 4px 16px rgba(15, 23, 42, 0.04)' : '0 8px 24px rgba(2, 6, 23, 0.45)';
 
               return (
                 <div
@@ -8223,8 +8334,10 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
                     if (revenueTouchActive.current) handleRevenueSwipeEnd(e.clientX);
                   }}
                   style={{
-                    background: bgCard,
-                    border: `1px solid ${borderColor}`,
+                    background: isLight
+                      ? 'radial-gradient(circle at top right, rgba(16, 185, 129, 0.06), transparent 58%), #ffffff'
+                      : 'radial-gradient(circle at top right, rgba(16, 185, 129, 0.1), transparent 58%), #0e1726',
+                    border: isLight ? '1px solid rgba(15, 23, 42, 0.08)' : '1px solid rgba(16, 185, 129, 0.22)',
                     boxShadow: tileShadow,
                     position: 'relative',
                     overflow: 'hidden',
@@ -8241,8 +8354,8 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
                       alignItems: 'center',
                       justifyContent: 'space-between',
                       gap: '8px',
-                      marginBottom: '12px',
-                      paddingBottom: '10px',
+                      marginBottom: '8px',
+                      paddingBottom: '7px',
                       borderBottom: `1px solid ${borderColor}`
                     }}
                   >
@@ -8502,7 +8615,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
                       marginTop: '12px',
                       padding: '3px',
                       borderRadius: '10px',
-                      background: isLight ? '#f1f5f9' : 'rgba(15, 23, 42, 0.65)',
+                      background: isLight ? '#f1f5f9' : '#080d1a',
                       border: `1px solid ${borderColor}`
                     }}
                   >
@@ -8548,9 +8661,11 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
                   className="pos-dashboard-bento-tile pos-dashboard-bento-tile--row1 bento-mobile-kpi-pair"
                   data-bento-tile="2"
                   style={{
-                    background: bgCard,
-                    border: isNotaLow ? '1.5px solid rgba(239, 68, 68, 0.45)' : `1px solid ${borderColor}`,
-                    boxShadow: isLight ? '0 1px 4px rgba(15, 23, 42, 0.04)' : '0 2px 8px rgba(0, 0, 0, 0.2)'
+                    background: isLight
+                      ? (isNotaLow ? 'radial-gradient(circle at top right, rgba(239, 68, 68, 0.06), transparent 58%), #ffffff' : 'radial-gradient(circle at top right, rgba(245, 158, 11, 0.07), transparent 58%), #ffffff')
+                      : (isNotaLow ? 'radial-gradient(circle at top right, rgba(239, 68, 68, 0.12), transparent 58%), #0e1726' : 'radial-gradient(circle at top right, rgba(245, 158, 11, 0.1), transparent 58%), #0e1726'),
+                    border: isNotaLow ? '1.5px solid rgba(239, 68, 68, 0.45)' : (isLight ? '1px solid rgba(15, 23, 42, 0.08)' : '1px solid rgba(245, 158, 11, 0.22)'),
+                    boxShadow: isLight ? '0 4px 16px rgba(15, 23, 42, 0.04)' : '0 8px 24px rgba(2, 6, 23, 0.45)'
                   }}
                 >
                   <div>
@@ -8559,8 +8674,8 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
                         Saldo Nota
                       </span>
                       <span style={{
-                        width: '26px',
-                        height: '26px',
+                        width: '28px',
+                        height: '28px',
                         borderRadius: '8px',
                         background: isNotaLow
                           ? (isLight ? '#fee2e2' : 'rgba(239, 68, 68, 0.2)')
@@ -8569,15 +8684,15 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
                         alignItems: 'center',
                         justifyContent: 'center'
                       }}>
-                        <Receipt size={14} color={isNotaLow ? '#ef4444' : '#d97706'} />
+                        <Receipt size={14} color={isNotaLow ? '#ef4444' : '#f59e0b'} />
                       </span>
                     </div>
                     <span
                       data-testid="dashboard-saldo-nota-value"
                       style={{
-                        fontSize: 'clamp(1.12rem, 4.4vw, 1.62rem)',
+                        fontSize: 'clamp(1.18rem, 4.4vw, 1.62rem)',
                         fontWeight: 900,
-                        color: isNotaLow ? '#ef4444' : (isLight ? '#92400e' : '#fbbf24'),
+                        color: isNotaLow ? '#ef4444' : (isLight ? '#b45309' : '#fbbf24'),
                         display: 'block',
                         letterSpacing: '-0.5px',
                         lineHeight: 1.15,
@@ -8587,19 +8702,23 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
                     >
                       Rp {storeSaldoNota.toLocaleString('id-ID')}
                     </span>
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: '8px', fontSize: '0.67rem', color: textSecondary }}>
+                      <span>Tarif: Rp {storeNotaFeeIdr.toLocaleString('id-ID')}/nota</span>
+                      <span style={{ fontWeight: 700, color: isNotaLow ? '#ef4444' : textPrimary }}>{notaPct}%</span>
+                    </div>
                     <div style={{
                       width: '100%',
-                      height: '4px',
+                      height: '6px',
                       borderRadius: '999px',
-                      background: isLight ? '#f1f5f9' : '#0f172a',
-                      marginTop: '9px',
+                      background: isLight ? '#e2e8f0' : '#080d1a',
+                      marginTop: '5px',
                       overflow: 'hidden'
                     }}>
                       <div style={{
                         width: `${notaPct}%`,
                         height: '100%',
                         borderRadius: '999px',
-                        background: isNotaLow ? '#ef4444' : '#f59e0b'
+                        background: isNotaLow ? 'linear-gradient(90deg, #ef4444, #f87171)' : 'linear-gradient(90deg, #f59e0b, #fbbf24)'
                       }} />
                     </div>
                   </div>
@@ -8645,9 +8764,11 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
               className="pos-dashboard-bento-tile pos-dashboard-bento-tile--row1 bento-mobile-kpi-pair"
               data-bento-tile="3"
               style={{
-                background: bgCard,
-                border: `1px solid ${borderColor}`,
-                boxShadow: isLight ? '0 1px 4px rgba(15, 23, 42, 0.04)' : '0 2px 8px rgba(0, 0, 0, 0.2)'
+                background: isLight
+                  ? 'radial-gradient(circle at top right, rgba(37, 99, 235, 0.05), transparent 58%), #ffffff'
+                  : 'radial-gradient(circle at top right, rgba(56, 189, 248, 0.09), transparent 58%), #0e1726',
+                border: isLight ? '1px solid rgba(15, 23, 42, 0.08)' : '1px solid rgba(56, 189, 248, 0.18)',
+                boxShadow: isLight ? '0 4px 16px rgba(15, 23, 42, 0.04)' : '0 8px 24px rgba(2, 6, 23, 0.45)'
               }}
             >
               <div>
@@ -8738,7 +8859,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
                             gap: '6px',
                             padding: '5px 8px',
                             borderRadius: '10px',
-                            background: isLight ? '#f8fafc' : '#0f172a',
+                            background: isLight ? '#f8fafc' : '#080d1a',
                             border: `1px solid ${borderColor}`
                           }}
                         >
@@ -8861,7 +8982,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
               style={{
                 background: bgCard,
                 border: `1px solid ${borderColor}`,
-                boxShadow: isLight ? '0 1px 4px rgba(15, 23, 42, 0.04)' : '0 2px 8px rgba(0, 0, 0, 0.2)',
+                boxShadow: isLight ? '0 4px 16px rgba(15, 23, 42, 0.04)' : '0 8px 24px rgba(2, 6, 23, 0.45)',
                 justifyContent: 'flex-start'
               }}
             >
@@ -8875,7 +8996,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
                 flexShrink: 0
               }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                  <Award size={15} color="#d97706" />
+                  <Award size={15} color="#f59e0b" />
                   <span style={{ fontSize: '0.7rem', fontWeight: 800, color: textSecondary, textTransform: 'uppercase', letterSpacing: '0.6px' }}>
                     Menu Terlaris
                   </span>
@@ -8890,7 +9011,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
                   style={{
                     fontSize: '0.72rem',
                     fontWeight: 700,
-                    color: '#2563eb',
+                    color: isLight ? '#2563eb' : '#60a5fa',
                     background: 'none',
                     border: 'none',
                     padding: 0,
@@ -8915,15 +9036,44 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
                   textAlign: 'center',
                   color: textSecondary,
                   fontSize: '0.76rem',
+                  background: isLight ? '#f8fafc' : '#080d1a',
                   border: `1px dashed ${borderColor}`,
-                  borderRadius: '12px',
-                  padding: '20px 14px'
+                  borderRadius: '14px',
+                  padding: '20px 14px',
+                  gap: '6px'
                 }}>
-                  <Utensils size={24} color={textSecondary} style={{ opacity: 0.45, marginBottom: '6px' }} />
-                  <div style={{ fontWeight: 700, color: textPrimary }}>Belum ada data penjualan</div>
-                  <div style={{ fontSize: '0.69rem', marginTop: '2px' }}>
+                  <div style={{
+                    width: '40px',
+                    height: '40px',
+                    borderRadius: '12px',
+                    background: isLight ? '#fef3c7' : 'rgba(245, 158, 11, 0.14)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center'
+                  }}>
+                    <Utensils size={20} color="#f59e0b" />
+                  </div>
+                  <div style={{ fontWeight: 800, color: textPrimary }}>Belum ada data penjualan</div>
+                  <div style={{ fontSize: '0.7rem', lineHeight: 1.4 }}>
                     Pesanan selesai otomatis direkap di sini.
                   </div>
+                  <button
+                    type="button"
+                    onClick={handleOpenAddMenu}
+                    style={{
+                      marginTop: '4px',
+                      padding: '5px 12px',
+                      borderRadius: '8px',
+                      border: `1px solid ${borderColor}`,
+                      background: bgCard,
+                      color: isLight ? '#2563eb' : '#60a5fa',
+                      fontSize: '0.7rem',
+                      fontWeight: 700,
+                      cursor: 'pointer'
+                    }}
+                  >
+                    + Tambah Menu
+                  </button>
                 </div>
               ) : (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', overflowY: 'auto', flex: 1, minHeight: 0, paddingRight: '2px' }}>
@@ -9032,7 +9182,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
               style={{
                 background: bgCard,
                 border: `1px solid ${borderColor}`,
-                boxShadow: isLight ? '0 1px 4px rgba(15, 23, 42, 0.04)' : '0 2px 8px rgba(0, 0, 0, 0.2)',
+                boxShadow: isLight ? '0 4px 16px rgba(15, 23, 42, 0.04)' : '0 8px 24px rgba(2, 6, 23, 0.45)',
                 justifyContent: 'flex-start'
               }}
             >
@@ -9068,7 +9218,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
                   display: 'inline-flex',
                   padding: '2px',
                   borderRadius: '8px',
-                  background: isLight ? '#f1f5f9' : '#1e293b',
+                  background: isLight ? '#f1f5f9' : '#080d1a',
                   border: `1px solid ${borderColor}`
                 }}>
                   <button
@@ -9118,15 +9268,44 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
                   textAlign: 'center',
                   color: textSecondary,
                   fontSize: '0.76rem',
+                  background: isLight ? '#f8fafc' : '#080d1a',
                   border: `1px dashed ${borderColor}`,
-                  borderRadius: '12px',
-                  padding: '20px 14px'
+                  borderRadius: '14px',
+                  padding: '20px 14px',
+                  gap: '6px'
                 }}>
-                  <Receipt size={24} color={textSecondary} style={{ opacity: 0.45, marginBottom: '6px' }} />
-                  <div style={{ fontWeight: 700, color: textPrimary }}>Belum ada nota transaksi</div>
-                  <div style={{ fontSize: '0.69rem', marginTop: '2px' }}>
+                  <div style={{
+                    width: '40px',
+                    height: '40px',
+                    borderRadius: '12px',
+                    background: isLight ? '#eff6ff' : 'rgba(56, 189, 248, 0.14)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center'
+                  }}>
+                    <Receipt size={20} color="#38bdf8" />
+                  </div>
+                  <div style={{ fontWeight: 800, color: textPrimary }}>Belum ada nota transaksi</div>
+                  <div style={{ fontSize: '0.7rem', lineHeight: 1.4 }}>
                     Transaksi meja &amp; kasir tampil otomatis.
                   </div>
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('pos')}
+                    style={{
+                      marginTop: '4px',
+                      padding: '5px 12px',
+                      borderRadius: '8px',
+                      border: `1px solid ${borderColor}`,
+                      background: bgCard,
+                      color: isLight ? '#2563eb' : '#60a5fa',
+                      fontSize: '0.7rem',
+                      fontWeight: 700,
+                      cursor: 'pointer'
+                    }}
+                  >
+                    Buka Kasir POS &rarr;
+                  </button>
                 </div>
               ) : (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', overflowY: 'auto', flex: 1, minHeight: 0, paddingRight: '2px' }}>
@@ -9286,7 +9465,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
               style={{
                 background: bgCard,
                 border: `1px solid ${borderColor}`,
-                boxShadow: isLight ? '0 1px 4px rgba(15, 23, 42, 0.04)' : '0 2px 8px rgba(0, 0, 0, 0.2)'
+                boxShadow: isLight ? '0 4px 16px rgba(15, 23, 42, 0.04)' : '0 8px 24px rgba(2, 6, 23, 0.45)'
               }}
             >
               <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', minHeight: 0 }}>
@@ -9338,7 +9517,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
                   <div style={{
                     padding: '8px',
                     borderRadius: '10px',
-                    background: isLight ? '#f8fafc' : '#0f172a',
+                    background: isLight ? '#f8fafc' : '#080d1a',
                     border: `1px solid ${borderColor}`
                   }}>
                     <span style={{ display: 'block', fontSize: '0.6rem', fontWeight: 700, color: textSecondary }}>
@@ -9377,7 +9556,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
                     style={{
                       padding: '8px 10px',
                       borderRadius: '10px',
-                      background: isLight ? '#f8fafc' : '#0f172a',
+                      background: isLight ? '#f8fafc' : '#080d1a',
                       border: `1px solid ${borderColor}`,
                       display: 'flex',
                       flexDirection: 'column',
@@ -10417,7 +10596,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
                               borderRadius: '6px',
                               fontSize: '0.72rem',
                               fontWeight: 700,
-                              background: isLight ? '#f1f5f9' : '#1e293b',
+                              background: isLight ? '#f1f5f9' : '#080d1a',
                               color: textSecondary
                             }}>
                               {order.customerName}
@@ -10481,7 +10660,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
                           width: '100%',
                           height: '6px',
                           borderRadius: '999px',
-                          background: isLight ? '#e2e8f0' : '#1e293b',
+                          background: isLight ? '#e2e8f0' : '#080d1a',
                           overflow: 'hidden'
                         }}>
                           <div style={{
@@ -10539,7 +10718,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
                                   justifyContent: 'center',
                                   background: isItemReady
                                     ? '#16a34a'
-                                    : (isLight ? '#f1f5f9' : '#1e293b'),
+                                    : (isLight ? '#f1f5f9' : '#080d1a'),
                                   color: isItemReady ? '#ffffff' : textSecondary,
                                   border: isItemReady ? 'none' : `1.5px solid ${borderColor}`,
                                   fontWeight: 800,
@@ -10612,7 +10791,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
                               padding: '10px 12px',
                               borderRadius: '12px',
                               border: `1px solid ${borderColor}`,
-                              background: isLight ? '#f1f5f9' : '#1e293b',
+                              background: isLight ? '#f1f5f9' : '#080d1a',
                               color: textPrimary,
                               cursor: 'pointer',
                               display: 'flex',
@@ -10640,7 +10819,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
                               borderRadius: '12px',
                               background: allItemsReady
                                 ? 'linear-gradient(135deg, #10b981 0%, #059669 100%)'
-                                : (isLight ? '#f1f5f9' : '#1e293b'),
+                                : (isLight ? '#f1f5f9' : '#080d1a'),
                               color: allItemsReady ? '#ffffff' : textSecondary,
                               border: allItemsReady ? 'none' : `1px solid ${borderColor}`,
                               fontWeight: 800,
@@ -10698,7 +10877,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
                       padding: '6px 26px 6px 28px',
                       borderRadius: '10px',
                       border: `1px solid ${borderColor}`,
-                      background: isLight ? '#ffffff' : '#1e293b',
+                      background: isLight ? '#ffffff' : '#0e1726',
                       color: textPrimary,
                       fontSize: '0.76rem',
                       outline: 'none',
@@ -10732,7 +10911,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
                 <div style={{
                   display: 'flex',
                   alignItems: 'center',
-                  background: isLight ? '#f1f5f9' : '#1e293b',
+                  background: isLight ? '#f1f5f9' : '#0e1726',
                   padding: '2px',
                   borderRadius: '8px',
                   border: `1px solid ${borderColor}`,
@@ -10835,7 +11014,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
                         border: isActive ? '1.5px solid #2563eb' : `1px solid ${borderColor}`,
                         background: isActive
                           ? 'linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%)'
-                          : (isLight ? '#ffffff' : '#1e293b'),
+                          : (isLight ? '#ffffff' : '#0e1726'),
                         color: isActive ? '#ffffff' : textSecondary,
                         boxShadow: isActive ? '0 2px 8px rgba(37, 99, 235, 0.25)' : 'none',
                         transition: 'all 0.15s ease'
@@ -10848,7 +11027,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
                         fontWeight: 800,
                         padding: '1px 5px',
                         borderRadius: '999px',
-                        background: isActive ? 'rgba(255, 255, 255, 0.25)' : (isLight ? '#f1f5f9' : '#0f172a'),
+                        background: isActive ? 'rgba(255, 255, 255, 0.25)' : (isLight ? '#f1f5f9' : '#080d1a'),
                         color: isActive ? '#ffffff' : textSecondary
                       }}>
                         {count}
@@ -10895,8 +11074,8 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
                             padding: '6px 14px',
                             borderRadius: '8px',
                             border: `1px solid ${borderColor}`,
-                            background: isLight ? '#f1f5f9' : '#1e293b',
-                            color: '#2563eb',
+                            background: isLight ? '#f1f5f9' : '#080d1a',
+                            color: isLight ? '#2563eb' : '#60a5fa',
                             fontWeight: 700,
                             fontSize: '0.76rem',
                             cursor: 'pointer'
@@ -10923,7 +11102,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
                             border: `1px solid ${inCart > 0 ? '#2563eb' : borderColor}`,
                             borderRadius: '14px',
                             padding: '10px',
-                            boxShadow: inCart > 0 ? '0 0 0 1px #2563eb, 0 4px 14px rgba(37, 99, 235, 0.14)' : 'var(--shadow-sm)',
+                            boxShadow: inCart > 0 ? '0 0 0 1px #2563eb, 0 4px 14px rgba(37, 99, 235, 0.14)' : (isLight ? '0 2px 10px rgba(15, 23, 42, 0.04)' : '0 6px 18px rgba(2, 6, 23, 0.35)'),
                             transition: 'border-color 0.15s ease, box-shadow 0.15s ease',
                             display: 'flex',
                             flexDirection: 'column',
@@ -10950,7 +11129,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
                               cursor: isDisabled ? 'default' : 'pointer',
                               borderRadius: '10px',
                               overflow: 'hidden',
-                              background: isLight ? '#f1f5f9' : '#0f172a'
+                              background: isLight ? '#f1f5f9' : '#080d1a'
                             }}
                           >
                             <img
@@ -11619,18 +11798,19 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
       )}
 
       {/* ── MODAL PUSAT KELOLA KASIR & TOKO ── */}
-      {showToolsDrawer && (
+      {showToolsDrawer && createPortal(
         <div 
           onClick={() => setShowToolsDrawer(false)}
           style={{
             position: 'fixed',
             inset: 0,
-            zIndex: 100,
+            zIndex: 999999,
             background: 'rgba(0,0,0,0.6)',
             backdropFilter: 'blur(5px)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
+            overflowY: 'auto',
             padding: '1rem'
           }}
         >
@@ -11642,8 +11822,9 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
               borderRadius: '20px',
               maxWidth: '520px',
               width: '100%',
-              maxHeight: '90vh',
+              maxHeight: '90dvh',
               overflowY: 'auto',
+              margin: 'auto',
               boxShadow: '0 20px 50px rgba(0,0,0,0.4)',
               display: 'flex',
               flexDirection: 'column'
@@ -11918,7 +12099,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
                     padding: '6px 16px',
                     borderRadius: '8px',
                     border: `1px solid ${borderColor}`,
-                    background: isLight ? '#ffffff' : '#1e293b',
+                    background: isLight ? '#ffffff' : '#0e1726',
                     color: textPrimary,
                     fontWeight: 800,
                     fontSize: '0.76rem',
@@ -11930,22 +12111,17 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
               </div>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       {/* ── TAB 3: MEJA & QR CODE (TENT CARDS) ── */}
       {activeTab === 'tables' && (
         <main style={{ width: '100%', maxWidth: '100%', margin: '1rem auto 0', padding: '0 2% 2rem', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', gap: '12px' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
-            <div style={{ minWidth: 0 }}>
-              <h2 style={{ margin: 0, fontSize: '1.2rem', fontWeight: 800, color: textPrimary, display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <QrCode size={20} color="#2563eb" style={{ flexShrink: 0 }} />
-                <span>Kelola Meja &amp; Cetak Barcode QR</span>
-              </h2>
-              <p style={{ margin: '2px 0 0', fontSize: '0.8rem', color: textSecondary }}>
-                Tambah, ubah nama, hapus meja, serta unduh QR Code self-order langsung tanpa pop-up browser.
-              </p>
-            </div>
+          {renderManajemenHeader(
+            'Kelola Meja & Cetak Barcode QR',
+            'Tambah, ubah nama, hapus meja, serta unduh QR Code self-order langsung tanpa pop-up browser.',
+            <QrCode size={20} color="#2563eb" />,
             <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
               <button
                 type="button"
@@ -11958,7 +12134,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
                   borderRadius: '10px',
                   border: showAddTablePanel ? `1px solid ${borderColor}` : 'none',
                   background: showAddTablePanel
-                    ? (isLight ? '#f1f5f9' : '#1e293b')
+                    ? (isLight ? '#f1f5f9' : '#080d1a')
                     : 'linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%)',
                   color: showAddTablePanel ? textPrimary : '#ffffff',
                   fontWeight: 800,
@@ -11977,7 +12153,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
                 isLight={isLight}
               />
             </div>
-          </div>
+          )}
 
           {tableActionFeedback && (
             <div style={{
@@ -12033,7 +12209,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
                         padding: '4px 10px',
                         borderRadius: '999px',
                         border: `1px solid ${borderColor}`,
-                        background: isLight ? '#f8fafc' : '#1e293b',
+                        background: isLight ? '#f8fafc' : '#080d1a',
                         color: textSecondary,
                         fontSize: '0.7rem',
                         fontWeight: 700,
@@ -12065,7 +12241,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
                     padding: '9px 12px',
                     borderRadius: '10px',
                     border: `1px solid ${borderLight}`,
-                    background: isLight ? '#f8fafc' : '#1e293b',
+                    background: isLight ? '#f8fafc' : '#080d1a',
                     color: textPrimary,
                     fontSize: '0.84rem',
                     fontWeight: 700,
@@ -12251,7 +12427,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
                                   padding: '6px 8px',
                                   borderRadius: '8px',
                                   border: '1px solid #3b82f6',
-                                  background: isLight ? '#f8fafc' : '#1e293b',
+                                  background: isLight ? '#f8fafc' : '#080d1a',
                                   color: textPrimary,
                                   fontSize: '0.8rem',
                                   fontWeight: 800,
@@ -12355,7 +12531,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
                                 flexDirection: 'column',
                                 alignItems: 'center',
                                 justifyContent: 'center',
-                                background: isLight ? '#f1f5f9' : '#1e293b',
+                                background: isLight ? '#f1f5f9' : '#080d1a',
                                 borderRadius: '12px',
                                 gap: '4px',
                                 color: textSecondary,
@@ -12418,7 +12594,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
                                   padding: '6px 8px',
                                   borderRadius: '9px',
                                   border: isNotaSelected ? '1.5px solid #2563eb' : `1px solid ${borderColor}`,
-                                  background: isNotaSelected ? (isLight ? '#eff6ff' : 'rgba(37,99,235,0.18)') : (isLight ? '#ffffff' : '#0f172a'),
+                                  background: isNotaSelected ? (isLight ? '#eff6ff' : 'rgba(37,99,235,0.18)') : (isLight ? '#ffffff' : '#080d1a'),
                                   color: isNotaSelected ? '#2563eb' : textPrimary,
                                   fontWeight: 700,
                                   fontSize: '0.7rem',
@@ -12462,7 +12638,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
                                       padding: '5px 4px',
                                       borderRadius: '7px',
                                       border: `1px solid ${borderColor}`,
-                                      background: isLight ? '#ffffff' : '#1e293b',
+                                      background: isLight ? '#ffffff' : '#080d1a',
                                       color: textSecondary,
                                       fontWeight: 700,
                                       fontSize: '0.68rem',
@@ -12505,7 +12681,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
                                     padding: '6px 6px',
                                     borderRadius: '9px',
                                     border: `1px solid ${borderColor}`,
-                                    background: isLight ? '#f8fafc' : '#1e293b',
+                                    background: isLight ? '#f8fafc' : '#080d1a',
                                     color: textPrimary,
                                     fontWeight: 700,
                                     fontSize: '0.7rem',
@@ -12650,7 +12826,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
                           <div key={ord.id} style={{
                             border: `1px solid ${isOpen ? '#2563eb' : borderColor}`,
                             borderRadius: '12px',
-                            background: isLight ? '#f8fafc' : '#0f172a',
+                            background: isLight ? '#f8fafc' : '#080d1a',
                             overflow: 'hidden'
                           }}>
                             <button
@@ -12761,15 +12937,42 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
       {activeTab === 'settings' && (
         <main style={{ width: '100%', maxWidth: '100%', margin: '1rem auto 0', padding: '0 2% 2rem', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', gap: '14px' }}>
           {/* Header Keuangan */}
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
-            <div>
-              <h2 style={{ margin: 0, fontSize: '1.2rem', fontWeight: 800, color: textPrimary, display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <DollarSign size={20} color="#10b981" />
-                <span>Laporan Keuangan, Statistik &amp; Kasir</span>
-              </h2>
-              <p style={{ margin: '2px 0 0', fontSize: '0.8rem', color: textSecondary }}>
-                Pantau omset harian kantin, rincian pembayaran, saldo nota, dan statistik analitik multi-dimensi.
-              </p>
+          <div style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            flexWrap: 'wrap',
+            gap: '12px',
+            padding: '0.95rem 1.25rem',
+            borderRadius: '18px',
+            background: isLight
+              ? 'radial-gradient(circle at top right, rgba(16, 185, 129, 0.06), transparent 55%), #ffffff'
+              : 'radial-gradient(circle at top right, rgba(16, 185, 129, 0.1), transparent 55%), #0e1726',
+            border: isLight ? '1px solid rgba(15, 23, 42, 0.08)' : '1px solid rgba(16, 185, 129, 0.18)',
+            boxShadow: isLight ? '0 4px 16px rgba(15, 23, 42, 0.04)' : '0 10px 28px rgba(2, 6, 23, 0.45)'
+          }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '11px', minWidth: 0 }}>
+              <div style={{
+                width: '38px',
+                height: '38px',
+                borderRadius: '11px',
+                background: isLight ? '#ecfdf5' : 'rgba(16, 185, 129, 0.14)',
+                border: '1px solid rgba(16, 185, 129, 0.3)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                flexShrink: 0
+              }}>
+                <DollarSign size={19} color="#10b981" />
+              </div>
+              <div style={{ minWidth: 0 }}>
+                <h2 style={{ margin: 0, fontSize: '1.18rem', fontWeight: 900, color: textPrimary, letterSpacing: '-0.25px' }}>
+                  Laporan Keuangan, Statistik &amp; Kasir
+                </h2>
+                <p style={{ margin: '2px 0 0', fontSize: '0.78rem', color: textSecondary }}>
+                  Pantau omset harian kantin, rincian pembayaran, saldo nota, dan statistik analitik multi-dimensi.
+                </p>
+              </div>
             </div>
             <a
               href="/keuangan"
@@ -12779,13 +12982,12 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
                 gap: '6px',
                 padding: '8px 14px',
                 borderRadius: '10px',
-                border: `1px solid ${borderColor}`,
-                background: isLight ? '#ffffff' : '#1e293b',
-                color: '#2563eb',
-                fontWeight: 700,
-                fontSize: '0.78rem',
-                textDecoration: 'none',
-                boxShadow: 'var(--shadow-sm)'
+                border: isLight ? '1px solid #bfdbfe' : '1px solid rgba(56, 189, 248, 0.3)',
+                background: isLight ? '#eff6ff' : 'rgba(56, 189, 248, 0.12)',
+                color: isLight ? '#1d4ed8' : '#7dd3fc',
+                fontWeight: 800,
+                fontSize: '0.76rem',
+                textDecoration: 'none'
               }}
             >
               <span>Buka Pembukuan KostKu</span>
@@ -12797,10 +12999,10 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
           <div style={{
             display: 'grid',
             gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
-            gap: '8px',
-            background: bgCard,
+            gap: '6px',
+            background: isLight ? '#f1f5f9' : '#0e1726',
             border: `1px solid ${borderColor}`,
-            padding: '6px',
+            padding: '5px',
             borderRadius: '14px'
           }}>
             <button
@@ -12876,12 +13078,12 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
           {/* Hero Card: Dompet Terpadu Kasir POS & Mitra UMKM (1 UID Shared) */}
           <div style={{
             background: isLight 
-              ? 'linear-gradient(135deg, rgba(37, 99, 235, 0.08) 0%, rgba(139, 92, 246, 0.08) 100%)' 
-              : 'linear-gradient(135deg, rgba(30, 41, 59, 0.8) 0%, rgba(15, 23, 42, 0.9) 100%)',
-            border: isLight ? '1.5px solid rgba(37, 99, 235, 0.25)' : '1.5px solid rgba(139, 92, 246, 0.35)',
+              ? 'radial-gradient(circle at top right, rgba(139, 92, 246, 0.08), transparent 58%), #ffffff' 
+              : 'radial-gradient(circle at top right, rgba(139, 92, 246, 0.12), transparent 58%), #0e1726',
+            border: isLight ? '1px solid rgba(139, 92, 246, 0.22)' : '1px solid rgba(139, 92, 246, 0.28)',
             borderRadius: '18px',
-            padding: 'clamp(0.95rem, 3vw, 1.4rem)',
-            boxShadow: 'var(--shadow-md)',
+            padding: 'clamp(1rem, 3vw, 1.4rem)',
+            boxShadow: isLight ? '0 4px 16px rgba(15, 23, 42, 0.04)' : '0 8px 24px rgba(2, 6, 23, 0.45)',
             display: 'flex',
             flexDirection: 'column',
             gap: '10px'
@@ -13010,14 +13212,14 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
           {/* Card: Saldo & Kuota Nota Kasir */}
           <div style={{
             background: isLight 
-              ? 'linear-gradient(135deg, rgba(245, 158, 11, 0.08) 0%, rgba(217, 119, 6, 0.08) 100%)' 
-              : 'linear-gradient(135deg, rgba(30, 41, 59, 0.8) 0%, rgba(15, 23, 42, 0.9) 100%)',
+              ? (storeSaldoNota < storeNotaFeeIdr ? 'radial-gradient(circle at top right, rgba(239, 68, 68, 0.07), transparent 58%), #ffffff' : 'radial-gradient(circle at top right, rgba(245, 158, 11, 0.08), transparent 58%), #ffffff')
+              : (storeSaldoNota < storeNotaFeeIdr ? 'radial-gradient(circle at top right, rgba(239, 68, 68, 0.12), transparent 58%), #0e1726' : 'radial-gradient(circle at top right, rgba(245, 158, 11, 0.1), transparent 58%), #0e1726'),
             border: storeSaldoNota < storeNotaFeeIdr 
-              ? '1.5px solid #ef4444' 
-              : (isLight ? '1.5px solid rgba(245, 158, 11, 0.3)' : '1.5px solid rgba(245, 158, 11, 0.35)'),
+              ? '1.5px solid rgba(239, 68, 68, 0.5)' 
+              : (isLight ? '1px solid rgba(245, 158, 11, 0.28)' : '1px solid rgba(245, 158, 11, 0.25)'),
             borderRadius: '18px',
-            padding: 'clamp(0.95rem, 3vw, 1.4rem)',
-            boxShadow: 'var(--shadow-md)',
+            padding: 'clamp(1rem, 3vw, 1.4rem)',
+            boxShadow: isLight ? '0 4px 16px rgba(15, 23, 42, 0.04)' : '0 8px 24px rgba(2, 6, 23, 0.45)',
             display: 'flex',
             flexDirection: 'column',
             gap: '10px'
@@ -13069,7 +13271,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
                     marginTop: '10px',
                     padding: '10px',
                     borderRadius: '12px',
-                    background: isLight ? 'rgba(255, 255, 255, 0.78)' : 'rgba(15, 23, 42, 0.55)',
+                    background: isLight ? '#f8fafc' : '#080d1a',
                     border: `1px solid ${borderColor}`,
                     display: 'flex',
                     flexDirection: 'column',
@@ -13289,7 +13491,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
                     marginTop: '10px',
                     padding: '10px',
                     borderRadius: '12px',
-                    background: isLight ? 'rgba(255, 255, 255, 0.78)' : 'rgba(15, 23, 42, 0.55)',
+                    background: isLight ? '#f8fafc' : '#080d1a',
                     border: `1px solid ${borderColor}`,
                     display: 'flex',
                     flexDirection: 'column',
@@ -14073,15 +14275,42 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
       {activeTab === 'inventory' && (
         <main style={{ width: '100%', maxWidth: '100%', margin: '1rem auto 0', padding: '0 2%', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', gap: '14px' }}>
           {/* Header Gudang & Stok */}
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
-            <div>
-              <h2 style={{ margin: 0, fontSize: '1.25rem', fontWeight: 800, color: textPrimary, display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <Package size={20} color="#ef4444" />
-                <span>Gudang &amp; Stok Bahan Baku</span>
-              </h2>
-              <p style={{ margin: '3px 0 0', fontSize: '0.8rem', color: textSecondary }}>
-                Pantau stok bahan dapur, ambang batas menipis, dan kalkulasi HPP resep otomatis tanpa pop-up.
-              </p>
+          <div style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            flexWrap: 'wrap',
+            gap: '12px',
+            padding: '0.95rem 1.25rem',
+            borderRadius: '18px',
+            background: isLight
+              ? 'radial-gradient(circle at top right, rgba(239, 68, 68, 0.05), transparent 55%), #ffffff'
+              : 'radial-gradient(circle at top right, rgba(239, 68, 68, 0.09), transparent 55%), #0e1726',
+            border: isLight ? '1px solid rgba(15, 23, 42, 0.08)' : '1px solid rgba(239, 68, 68, 0.18)',
+            boxShadow: isLight ? '0 4px 16px rgba(15, 23, 42, 0.04)' : '0 10px 28px rgba(2, 6, 23, 0.45)'
+          }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '11px', minWidth: 0 }}>
+              <div style={{
+                width: '38px',
+                height: '38px',
+                borderRadius: '11px',
+                background: isLight ? '#fef2f2' : 'rgba(239, 68, 68, 0.14)',
+                border: '1px solid rgba(239, 68, 68, 0.3)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                flexShrink: 0
+              }}>
+                <Package size={19} color="#ef4444" />
+              </div>
+              <div style={{ minWidth: 0 }}>
+                <h2 style={{ margin: 0, fontSize: '1.18rem', fontWeight: 900, color: textPrimary, letterSpacing: '-0.25px' }}>
+                  Gudang &amp; Stok Bahan Baku
+                </h2>
+                <p style={{ margin: '2px 0 0', fontSize: '0.78rem', color: textSecondary }}>
+                  Pantau stok bahan dapur, ambang batas menipis, dan kalkulasi HPP resep otomatis tanpa pop-up.
+                </p>
+              </div>
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
               <div style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
@@ -14096,15 +14325,14 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
                     display: 'flex',
                     alignItems: 'center',
                     gap: '6px',
-                    padding: '7px 12px',
+                    padding: '8px 12px',
                     borderRadius: '10px',
                     border: `1px solid ${borderColor}`,
-                    background: isLight ? '#ffffff' : '#1e293b',
+                    background: isLight ? '#f8fafc' : '#080d1a',
                     color: textPrimary,
                     fontSize: '0.76rem',
                     fontWeight: 700,
-                    cursor: 'pointer',
-                    boxShadow: 'var(--shadow-sm)'
+                    cursor: 'pointer'
                   }}
                 >
                   <RefreshCw size={13} className={(loadingInventory || loadingRecipes) ? 'animate-spin' : ''} />
@@ -14125,7 +14353,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
                     display: 'flex',
                     alignItems: 'center',
                     gap: '6px',
-                    padding: '7px 14px',
+                    padding: '8px 14px',
                     borderRadius: '10px',
                     border: 'none',
                     background: 'linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%)',
@@ -14133,7 +14361,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
                     fontSize: '0.78rem',
                     fontWeight: 800,
                     cursor: 'pointer',
-                    boxShadow: '0 2px 8px rgba(37, 99, 235, 0.25)'
+                    boxShadow: '0 4px 12px rgba(37, 99, 235, 0.28)'
                   }}
                 >
                   <Plus size={14} strokeWidth={2.5} />
@@ -14153,15 +14381,14 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
                   display: 'inline-flex',
                   alignItems: 'center',
                   gap: '6px',
-                  padding: '7px 12px',
+                  padding: '8px 12px',
                   borderRadius: '10px',
                   border: `1px solid ${borderColor}`,
-                  background: isLight ? '#ffffff' : '#1e293b',
+                  background: isLight ? '#f8fafc' : '#080d1a',
                   color: textPrimary,
                   fontSize: '0.76rem',
                   fontWeight: 700,
-                  cursor: 'pointer',
-                  boxShadow: 'var(--shadow-sm)'
+                  cursor: 'pointer'
                 }}
               >
                 <ArrowLeft size={14} />
@@ -14353,7 +14580,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
                                   padding: '3px 7px',
                                   borderRadius: '6px',
                                   border: `1px solid ${borderColor}`,
-                                  background: isLight ? '#f8fafc' : '#1e293b',
+                                  background: isLight ? '#f8fafc' : '#080d1a',
                                   color: textPrimary,
                                   fontSize: '0.68rem',
                                   fontWeight: 800,
@@ -14399,7 +14626,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
                                   padding: '5px 8px',
                                   borderRadius: '6px',
                                   border: `1px solid ${borderColor}`,
-                                  background: isLight ? '#ffffff' : '#0f172a',
+                                  background: isLight ? '#ffffff' : '#080d1a',
                                   color: textPrimary,
                                   fontSize: '0.74rem'
                                 }}
@@ -14455,7 +14682,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
                     placeholder="Contoh: Daging Sapi Cincang"
                     value={newInventoryForm.name}
                     onChange={e => setNewInventoryForm({ ...newInventoryForm, name: e.target.value })}
-                    style={{ width: '100%', boxSizing: 'border-box', padding: '7px 10px', borderRadius: '8px', border: `1px solid ${borderColor}`, background: isLight ? '#ffffff' : '#1e293b', color: textPrimary, fontSize: '0.78rem' }}
+                    style={{ width: '100%', boxSizing: 'border-box', padding: '7px 10px', borderRadius: '8px', border: `1px solid ${borderColor}`, background: isLight ? '#ffffff' : '#080d1a', color: textPrimary, fontSize: '0.78rem' }}
                   />
                 </div>
 
@@ -14464,7 +14691,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
                   <select
                     value={newInventoryForm.category}
                     onChange={e => setNewInventoryForm({ ...newInventoryForm, category: e.target.value })}
-                    style={{ width: '100%', boxSizing: 'border-box', padding: '7px 10px', borderRadius: '8px', border: `1px solid ${borderColor}`, background: isLight ? '#ffffff' : '#1e293b', color: textPrimary, fontSize: '0.78rem' }}
+                    style={{ width: '100%', boxSizing: 'border-box', padding: '7px 10px', borderRadius: '8px', border: `1px solid ${borderColor}`, background: isLight ? '#ffffff' : '#080d1a', color: textPrimary, fontSize: '0.78rem' }}
                   >
                     <option value="Bahan Pokok">Bahan Pokok</option>
                     <option value="Protein & Lauk">Protein &amp; Lauk</option>
@@ -14480,7 +14707,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
                   <select
                     value={newInventoryForm.unit}
                     onChange={e => setNewInventoryForm({ ...newInventoryForm, unit: e.target.value })}
-                    style={{ width: '100%', boxSizing: 'border-box', padding: '7px 10px', borderRadius: '8px', border: `1px solid ${borderColor}`, background: isLight ? '#ffffff' : '#1e293b', color: textPrimary, fontSize: '0.78rem' }}
+                    style={{ width: '100%', boxSizing: 'border-box', padding: '7px 10px', borderRadius: '8px', border: `1px solid ${borderColor}`, background: isLight ? '#ffffff' : '#080d1a', color: textPrimary, fontSize: '0.78rem' }}
                   >
                     <option value="porsi">porsi</option>
                     <option value="gram">gram</option>
@@ -14501,7 +14728,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
                     placeholder="0"
                     value={newInventoryForm.currentStock}
                     onChange={e => setNewInventoryForm({ ...newInventoryForm, currentStock: e.target.value })}
-                    style={{ width: '100%', boxSizing: 'border-box', padding: '7px 10px', borderRadius: '8px', border: `1px solid ${borderColor}`, background: isLight ? '#ffffff' : '#1e293b', color: textPrimary, fontSize: '0.78rem' }}
+                    style={{ width: '100%', boxSizing: 'border-box', padding: '7px 10px', borderRadius: '8px', border: `1px solid ${borderColor}`, background: isLight ? '#ffffff' : '#080d1a', color: textPrimary, fontSize: '0.78rem' }}
                   />
                 </div>
 
@@ -14513,7 +14740,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
                     placeholder="10"
                     value={newInventoryForm.minAlertStock}
                     onChange={e => setNewInventoryForm({ ...newInventoryForm, minAlertStock: e.target.value })}
-                    style={{ width: '100%', boxSizing: 'border-box', padding: '7px 10px', borderRadius: '8px', border: `1px solid ${borderColor}`, background: isLight ? '#ffffff' : '#1e293b', color: textPrimary, fontSize: '0.78rem' }}
+                    style={{ width: '100%', boxSizing: 'border-box', padding: '7px 10px', borderRadius: '8px', border: `1px solid ${borderColor}`, background: isLight ? '#ffffff' : '#080d1a', color: textPrimary, fontSize: '0.78rem' }}
                   />
                 </div>
 
@@ -14525,7 +14752,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
                     placeholder="Contoh: 15000"
                     value={newInventoryForm.costPerUnit}
                     onChange={e => setNewInventoryForm({ ...newInventoryForm, costPerUnit: e.target.value })}
-                    style={{ width: '100%', boxSizing: 'border-box', padding: '7px 10px', borderRadius: '8px', border: `1px solid ${borderColor}`, background: isLight ? '#ffffff' : '#1e293b', color: textPrimary, fontSize: '0.78rem' }}
+                    style={{ width: '100%', boxSizing: 'border-box', padding: '7px 10px', borderRadius: '8px', border: `1px solid ${borderColor}`, background: isLight ? '#ffffff' : '#080d1a', color: textPrimary, fontSize: '0.78rem' }}
                   />
                 </div>
 
@@ -14533,7 +14760,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
                   <button
                     type="button"
                     onClick={() => setShowAddInventoryForm(false)}
-                    style={{ padding: '7px 14px', borderRadius: '8px', border: `1px solid ${borderColor}`, background: isLight ? '#f1f5f9' : '#1e293b', color: textSecondary, fontSize: '0.78rem', fontWeight: 700, cursor: 'pointer' }}
+                    style={{ padding: '7px 14px', borderRadius: '8px', border: `1px solid ${borderColor}`, background: isLight ? '#f1f5f9' : '#080d1a', color: textSecondary, fontSize: '0.78rem', fontWeight: 700, cursor: 'pointer' }}
                   >
                     Batal
                   </button>
@@ -14661,7 +14888,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
                           padding: '5px 11px',
                           borderRadius: '999px',
                           border: isActive ? '1.5px solid #2563eb' : `1px solid ${borderColor}`,
-                          background: isActive ? '#2563eb' : (isLight ? '#ffffff' : '#1e293b'),
+                          background: isActive ? '#2563eb' : (isLight ? '#ffffff' : '#0e1726'),
                           color: isActive ? '#ffffff' : textSecondary,
                           fontSize: '0.74rem',
                           fontWeight: isActive ? 800 : 600,
@@ -14687,7 +14914,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
                       padding: '6px 10px 6px 30px',
                       borderRadius: '8px',
                       border: `1px solid ${borderColor}`,
-                      background: isLight ? '#ffffff' : '#1e293b',
+                      background: isLight ? '#ffffff' : '#0e1726',
                       color: textPrimary,
                       fontSize: '0.76rem'
                     }}
@@ -14814,58 +15041,58 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
                                     onClick={() => handleInlineRestock(item.id, q.qty, `Restock cepat ${q.label} ${item.unit}`)}
                                     style={{
                                       padding: '3px 7px',
-                                      borderRadius: '6px',
-                                      border: `1px solid ${borderColor}`,
-                                      background: isLight ? '#f8fafc' : '#1e293b',
-                                      color: textPrimary,
-                                      fontSize: '0.68rem',
-                                      fontWeight: 800,
-                                      cursor: 'pointer'
-                                    }}
-                                  >
-                                    {q.label}
-                                  </button>
-                                ))}
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setInlineRestockId(isOpen ? null : item.id);
-                                    setInlineRestockQty('');
-                                  }}
-                                  style={{
-                                    padding: '3px 8px',
-                                    borderRadius: '6px',
-                                    border: 'none',
-                                    background: '#2563eb',
-                                    color: '#ffffff',
-                                    fontSize: '0.68rem',
-                                    fontWeight: 800,
-                                    cursor: 'pointer',
-                                    marginLeft: 'auto'
-                                  }}
-                                >
-                                  {isOpen ? 'Tutup' : 'Input +'}
-                                </button>
-                              </div>
+                                  borderRadius: '6px',
+                                  border: `1px solid ${borderColor}`,
+                                  background: isLight ? '#f8fafc' : '#080d1a',
+                                  color: textPrimary,
+                                  fontSize: '0.68rem',
+                                  fontWeight: 800,
+                                  cursor: 'pointer'
+                                }}
+                              >
+                                {q.label}
+                              </button>
+                            ))}
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setInlineRestockId(isOpen ? null : item.id);
+                                setInlineRestockQty('');
+                              }}
+                              style={{
+                                padding: '3px 8px',
+                                borderRadius: '6px',
+                                border: 'none',
+                                background: '#2563eb',
+                                color: '#ffffff',
+                                fontSize: '0.68rem',
+                                fontWeight: 800,
+                                cursor: 'pointer',
+                                marginLeft: 'auto'
+                              }}
+                            >
+                              {isOpen ? 'Tutup' : 'Input +'}
+                            </button>
+                          </div>
 
-                              {isOpen && (
-                                <div style={{ display: 'flex', gap: '6px', marginTop: '6px', alignItems: 'center' }}>
-                                  <input
-                                    type="number"
-                                    min="1"
-                                    placeholder={`Jml (${item.unit})`}
-                                    value={inlineRestockQty}
-                                    onChange={e => setInlineRestockQty(e.target.value)}
-                                    style={{
-                                      flex: 1,
-                                      padding: '5px 8px',
-                                      borderRadius: '6px',
-                                      border: `1px solid ${borderColor}`,
-                                      background: isLight ? '#ffffff' : '#0f172a',
-                                      color: textPrimary,
-                                      fontSize: '0.74rem'
-                                    }}
-                                  />
+                          {isOpen && (
+                            <div style={{ display: 'flex', gap: '6px', marginTop: '6px', alignItems: 'center' }}>
+                              <input
+                                type="number"
+                                min="1"
+                                placeholder={`Jml (${item.unit})`}
+                                value={inlineRestockQty}
+                                onChange={e => setInlineRestockQty(e.target.value)}
+                                style={{
+                                  flex: 1,
+                                  padding: '5px 8px',
+                                  borderRadius: '6px',
+                                  border: `1px solid ${borderColor}`,
+                                  background: isLight ? '#ffffff' : '#080d1a',
+                                  color: textPrimary,
+                                  fontSize: '0.74rem'
+                                }}
+                              />
                                   <button
                                     type="button"
                                     disabled={inlineRestockLoading || !inlineRestockQty}
@@ -14927,7 +15154,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
                           padding: '10px 12px',
                           borderRadius: '12px',
                           border: isSelected ? '2px solid #2563eb' : `1px solid ${borderColor}`,
-                          background: isSelected ? (isLight ? '#eff6ff' : 'rgba(37, 99, 235, 0.15)') : (isLight ? '#f8fafc' : '#1e293b'),
+                          background: isSelected ? (isLight ? '#eff6ff' : 'rgba(37, 99, 235, 0.15)') : (isLight ? '#f8fafc' : '#080d1a'),
                           cursor: 'pointer',
                           display: 'flex',
                           alignItems: 'center',
@@ -15011,7 +15238,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
                     <div style={{ border: `1px solid ${borderColor}`, borderRadius: '12px', overflow: 'hidden' }}>
                       <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.76rem', textAlign: 'left' }}>
                         <thead>
-                          <tr style={{ background: isLight ? '#f1f5f9' : '#0f172a', borderBottom: `1px solid ${borderColor}` }}>
+                          <tr style={{ background: isLight ? '#f1f5f9' : '#080d1a', borderBottom: `1px solid ${borderColor}` }}>
                             <th style={{ padding: '8px 10px', fontWeight: 800, color: textSecondary }}>Bahan Baku</th>
                             <th style={{ padding: '8px 10px', fontWeight: 800, color: textSecondary, textAlign: 'center' }}>Takaran / Porsi</th>
                             <th style={{ padding: '8px 10px', fontWeight: 800, color: textSecondary, textAlign: 'center' }}>Stok Gudang</th>
@@ -15050,7 +15277,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
                           })}
                         </tbody>
                         <tfoot>
-                          <tr style={{ background: isLight ? '#f8fafc' : '#1e293b' }}>
+                          <tr style={{ background: isLight ? '#f8fafc' : '#080d1a' }}>
                             <td colSpan={3} style={{ padding: '8px 10px', fontWeight: 800, color: textPrimary }}>
                               TOTAL BIAYA HPP PER PORSI:
                             </td>
@@ -15113,7 +15340,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
                 padding: '7px 12px',
                 borderRadius: '10px',
                 border: `1px solid ${borderColor}`,
-                background: isLight ? '#ffffff' : '#1e293b',
+                background: isLight ? '#ffffff' : '#0e1726',
                 color: textPrimary,
                 fontSize: '0.76rem',
                 fontWeight: 700,
@@ -15181,7 +15408,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
                         padding: '8px 10px',
                         borderRadius: '10px',
                         border: `1px solid ${borderLight}`,
-                        background: isLight ? '#f8fafc' : '#1e293b',
+                        background: isLight ? '#f8fafc' : '#080d1a',
                         color: textPrimary,
                         fontSize: '0.8rem',
                         fontWeight: 700
@@ -15209,7 +15436,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
                         padding: '8px 10px',
                         borderRadius: '10px',
                         border: `1px solid ${borderLight}`,
-                        background: isLight ? '#f8fafc' : '#1e293b',
+                        background: isLight ? '#f8fafc' : '#080d1a',
                         color: textPrimary,
                         fontSize: '0.8rem',
                         fontWeight: 800,
@@ -15234,7 +15461,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
                       padding: '8px 10px',
                       borderRadius: '10px',
                       border: `1px solid ${borderLight}`,
-                      background: isLight ? '#f8fafc' : '#1e293b',
+                      background: isLight ? '#f8fafc' : '#080d1a',
                       color: textPrimary,
                       fontSize: '0.8rem'
                     }}
@@ -15255,7 +15482,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
                         padding: '8px 10px',
                         borderRadius: '10px',
                         border: `1px solid ${borderLight}`,
-                        background: isLight ? '#f8fafc' : '#1e293b',
+                        background: isLight ? '#f8fafc' : '#080d1a',
                         color: textPrimary,
                         fontSize: '0.8rem',
                         fontWeight: 700
@@ -15280,7 +15507,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
                           padding: '8px 10px',
                           borderRadius: '10px',
                           border: `1px solid ${borderLight}`,
-                          background: isLight ? '#f8fafc' : '#1e293b',
+                          background: isLight ? '#f8fafc' : '#080d1a',
                           color: textPrimary,
                           fontSize: '0.8rem'
                         }}
@@ -15307,7 +15534,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
                           padding: '8px 10px',
                           borderRadius: '10px',
                           border: `1px solid ${borderLight}`,
-                          background: isLight ? '#f8fafc' : '#1e293b',
+                          background: isLight ? '#f8fafc' : '#080d1a',
                           color: textPrimary,
                           fontSize: '0.8rem'
                         }}
@@ -15363,7 +15590,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
                         padding: '8px 10px',
                         borderRadius: '10px',
                         border: `1px solid ${borderLight}`,
-                        background: isLight ? '#f8fafc' : '#1e293b',
+                        background: isLight ? '#f8fafc' : '#080d1a',
                         color: textPrimary,
                         fontSize: '0.8rem',
                         fontWeight: 700
@@ -15373,7 +15600,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
                 </div>
 
                 <div style={{
-                  background: isLight ? '#f8fafc' : '#0f172a',
+                  background: isLight ? '#f8fafc' : '#080d1a',
                   border: `1px solid ${borderColor}`,
                   borderRadius: '12px',
                   padding: '10px'
@@ -15534,7 +15761,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
                       <div
                         key={pr.id}
                         style={{
-                          background: isLight ? '#f8fafc' : '#1e293b',
+                          background: isLight ? '#f8fafc' : '#080d1a',
                           border: `1px solid ${pr.isAvailable ? (isLight ? '#fde68a' : 'rgba(245, 158, 11, 0.4)') : borderColor}`,
                           borderRadius: '14px',
                           padding: '12px 14px',
@@ -15678,7 +15905,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
                   padding: '7px 12px',
                   borderRadius: '10px',
                   border: `1px solid ${borderColor}`,
-                  background: isLight ? '#ffffff' : '#1e293b',
+                  background: isLight ? '#ffffff' : '#0e1726',
                   color: textPrimary,
                   fontSize: '0.76rem',
                   fontWeight: 700,
@@ -15744,7 +15971,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
                 height: '36px',
                 borderRadius: '999px',
                 border: `1px solid ${borderColor}`,
-                background: isLight ? '#ffffff' : '#1e293b',
+                background: isLight ? '#ffffff' : '#0e1726',
                 color: textPrimary,
                 display: 'flex',
                 alignItems: 'center',
@@ -15771,7 +15998,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
                 fontSize: '0.8rem',
                 fontWeight: mobileExtrasView === 'list' ? 800 : 700,
                 cursor: 'pointer',
-                background: mobileExtrasView === 'list' ? (isLight ? '#ffffff' : '#1e293b') : 'transparent',
+                background: mobileExtrasView === 'list' ? (isLight ? '#ffffff' : '#0e1726') : 'transparent',
                 color: mobileExtrasView === 'list' ? textPrimary : textSecondary,
                 boxShadow: mobileExtrasView === 'list' ? '0 1px 4px rgba(15, 23, 42, 0.10)' : 'none',
                 transition: 'all 0.15s ease'
@@ -15792,7 +16019,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
                 fontSize: '0.8rem',
                 fontWeight: mobileExtrasView === 'form' ? 800 : 700,
                 cursor: 'pointer',
-                background: mobileExtrasView === 'form' ? (isLight ? '#ffffff' : '#1e293b') : 'transparent',
+                background: mobileExtrasView === 'form' ? (isLight ? '#ffffff' : '#0e1726') : 'transparent',
                 color: mobileExtrasView === 'form' ? textPrimary : textSecondary,
                 boxShadow: mobileExtrasView === 'form' ? '0 1px 4px rgba(15, 23, 42, 0.10)' : 'none',
                 transition: 'all 0.15s ease'
@@ -15880,7 +16107,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
                           padding: '5px 10px',
                           borderRadius: '999px',
                           border: `1px solid ${borderLight}`,
-                          background: isLight ? '#f8fafc' : '#0f172a',
+                          background: isLight ? '#f8fafc' : '#080d1a',
                           color: textPrimary,
                           fontSize: '0.71rem',
                           fontWeight: 700,
@@ -15912,7 +16139,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
                       padding: '8px 11px',
                       borderRadius: '10px',
                       border: `1px solid ${borderLight}`,
-                      background: isLight ? '#f8fafc' : '#1e293b',
+                      background: isLight ? '#f8fafc' : '#080d1a',
                       color: textPrimary,
                       fontSize: '0.88rem',
                       fontWeight: 600
@@ -15930,7 +16157,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
                       alignItems: 'center',
                       borderRadius: '10px',
                       border: `1px solid ${borderLight}`,
-                      background: isLight ? '#f8fafc' : '#1e293b',
+                      background: isLight ? '#f8fafc' : '#080d1a',
                       overflow: 'hidden'
                     }}>
                       <span style={{
@@ -15987,7 +16214,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
                         padding: '8px 10px',
                         borderRadius: '10px',
                         border: `1px solid ${borderLight}`,
-                        background: isLight ? '#f8fafc' : '#1e293b',
+                        background: isLight ? '#f8fafc' : '#080d1a',
                         color: textPrimary,
                         fontSize: '0.88rem',
                         fontWeight: 700
@@ -16016,7 +16243,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
                         padding: '8px 10px',
                         borderRadius: '10px',
                         border: `1px solid ${borderLight}`,
-                        background: isLight ? '#f8fafc' : '#1e293b',
+                        background: isLight ? '#f8fafc' : '#080d1a',
                         color: textPrimary,
                         fontSize: '0.88rem',
                         fontWeight: 700
@@ -16040,7 +16267,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
                       border: `1px solid ${borderColor}`,
                       borderRadius: '10px',
                       padding: '8px',
-                      background: isLight ? '#f8fafc' : '#0f172a',
+                      background: isLight ? '#f8fafc' : '#080d1a',
                       display: 'flex',
                       flexDirection: 'column',
                       gap: '5px'
@@ -16168,7 +16395,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
                         className="kasir-extra-item-card"
                         style={{
                           border: `1px solid ${isAvail ? borderColor : '#fca5a5'}`,
-                          background: isAvail ? (isLight ? '#f8fafc' : '#1e293b') : (isLight ? '#fef2f2' : 'rgba(239, 68, 68, 0.08)')
+                          background: isAvail ? (isLight ? '#f8fafc' : '#080d1a') : (isLight ? '#fef2f2' : 'rgba(239, 68, 68, 0.08)')
                         }}
                       >
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '10px' }}>
@@ -16415,7 +16642,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
                     padding: '10px 12px',
                     borderRadius: '10px',
                     border: `1px solid ${borderLight}`,
-                    background: isLight ? '#f8fafc' : '#1e293b',
+                    background: isLight ? '#f8fafc' : '#080d1a',
                     color: textPrimary,
                     fontSize: '0.84rem',
                     boxSizing: 'border-box'
@@ -16842,7 +17069,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
                     padding: '9px 12px',
                     borderRadius: '10px',
                     border: `1px solid ${borderLight}`,
-                    background: isLight ? '#f8fafc' : '#1e293b',
+                    background: isLight ? '#f8fafc' : '#080d1a',
                     color: textPrimary,
                     fontSize: '0.84rem',
                     fontWeight: 700,
@@ -17608,11 +17835,13 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
 
           {/* CARD 1: MODE TOKO AKTIF */}
           <section style={{
-            background: bgCard,
-            border: `1px solid ${borderColor}`,
+            background: isLight
+              ? 'radial-gradient(circle at top right, rgba(37, 99, 235, 0.05), transparent 58%), #ffffff'
+              : 'radial-gradient(circle at top right, rgba(56, 189, 248, 0.08), transparent 58%), #0e1726',
+            border: isLight ? '1px solid rgba(15, 23, 42, 0.08)' : '1px solid rgba(56, 189, 248, 0.16)',
             borderRadius: '18px',
             padding: '18px',
-            boxShadow: 'var(--shadow-sm)',
+            boxShadow: isLight ? '0 4px 16px rgba(15, 23, 42, 0.04)' : '0 8px 24px rgba(2, 6, 23, 0.45)',
             display: 'flex',
             flexDirection: 'column',
             gap: '12px'
@@ -17663,11 +17892,13 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
             <section
               data-testid="kasir-register-mitra-card"
               style={{
-                background: bgCard,
-                border: mitraSectionFocus !== 'suggest' ? '1.5px solid rgba(37, 99, 235, 0.35)' : `1px solid ${borderColor}`,
+                background: isLight
+                  ? 'radial-gradient(circle at top right, rgba(37, 99, 235, 0.05), transparent 58%), #ffffff'
+                  : 'radial-gradient(circle at top right, rgba(37, 99, 235, 0.1), transparent 58%), #0e1726',
+                border: mitraSectionFocus !== 'suggest' ? '1.5px solid rgba(59, 130, 246, 0.4)' : `1px solid ${borderColor}`,
                 borderRadius: '18px',
                 padding: '18px',
-                boxShadow: 'var(--shadow-sm)'
+                boxShadow: isLight ? '0 4px 16px rgba(15, 23, 42, 0.04)' : '0 8px 24px rgba(2, 6, 23, 0.45)'
               }}
             >
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '6px' }}>
@@ -17698,7 +17929,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
                       padding: '9px 11px',
                       borderRadius: '10px',
                       border: `1px solid ${borderColor}`,
-                      background: isLight ? '#f8fafc' : '#162038',
+                      background: isLight ? '#f8fafc' : '#080d1a',
                       color: textPrimary,
                       fontSize: '0.82rem',
                       boxSizing: 'border-box'
@@ -17720,7 +17951,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
                         padding: '9px 10px',
                         borderRadius: '10px',
                         border: `1px solid ${borderColor}`,
-                        background: isLight ? '#f8fafc' : '#162038',
+                        background: isLight ? '#f8fafc' : '#080d1a',
                         color: textPrimary,
                         fontSize: '0.8rem',
                         boxSizing: 'border-box'
@@ -17748,7 +17979,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
                         padding: '9px 11px',
                         borderRadius: '10px',
                         border: `1px solid ${borderColor}`,
-                        background: isLight ? '#f8fafc' : '#162038',
+                        background: isLight ? '#f8fafc' : '#080d1a',
                         color: textPrimary,
                         fontSize: '0.82rem',
                         boxSizing: 'border-box'
@@ -17772,7 +18003,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
                       padding: '9px 11px',
                       borderRadius: '10px',
                       border: `1px solid ${borderColor}`,
-                      background: isLight ? '#f8fafc' : '#162038',
+                      background: isLight ? '#f8fafc' : '#080d1a',
                       color: textPrimary,
                       fontSize: '0.82rem',
                       boxSizing: 'border-box'
@@ -17795,7 +18026,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
                       padding: '9px 11px',
                       borderRadius: '10px',
                       border: `1px solid ${borderColor}`,
-                      background: isLight ? '#f8fafc' : '#162038',
+                      background: isLight ? '#f8fafc' : '#080d1a',
                       color: textPrimary,
                       fontSize: '0.82rem',
                       boxSizing: 'border-box'
@@ -17848,11 +18079,13 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
             <section
               data-testid="kasir-suggest-warung-card"
               style={{
-                background: bgCard,
-                border: mitraSectionFocus === 'suggest' ? '2px solid #059669' : `1px solid ${borderColor}`,
+                background: isLight
+                  ? 'radial-gradient(circle at top right, rgba(16, 185, 129, 0.05), transparent 58%), #ffffff'
+                  : 'radial-gradient(circle at top right, rgba(16, 185, 129, 0.1), transparent 58%), #0e1726',
+                border: mitraSectionFocus === 'suggest' ? '2px solid #059669' : (isLight ? '1px solid rgba(15, 23, 42, 0.08)' : '1px solid rgba(16, 185, 129, 0.22)'),
                 borderRadius: '18px',
                 padding: '18px',
-                boxShadow: 'var(--shadow-sm)'
+                boxShadow: isLight ? '0 4px 16px rgba(15, 23, 42, 0.04)' : '0 8px 24px rgba(2, 6, 23, 0.45)'
               }}
             >
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '6px' }}>
@@ -17883,7 +18116,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
                         padding: '9px 11px',
                         borderRadius: '10px',
                         border: `1px solid ${borderColor}`,
-                        background: isLight ? '#f8fafc' : '#162038',
+                        background: isLight ? '#f8fafc' : '#080d1a',
                         color: textPrimary,
                         fontSize: '0.82rem',
                         boxSizing: 'border-box'
@@ -17903,7 +18136,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
                         padding: '9px 10px',
                         borderRadius: '10px',
                         border: `1px solid ${borderColor}`,
-                        background: isLight ? '#f8fafc' : '#162038',
+                        background: isLight ? '#f8fafc' : '#080d1a',
                         color: textPrimary,
                         fontSize: '0.8rem',
                         boxSizing: 'border-box'
@@ -17934,7 +18167,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
                         padding: '9px 11px',
                         borderRadius: '10px',
                         border: `1px solid ${borderColor}`,
-                        background: isLight ? '#f8fafc' : '#162038',
+                        background: isLight ? '#f8fafc' : '#080d1a',
                         color: textPrimary,
                         fontSize: '0.82rem',
                         boxSizing: 'border-box'
@@ -17957,7 +18190,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
                         padding: '9px 11px',
                         borderRadius: '10px',
                         border: `1px solid ${borderColor}`,
-                        background: isLight ? '#f8fafc' : '#162038',
+                        background: isLight ? '#f8fafc' : '#080d1a',
                         color: textPrimary,
                         fontSize: '0.82rem',
                         boxSizing: 'border-box'
@@ -17981,7 +18214,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
                       padding: '9px 11px',
                       borderRadius: '10px',
                       border: `1px solid ${borderColor}`,
-                      background: isLight ? '#f8fafc' : '#162038',
+                      background: isLight ? '#f8fafc' : '#080d1a',
                       color: textPrimary,
                       fontSize: '0.82rem',
                       boxSizing: 'border-box',
@@ -18589,27 +18822,35 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
       )}
 
       {/* ── THERMAL RECEIPT MODAL WITH BLUETOOTH & USB DIRECT PRINTING ── */}
-      {receiptOrder && (() => {
+      {receiptOrder && createPortal((() => {
         const hdr = formatStoreHeaderLines(storeInfo);
         const cashierLabel = receiptOrder.cashierName || receiptOrder.cashier || cashierShift?.cashierName || 'Kasir Toko';
         return (
-          <div style={{
-            position: 'fixed',
-            inset: 0,
-            zIndex: 110,
-            background: 'rgba(0, 0, 0, 0.65)',
-            backdropFilter: 'blur(4px)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            padding: '1rem',
-            overflowY: 'auto'
-          }}>
+          <div
+            style={{
+              position: 'fixed',
+              inset: 0,
+              zIndex: 999999,
+              background: 'rgba(0, 0, 0, 0.65)',
+              backdropFilter: 'blur(4px)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              padding: '1rem',
+              overflowY: 'auto'
+            }}
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setReceiptOrder(null);
+            }}
+          >
             <div style={{
               background: '#ffffff',
               color: '#0f172a',
               maxWidth: '380px',
               width: '100%',
+              maxHeight: '90dvh',
+              overflowY: 'auto',
+              margin: 'auto',
               borderRadius: '18px',
               padding: '1.25rem',
               fontFamily: 'var(--font-mono, monospace)',
@@ -18618,9 +18859,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
               border: '1px solid #cbd5e1',
               display: 'flex',
               flexDirection: 'column',
-              gap: '10px',
-              maxHeight: '90vh',
-              overflowY: 'auto'
+              gap: '10px'
             }}>
               {/* Header Struk Toko & Lokasi (Monochrome) */}
               <div style={{ textAlign: 'center', borderBottom: '1px dashed #64748b', paddingBottom: '10px' }}>
@@ -19084,10 +19323,10 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
             </div>
           </div>
         );
-      })()}
+      })(), document.body)}
 
       {/* ── MODAL: TAMBAH MENU & KATEGORI BARU (FOTO WAJIB / MUST HAVE) ── */}
-      {showAddMenuModal && (
+      {showAddMenuModal && createPortal(
         <div
           className="kasir-menu-modal-overlay"
           style={{
@@ -19095,10 +19334,15 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
             inset: 0,
             background: 'rgba(0, 0, 0, 0.72)',
             backdropFilter: 'blur(8px)',
-            zIndex: 150,
+            zIndex: 999999,
             display: 'flex',
+            alignItems: 'center',
             justifyContent: 'center',
-            overflowY: 'auto'
+            overflowY: 'auto',
+            padding: '1rem'
+          }}
+          onClick={(e) => {
+            if (e.target === e.currentTarget && !savingMenu) setShowAddMenuModal(false);
           }}
         >
           <div
@@ -19106,7 +19350,9 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
             style={{
               background: bgCard,
               border: `1.5px solid ${borderColor}`,
+              maxHeight: '90dvh',
               overflowY: 'auto',
+              margin: 'auto',
               boxShadow: 'var(--shadow-xl)',
               display: 'flex',
               flexDirection: 'column',
@@ -19792,28 +20038,41 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
               </div>
             </form>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       {/* ── MODAL: DISKON KHUSUS OWNER / ADMIN ── */}
-      {showDiscountModal && selectedOrderForDiscount && (
-        <div style={{
-          position: 'fixed',
-          inset: 0,
-          background: 'rgba(0, 0, 0, 0.72)',
-          backdropFilter: 'blur(8px)',
-          zIndex: 150,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          padding: '1rem'
-        }}>
+      {showDiscountModal && selectedOrderForDiscount && createPortal(
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            background: 'rgba(0, 0, 0, 0.72)',
+            backdropFilter: 'blur(8px)',
+            zIndex: 999999,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            overflowY: 'auto',
+            padding: '1rem'
+          }}
+          onClick={(e) => {
+            if (e.target === e.currentTarget && !applyingDiscount) {
+              setShowDiscountModal(false);
+              setSelectedOrderForDiscount(null);
+            }
+          }}
+        >
           <div style={{
             background: bgCard,
             border: `1.5px solid ${borderColor}`,
             borderRadius: '20px',
             width: '100%',
             maxWidth: '440px',
+            maxHeight: '90dvh',
+            overflowY: 'auto',
+            margin: 'auto',
             padding: '1.25rem',
             boxShadow: 'var(--shadow-xl)',
             display: 'flex',
@@ -20011,28 +20270,41 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
               </div>
             </form>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       {/* ── MODAL TOP UP SALDO KUOTA NOTA KASIR ── */}
-      {showPosTopupModal && (
-        <div style={{
-          position: 'fixed',
-          inset: 0,
-          background: 'rgba(0, 0, 0, 0.75)',
-          backdropFilter: 'blur(8px)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          zIndex: 150,
-          padding: '1rem'
-        }}>
+      {showPosTopupModal && createPortal(
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            background: 'rgba(0, 0, 0, 0.75)',
+            backdropFilter: 'blur(8px)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            overflowY: 'auto',
+            zIndex: 999999,
+            padding: '1rem'
+          }}
+          onClick={(e) => {
+            if (e.target === e.currentTarget && !posTopupLoading) {
+              setShowPosTopupModal(false);
+              setTripayTopupData(null);
+            }
+          }}
+        >
           <div style={{
             background: isLight ? '#ffffff' : '#0f172a',
             border: isLight ? '1.5px solid #bfdbfe' : '1.5px solid rgba(59, 130, 246, 0.45)',
             borderRadius: '24px',
             maxWidth: '460px',
             width: '100%',
+            maxHeight: '90dvh',
+            overflowY: 'auto',
+            margin: 'auto',
             padding: '1.5rem',
             boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.7)'
           }}>
@@ -20452,11 +20724,12 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
               </div>
             )}
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       {/* ── MODAL POP-UP KLAIM KODE SALDO NOTA WARUNG ── */}
-      {showClaimNotaModal && (
+      {showClaimNotaModal && createPortal(
         <div
           data-testid="claim-nota-code-modal"
           style={{
@@ -20467,8 +20740,12 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-            zIndex: 155,
+            overflowY: 'auto',
+            zIndex: 999999,
             padding: '1rem'
+          }}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setShowClaimNotaModal(false);
           }}
         >
           <div style={{
@@ -20477,6 +20754,9 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
             borderRadius: '24px',
             maxWidth: '430px',
             width: '100%',
+            maxHeight: '90dvh',
+            overflowY: 'auto',
+            margin: 'auto',
             padding: '1.45rem',
             boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.65)',
             boxSizing: 'border-box'
@@ -20616,11 +20896,12 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
               </div>
             </form>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       {/* ── MODAL KONFIRMASI HAPUS AKUN PERMANEN ── */}
-      {showDeleteAccountModal && (
+      {showDeleteAccountModal && createPortal(
         <div
           data-testid="kasir-delete-account-modal"
           style={{
@@ -20631,8 +20912,12 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-            zIndex: 165,
+            overflowY: 'auto',
+            zIndex: 999999,
             padding: '1rem'
+          }}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setShowDeleteAccountModal(false);
           }}
         >
           <div style={{
@@ -20641,6 +20926,9 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
             borderRadius: '22px',
             maxWidth: '430px',
             width: '100%',
+            maxHeight: '90dvh',
+            overflowY: 'auto',
+            margin: 'auto',
             padding: '1.45rem',
             boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.7)',
             boxSizing: 'border-box',
@@ -20726,28 +21014,38 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
               </button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       {/* ── MODAL OPENING SHIFT KASIR ── */}
-      {showShiftOpeningModal && (
-        <div style={{
-          position: 'fixed',
-          inset: 0,
-          background: 'rgba(0, 0, 0, 0.75)',
-          backdropFilter: 'blur(8px)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          zIndex: 160,
-          padding: '1rem'
-        }}>
+      {showShiftOpeningModal && createPortal(
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            background: 'rgba(0, 0, 0, 0.75)',
+            backdropFilter: 'blur(8px)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            overflowY: 'auto',
+            zIndex: 999999,
+            padding: '1rem'
+          }}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setShowShiftOpeningModal(false);
+          }}
+        >
           <div style={{
             background: bgCard,
             border: `1.5px solid ${borderColor}`,
             borderRadius: '20px',
             width: '100%',
             maxWidth: '460px',
+            maxHeight: '90dvh',
+            overflowY: 'auto',
+            margin: 'auto',
             padding: '20px 22px',
             boxShadow: '0 20px 50px rgba(0, 0, 0, 0.4)',
             boxSizing: 'border-box'
@@ -20889,28 +21187,38 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
               </div>
             </form>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       {/* ── MODAL CATAT KAS MASUK / KAS KELUAR (PETTY CASH) ── */}
-      {showPettyCashModal && (
-        <div style={{
-          position: 'fixed',
-          inset: 0,
-          background: 'rgba(0, 0, 0, 0.75)',
-          backdropFilter: 'blur(8px)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          zIndex: 160,
-          padding: '1rem'
-        }}>
+      {showPettyCashModal && createPortal(
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            background: 'rgba(0, 0, 0, 0.75)',
+            backdropFilter: 'blur(8px)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            overflowY: 'auto',
+            zIndex: 999999,
+            padding: '1rem'
+          }}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setShowPettyCashModal(false);
+          }}
+        >
           <div style={{
             background: bgCard,
             border: `1.5px solid ${borderColor}`,
             borderRadius: '20px',
             width: '100%',
             maxWidth: '440px',
+            maxHeight: '90dvh',
+            overflowY: 'auto',
+            margin: 'auto',
             padding: '20px 22px',
             boxShadow: '0 20px 50px rgba(0, 0, 0, 0.4)',
             boxSizing: 'border-box'
@@ -21110,22 +21418,24 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
               </div>
             </form>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       {/* ── MODAL: ATUR BANYAKNYA MENU DITAMBAHKAN (QUICK QUANTITY SELECTOR) ── */}
-      {quickQtyProduct && (
+      {quickQtyProduct && createPortal(
         <div 
           onClick={() => setQuickQtyProduct(null)}
           style={{
             position: 'fixed',
             inset: 0,
-            zIndex: 120,
+            zIndex: 999999,
             background: 'rgba(0, 0, 0, 0.7)',
             backdropFilter: 'blur(6px)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
+            overflowY: 'auto',
             padding: '1rem'
           }}
         >
@@ -21136,6 +21446,9 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
               border: `1.5px solid ${borderColor}`,
               borderRadius: '20px',
               padding: '1.25rem',
+              maxHeight: '90dvh',
+              overflowY: 'auto',
+              margin: 'auto',
               width: '100%',
               maxWidth: '380px',
               boxShadow: 'var(--shadow-xl)',
@@ -21365,30 +21678,39 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
               </button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       {/* ── MODAL PASCA-BAYAR: PILIH NOMOR MEJA ORDER KASIR WALK-IN ── */}
-      {walkinTableModalOrder && (
-        <div style={{
-          position: 'fixed',
-          inset: 0,
-          background: 'rgba(0, 0, 0, 0.75)',
-          backdropFilter: 'blur(6px)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          zIndex: 1000,
-          padding: '16px'
-        }}>
+      {walkinTableModalOrder && createPortal(
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            background: 'rgba(0, 0, 0, 0.75)',
+            backdropFilter: 'blur(6px)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            overflowY: 'auto',
+            zIndex: 999999,
+            padding: '16px'
+          }}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setWalkinTableModalOrder(null);
+          }}
+        >
           <div style={{
             background: bgCard,
             border: `1px solid ${borderColor}`,
             borderRadius: '20px',
             width: '100%',
             maxWidth: '520px',
+            maxHeight: '90dvh',
+            overflowY: 'auto',
+            margin: 'auto',
             boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.4)',
-            overflow: 'hidden',
             display: 'flex',
             flexDirection: 'column',
             animation: 'scaleIn 0.2s cubic-bezier(0.16, 1, 0.3, 1)'
@@ -21658,7 +21980,8 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
               </button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       {/* ── MODAL 2: MANAJEMEN GUDANG, RESEP & ALERT STOK ── */}
@@ -22125,18 +22448,22 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
       )}
 
       {/* ── MODAL BUAT TOKO / CABANG BARU (MULTI-TOKO PER OWNER) ── */}
-      {showCreateStoreModal && (
+      {showCreateStoreModal && createPortal(
         <div
           style={{
             position: 'fixed',
             inset: 0,
-            zIndex: 1100,
+            zIndex: 999999,
             background: 'rgba(15, 23, 42, 0.72)',
             backdropFilter: 'blur(4px)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
+            overflowY: 'auto',
             padding: '1rem'
+          }}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setShowCreateStoreModal(false);
           }}
         >
           <form
@@ -22145,8 +22472,9 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
             style={{
               width: '100%',
               maxWidth: '500px',
-              maxHeight: '90vh',
+              maxHeight: '90dvh',
               overflowY: 'auto',
+              margin: 'auto',
               background: isLight ? '#ffffff' : '#0f172a',
               borderRadius: '20px',
               border: `1px solid ${borderColor}`,
@@ -22517,22 +22845,24 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
               </div>
             </div>
           </form>
-        </div>
+        </div>,
+        document.body
       )}
       {/* Modal QR Pribadi Customer (Klaim Hadiah & Pakai Hadiah di Kasir) */}
-      {showCashierClaimModal && (
+      {showCashierClaimModal && createPortal(
         <div
           data-testid="kasir-claim-phone-modal"
           onClick={() => setShowCashierClaimModal(false)}
           style={{
             position: 'fixed',
             inset: 0,
-            zIndex: 1100,
+            zIndex: 999999,
             background: 'rgba(15, 23, 42, 0.68)',
             backdropFilter: 'blur(5px)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
+            overflowY: 'auto',
             padding: '12px'
           }}
         >
@@ -23021,23 +23351,25 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
                 : (cashierClaimLoading ? 'Memproses Klaim Hadiah...' : 'Proses Klaim Poin ke QR / No. HP')}
             </button>
           </form>
-        </div>
+        </div>,
+        document.body
       )}
 
       {/* Kasir Camera / Paste Scanner Modal untuk QR Pribadi Customer */}
-      {showKasirQrScanModal && (
+      {showKasirQrScanModal && createPortal(
         <div
           data-testid="kasir-qr-scanner-modal"
           onClick={() => setShowKasirQrScanModal(false)}
           style={{
             position: 'fixed',
             inset: 0,
-            zIndex: 1200,
+            zIndex: 999999,
             background: 'rgba(15, 23, 42, 0.72)',
             backdropFilter: 'blur(6px)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
+            overflowY: 'auto',
             padding: '12px'
           }}
         >
@@ -23045,6 +23377,9 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
             onClick={(e) => e.stopPropagation()}
             style={{
               width: 'min(94vw, 400px)',
+              maxHeight: '90dvh',
+              overflowY: 'auto',
+              margin: 'auto',
               background: bgCard,
               border: `1px solid ${borderColor}`,
               borderRadius: '18px',
@@ -23161,7 +23496,8 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
               </div>
             )}
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       {/* Closing pos-main-wrapper */}

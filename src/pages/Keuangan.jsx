@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import { createPortal } from 'react-dom';
 import { useSearchParams, Link } from 'react-router-dom';
 import { 
   ResponsiveContainer, 
@@ -639,52 +640,50 @@ const Keuangan = ({ user }) => {
         }
       `}</style>
 
-      {/* Persistent Shopee-style Owner Navigation Banner */}
+      {/* Unified Owner Command Header (Desktop Actions Integrated Inline) */}
       {user?.role !== 'staff' ? (
-        <>
-          <OwnerNavBanner
-            user={user}
-            activeNav="keuangan"
-            onRefresh={fetchData}
-            loading={loading}
-          />
-          <div className="no-print" style={{
-            display: 'flex',
-            justifyContent: 'flex-end',
-            alignItems: 'center',
-            gap: '10px',
-            flexWrap: 'wrap',
-            marginBottom: '0.25rem'
-          }}>
-            <button 
-              onClick={() => window.print()} 
-              className="btn btn-secondary btn-sm"
-              style={{ gap: '6px' }}
-              title="Cetak atau unduh laporan keuangan sebagai PDF"
-            >
-              <Printer size={15} /> Cetak Laporan
-            </button>
-            <button 
-              data-testid="keuangan-add-expense-btn"
-              disabled={isAdminAccount}
-              className="btn btn-primary btn-sm"
-              onClick={() => {
-                if (isAdminAccount) {
-                  alert('Akun Admin tidak diizinkan mencatat atau mengeluarkan dana pengeluaran.');
-                  return;
-                }
-                setShowExpenseModal(true);
-              }}
-              style={{
-                gap: '6px',
-                ...(isAdminAccount ? { opacity: 0.5, cursor: 'not-allowed' } : {})
-              }}
-              title={isAdminAccount ? 'Akses Admin: tidak diizinkan mencatat pengeluaran dana' : 'Catat Pengeluaran Baru'}
-            >
-              <Plus size={15} /> {isAdminAccount ? 'Pengeluaran Dibatasi' : 'Catat Pengeluaran'}
-            </button>
-          </div>
-        </>
+        <OwnerNavBanner
+          user={user}
+          activeNav="keuangan"
+          onRefresh={fetchData}
+          loading={loading}
+          extraActions={
+            <>
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className="btn btn-secondary btn-sm no-print"
+                style={{ gap: '6px', padding: '7px 11px', borderRadius: '10px', fontSize: '0.77rem' }}
+                title="Cetak atau unduh laporan keuangan sebagai PDF"
+              >
+                <Printer size={13} /> Cetak Laporan
+              </button>
+              <button
+                type="button"
+                data-testid="keuangan-add-expense-btn"
+                disabled={isAdminAccount}
+                className="btn btn-primary btn-sm no-print"
+                onClick={() => {
+                  if (isAdminAccount) {
+                    alert('Akun Admin tidak diizinkan mencatat atau mengeluarkan dana pengeluaran.');
+                    return;
+                  }
+                  setShowExpenseModal(true);
+                }}
+                style={{
+                  gap: '6px',
+                  padding: '7px 12px',
+                  borderRadius: '10px',
+                  fontSize: '0.77rem',
+                  ...(isAdminAccount ? { opacity: 0.5, cursor: 'not-allowed' } : {})
+                }}
+                title={isAdminAccount ? 'Akses Admin: tidak diizinkan mencatat pengeluaran dana' : 'Catat Pengeluaran Baru'}
+              >
+                <Plus size={14} /> {isAdminAccount ? 'Pengeluaran Dibatasi' : 'Catat Pengeluaran'}
+              </button>
+            </>
+          }
+        />
       ) : (
         <div style={{
           display: 'flex',
@@ -692,29 +691,31 @@ const Keuangan = ({ user }) => {
           justifyContent: 'space-between',
           alignItems: 'center',
           gap: '1rem',
-          background: 'linear-gradient(135deg, rgba(30, 41, 59, 0.4) 0%, rgba(15, 23, 42, 0.6) 100%)',
+          background: isLight ? '#ffffff' : '#0e1726',
           padding: 'clamp(0.85rem, 2.5vw, 1.25rem) clamp(0.9rem, 3vw, 1.5rem)',
-          borderRadius: 'var(--radius-lg)',
-          border: '1px solid var(--border-color)'
+          borderRadius: '18px',
+          border: isLight ? '1px solid #e2e8f0' : '1px solid rgba(148, 163, 184, 0.16)'
         }}>
           <div>
-            <h1 style={{ margin: 0, fontSize: 'clamp(1.15rem, 3.8vw, 1.5rem)', fontWeight: 800 }}>
+            <h1 style={{ margin: 0, fontSize: 'clamp(1.15rem, 3.8vw, 1.45rem)', fontWeight: 800, color: isLight ? '#0f172a' : '#f8fafc' }}>
               Pengeluaran Lapangan
             </h1>
-            <p style={{ margin: '4px 0 0 0', fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
+            <p style={{ margin: '4px 0 0 0', fontSize: '0.82rem', color: isLight ? '#64748b' : '#94a3b8' }}>
               Pencatatan pengeluaran operasional dan pemeliharaan kost
             </p>
           </div>
 
-          <div className="no-print" style={{ display: 'flex', flexWrap: 'wrap', gap: '10px' }}>
-            <button 
-              onClick={fetchData} 
+          <div className="no-print" style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+            <button
+              type="button"
+              onClick={fetchData}
               className="btn btn-secondary btn-sm"
               title="Segarkan data"
             >
               <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
             </button>
-            <button 
+            <button
+              type="button"
               disabled={isAdminAccount}
               className="btn btn-primary btn-sm"
               onClick={() => {
@@ -785,90 +786,130 @@ const Keuangan = ({ user }) => {
       ) : (
         <div className="grid-responsive-stats">
           {/* Pemasukan */}
-          <div className="card glass-panel" style={{ display: 'flex', alignItems: 'center', gap: '1rem', padding: '1.1rem 1.25rem' }}>
-            <div style={{
-              background: 'linear-gradient(135deg, rgba(16, 185, 129, 0.2) 0%, rgba(5, 150, 105, 0.1) 100%)',
-              border: '1px solid rgba(16, 185, 129, 0.3)',
-              padding: '14px',
-              borderRadius: '16px',
-              color: 'var(--accent-success)',
-              display: 'flex',
-              flexShrink: 0
-            }}>
-              <TrendingUp size={26} />
+          <div className="card glass-panel owner-kpi-card" style={{
+            background: isLight ? '#ffffff' : '#0e1726',
+            border: isLight ? '1px solid #e2e8f0' : '1px solid rgba(148, 163, 184, 0.16)'
+          }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+              <span style={{ fontSize: '0.7rem', color: isLight ? '#64748b' : '#94a3b8', fontWeight: 700, letterSpacing: '0.06em', textTransform: 'uppercase' }}>
+                Total Pemasukan
+              </span>
+              <div style={{
+                width: '30px',
+                height: '30px',
+                borderRadius: '9px',
+                background: isLight ? '#ecfdf5' : 'rgba(16, 185, 129, 0.16)',
+                color: '#10b981',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center'
+              }}>
+                <TrendingUp size={15} />
+              </div>
             </div>
-            <div style={{ flex: 1, minWidth: 0, overflow: 'hidden' }}>
-              <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', fontWeight: 600, display: 'block', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>TOTAL PEMASUKAN</span>
-              <h2 style={{ margin: '2px 0 0 0', fontSize: '1.35rem', fontWeight: 800, color: 'var(--accent-success)', whiteSpace: 'nowrap' }}>
+            <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: '8px' }}>
+              <h2 style={{ margin: 0, fontSize: '1.38rem', fontWeight: 800, color: isLight ? '#059669' : '#34d399', fontVariantNumeric: 'tabular-nums', letterSpacing: '-0.025em', whiteSpace: 'nowrap' }}>
                 {formatRupiah(totalPemasukan)}
               </h2>
-              <span style={{ fontSize: '0.74rem', color: 'var(--text-muted)', display: 'block', whiteSpace: 'nowrap' }}>{allPaidCount} tagihan terealisasi</span>
+              <span style={{ fontSize: '0.7rem', fontWeight: 600, color: isLight ? '#64748b' : '#94a3b8', whiteSpace: 'nowrap' }}>
+                {allPaidCount} lunas
+              </span>
             </div>
           </div>
 
           {/* Pengeluaran */}
-          <div className="card glass-panel" style={{ display: 'flex', alignItems: 'center', gap: '1rem', padding: '1.1rem 1.25rem' }}>
-            <div style={{
-              background: 'linear-gradient(135deg, rgba(239, 68, 68, 0.2) 0%, rgba(220, 38, 38, 0.1) 100%)',
-              border: '1px solid rgba(239, 68, 68, 0.3)',
-              padding: '14px',
-              borderRadius: '16px',
-              color: 'var(--accent-danger)',
-              display: 'flex',
-              flexShrink: 0
-            }}>
-              <TrendingDown size={26} />
+          <div className="card glass-panel owner-kpi-card" style={{
+            background: isLight ? '#ffffff' : '#0e1726',
+            border: isLight ? '1px solid #e2e8f0' : '1px solid rgba(148, 163, 184, 0.16)'
+          }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+              <span style={{ fontSize: '0.7rem', color: isLight ? '#64748b' : '#94a3b8', fontWeight: 700, letterSpacing: '0.06em', textTransform: 'uppercase' }}>
+                Total Pengeluaran
+              </span>
+              <div style={{
+                width: '30px',
+                height: '30px',
+                borderRadius: '9px',
+                background: isLight ? '#fef2f2' : 'rgba(239, 68, 68, 0.16)',
+                color: '#ef4444',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center'
+              }}>
+                <TrendingDown size={15} />
+              </div>
             </div>
-            <div style={{ flex: 1, minWidth: 0, overflow: 'hidden' }}>
-              <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', fontWeight: 600, display: 'block', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>TOTAL PENGELUARAN</span>
-              <h2 style={{ margin: '2px 0 0 0', fontSize: '1.35rem', fontWeight: 800, color: 'var(--accent-danger)', whiteSpace: 'nowrap' }}>
+            <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: '8px' }}>
+              <h2 style={{ margin: 0, fontSize: '1.38rem', fontWeight: 800, color: isLight ? '#dc2626' : '#f87171', fontVariantNumeric: 'tabular-nums', letterSpacing: '-0.025em', whiteSpace: 'nowrap' }}>
                 {formatRupiah(totalPengeluaran)}
               </h2>
-              <span style={{ fontSize: '0.74rem', color: 'var(--text-muted)', display: 'block', whiteSpace: 'nowrap' }}>{expenses.length} transaksi operasional</span>
+              <span style={{ fontSize: '0.7rem', fontWeight: 600, color: isLight ? '#64748b' : '#94a3b8', whiteSpace: 'nowrap' }}>
+                {expenses.length} catatan
+              </span>
             </div>
           </div>
 
           {/* Laba Bersih */}
-          <div className="card glass-panel" style={{ display: 'flex', alignItems: 'center', gap: '1rem', padding: '1.1rem 1.25rem' }}>
-            <div style={{
-              background: 'linear-gradient(135deg, rgba(59, 130, 246, 0.2) 0%, rgba(37, 99, 235, 0.1) 100%)',
-              border: '1px solid rgba(59, 130, 246, 0.3)',
-              padding: '14px',
-              borderRadius: '16px',
-              color: 'var(--accent-primary)',
-              display: 'flex',
-              flexShrink: 0
-            }}>
-              <Wallet size={26} />
+          <div className="card glass-panel owner-kpi-card" style={{
+            background: isLight ? '#ffffff' : '#0e1726',
+            border: isLight ? '1px solid #e2e8f0' : '1px solid rgba(148, 163, 184, 0.16)'
+          }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+              <span style={{ fontSize: '0.7rem', color: isLight ? '#64748b' : '#94a3b8', fontWeight: 700, letterSpacing: '0.06em', textTransform: 'uppercase' }}>
+                Saldo / Laba Bersih
+              </span>
+              <div style={{
+                width: '30px',
+                height: '30px',
+                borderRadius: '9px',
+                background: isLight ? '#eff6ff' : 'rgba(59, 130, 246, 0.16)',
+                color: isLight ? '#2563eb' : '#60a5fa',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center'
+              }}>
+                <Wallet size={15} />
+              </div>
             </div>
-            <div style={{ flex: 1, minWidth: 0, overflow: 'hidden' }}>
-              <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', fontWeight: 600, display: 'block', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>SALDO / LABA BERSIH</span>
-              <h2 style={{ margin: '2px 0 0 0', fontSize: '1.35rem', fontWeight: 800, color: labaBersih >= 0 ? '#60a5fa' : 'var(--accent-danger)', whiteSpace: 'nowrap' }}>
+            <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: '8px' }}>
+              <h2 style={{ margin: 0, fontSize: '1.38rem', fontWeight: 800, color: labaBersih >= 0 ? (isLight ? '#2563eb' : '#60a5fa') : '#ef4444', fontVariantNumeric: 'tabular-nums', letterSpacing: '-0.025em', whiteSpace: 'nowrap' }}>
                 {formatRupiah(labaBersih)}
               </h2>
-              <span style={{ fontSize: '0.74rem', color: 'var(--text-muted)', display: 'block', whiteSpace: 'nowrap' }}>Pemasukan - pengeluaran</span>
+              <span style={{ fontSize: '0.7rem', fontWeight: 600, color: isLight ? '#64748b' : '#94a3b8', whiteSpace: 'nowrap' }}>
+                Kas bersih
+              </span>
             </div>
           </div>
 
           {/* Tagihan Tertunda */}
-          <div className="card glass-panel" style={{ display: 'flex', alignItems: 'center', gap: '1rem', padding: '1.1rem 1.25rem' }}>
-            <div style={{
-              background: 'linear-gradient(135deg, rgba(245, 158, 11, 0.2) 0%, rgba(217, 119, 6, 0.1) 100%)',
-              border: '1px solid rgba(245, 158, 11, 0.3)',
-              padding: '14px',
-              borderRadius: '16px',
-              color: 'var(--accent-warning)',
-              display: 'flex',
-              flexShrink: 0
-            }}>
-              <AlertCircle size={26} />
+          <div className="card glass-panel owner-kpi-card" style={{
+            background: isLight ? '#ffffff' : '#0e1726',
+            border: isLight ? '1px solid #e2e8f0' : '1px solid rgba(148, 163, 184, 0.16)'
+          }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+              <span style={{ fontSize: '0.7rem', color: isLight ? '#64748b' : '#94a3b8', fontWeight: 700, letterSpacing: '0.06em', textTransform: 'uppercase' }}>
+                Tagihan Tertunda
+              </span>
+              <div style={{
+                width: '30px',
+                height: '30px',
+                borderRadius: '9px',
+                background: isLight ? '#fffbeb' : 'rgba(245, 158, 11, 0.16)',
+                color: '#d97706',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center'
+              }}>
+                <AlertCircle size={15} />
+              </div>
             </div>
-            <div style={{ flex: 1, minWidth: 0, overflow: 'hidden' }}>
-              <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', fontWeight: 600, display: 'block', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>TAGIHAN TERTUNDA</span>
-              <h2 style={{ margin: '2px 0 0 0', fontSize: '1.35rem', fontWeight: 800, color: totalPending > 0 ? 'var(--accent-warning)' : 'var(--text-primary)', whiteSpace: 'nowrap' }}>
+            <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: '8px' }}>
+              <h2 style={{ margin: 0, fontSize: '1.38rem', fontWeight: 800, color: totalPending > 0 ? '#f59e0b' : (isLight ? '#0f172a' : '#f8fafc'), fontVariantNumeric: 'tabular-nums', letterSpacing: '-0.025em', whiteSpace: 'nowrap' }}>
                 {formatRupiah(totalPending)}
               </h2>
-              <span style={{ fontSize: '0.74rem', color: 'var(--text-muted)', display: 'block', whiteSpace: 'nowrap' }}>{allUnpaidCount} tagihan pending</span>
+              <span style={{ fontSize: '0.7rem', fontWeight: 600, color: isLight ? '#64748b' : '#94a3b8', whiteSpace: 'nowrap' }}>
+                {allUnpaidCount} pending
+              </span>
             </div>
           </div>
         </div>
@@ -876,56 +917,73 @@ const Keuangan = ({ user }) => {
 
       {/* Unified Wallet & Single-Node Settlement (Hyperlocal UMKM) */}
       {user?.role !== 'staff' && (
-        <div style={{
-          background: 'linear-gradient(135deg, rgba(15, 23, 42, 0.95) 0%, rgba(30, 41, 59, 0.85) 100%)',
-          border: '1px solid rgba(56, 189, 248, 0.25)',
-          borderRadius: '18px',
-          padding: 'clamp(0.95rem, 3vw, 1.45rem)',
-          display: 'flex',
-          flexDirection: 'column',
-          gap: '1rem',
-          boxShadow: '0 10px 25px rgba(0, 0, 0, 0.4)'
-        }}>
+        <div
+          className="card glass-panel"
+          style={{
+            background: isLight ? '#ffffff' : '#0e1726',
+            border: isLight ? '1px solid #e2e8f0' : '1px solid rgba(148, 163, 184, 0.16)',
+            borderRadius: '18px',
+            padding: '1.15rem 1.25rem',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '0.9rem'
+          }}
+        >
           <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '1rem' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
               <div style={{
-                background: isLight ? 'rgba(37, 99, 235, 0.08)' : 'rgba(56, 189, 248, 0.15)',
-                border: isLight ? '1px solid rgba(37, 99, 235, 0.25)' : '1px solid rgba(56, 189, 248, 0.3)',
-                padding: '10px',
-                borderRadius: '12px',
-                color: isLight ? '#2563eb' : '#38bdf8'
+                background: isLight ? '#eff6ff' : 'rgba(56, 189, 248, 0.15)',
+                border: isLight ? '1px solid #bfdbfe' : '1px solid rgba(56, 189, 248, 0.3)',
+                width: '38px',
+                height: '38px',
+                borderRadius: '11px',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                color: isLight ? '#2563eb' : '#38bdf8',
+                flexShrink: 0
               }}>
-                <Wallet size={22} />
+                <Wallet size={19} />
               </div>
               <div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <h3 style={{ margin: 0, fontSize: '1.15rem', fontWeight: 800, color: 'var(--text-primary)' }}>
-                    Unified Wallet (Single-Node Settlement)
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                  <h3 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 800, color: isLight ? '#0f172a' : '#f8fafc' }}>
+                    Unified Wallet &amp; Payout 1 Pintu
                   </h3>
-                  <span style={{ fontSize: '0.72rem', background: isLight ? 'rgba(22, 163, 74, 0.12)' : 'rgba(16, 185, 129, 0.2)', color: isLight ? '#16a34a' : '#34d399', padding: '2px 8px', borderRadius: '4px', fontWeight: 700 }}>
-                    1 Pintu Payout
+                  <span style={{
+                    fontSize: '0.68rem',
+                    background: isLight ? '#ecfdf5' : 'rgba(16, 185, 129, 0.18)',
+                    color: isLight ? '#059669' : '#34d399',
+                    padding: '2px 8px',
+                    borderRadius: '999px',
+                    fontWeight: 700,
+                    border: `1px solid ${isLight ? '#a7f3d0' : 'rgba(16, 185, 129, 0.3)'}`
+                  }}>
+                    Single-Node Settlement
                   </span>
                 </div>
-                <p style={{ margin: '4px 0 0 0', fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
-                  Pusat perputaran komisi hak Owner & titipan dana tunai warung UMKM (Platform Fee tetap Rp500/transaksi)
+                <p style={{ margin: '2px 0 0 0', fontSize: '0.78rem', color: isLight ? '#64748b' : '#94a3b8' }}>
+                  Pusat komisi Owner &amp; titipan escrow UMKM (Biaya platform tetap Rp 500/transaksi)
                 </p>
               </div>
             </div>
 
-            <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
               <button
+                type="button"
                 onClick={handleOpenPayoutModal}
                 className="btn btn-primary btn-sm"
-                style={{ gap: '6px' }}
+                style={{ gap: '6px', padding: '7px 12px', borderRadius: '10px', fontSize: '0.78rem' }}
               >
-                <ArrowUpRight size={14} /> Tarik Seluruh Dana (Payout 1 Pintu)
+                <ArrowUpRight size={14} /> Tarik Dana (Payout)
               </button>
               <button
+                type="button"
                 onClick={() => setShowSetorModal(true)}
                 className="btn btn-secondary btn-sm"
-                style={{ gap: '6px' }}
+                style={{ gap: '6px', padding: '7px 12px', borderRadius: '10px', fontSize: '0.78rem' }}
               >
-                <CheckCircle2 size={14} color={isLight ? '#16a34a' : '#34d399'} /> Tandai Sudah Disetor ke Mitra (Reset Titipan)
+                <CheckCircle2 size={14} color={isLight ? '#16a34a' : '#34d399'} /> Tandai Setor Mitra
               </button>
             </div>
           </div>
@@ -933,59 +991,59 @@ const Keuangan = ({ user }) => {
           {/* Overdraft Warning Banner */}
           {Number(unifiedWallet.owner_commission_balance) < 0 && (
             <div style={{
-              background: isLight ? 'rgba(220, 38, 38, 0.10)' : 'rgba(239, 68, 68, 0.12)',
-              border: isLight ? '1px solid rgba(220, 38, 38, 0.3)' : '1px solid rgba(239, 68, 68, 0.35)',
-              borderRadius: '12px',
-              padding: '10px 14px',
+              background: isLight ? '#fef2f2' : 'rgba(239, 68, 68, 0.12)',
+              border: isLight ? '1px solid #fecaca' : '1px solid rgba(239, 68, 68, 0.32)',
+              borderRadius: '11px',
+              padding: '9px 13px',
               display: 'flex',
               alignItems: 'center',
-              gap: '10px',
+              gap: '9px',
               color: isLight ? '#dc2626' : '#f87171'
             }}>
-              <AlertCircle size={18} />
-              <span style={{ fontSize: '0.8rem', fontWeight: 600 }}>
-                Perhatian: Saldo komisi owner minus (Rp {(Number(unifiedWallet.owner_commission_balance) || 0).toLocaleString('id-ID')}). Beroperasi dalam kuota overdraft limit -15.000.
+              <AlertCircle size={16} style={{ flexShrink: 0 }} />
+              <span style={{ fontSize: '0.78rem', fontWeight: 600 }}>
+                Saldo komisi owner saat ini minus (Rp {(Number(unifiedWallet.owner_commission_balance) || 0).toLocaleString('id-ID')}), beroperasi dalam kuota talangan COD maksimal -Rp 15.000.
               </span>
             </div>
           )}
 
           <div style={{
             display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
-            gap: '1rem',
-            background: isLight ? '#f8fafc' : 'rgba(255, 255, 255, 0.02)',
-            padding: '1.25rem',
-            borderRadius: '14px',
-            border: '1px solid var(--border-color)'
+            gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))',
+            gap: '0.85rem',
+            background: isLight ? '#f8fafc' : 'rgba(255, 255, 255, 0.03)',
+            padding: '1rem 1.1rem',
+            borderRadius: '13px',
+            border: `1px solid ${isLight ? '#e2e8f0' : 'rgba(148, 163, 184, 0.14)'}`
           }}>
             <div>
-              <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', fontWeight: 600 }}>
-                SALDO KOMISI OWNER (BERSIH) • owner_commission_balance
+              <span style={{ fontSize: '0.7rem', color: isLight ? '#64748b' : '#94a3b8', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                Saldo Komisi Owner (Bersih)
               </span>
-              <h4 style={{ margin: '4px 0 0 0', fontSize: '1.35rem', fontWeight: 800, color: Number(unifiedWallet.owner_commission_balance) < 0 ? (isLight ? '#dc2626' : '#ef4444') : (isLight ? '#1d4ed8' : '#38bdf8'), fontFamily: 'monospace' }}>
+              <h4 style={{ margin: '4px 0 0 0', fontSize: '1.3rem', fontWeight: 800, color: Number(unifiedWallet.owner_commission_balance) < 0 ? (isLight ? '#dc2626' : '#f87171') : (isLight ? '#1d4ed8' : '#38bdf8'), fontFamily: 'var(--font-mono)', fontVariantNumeric: 'tabular-nums' }}>
                 Rp {(Number(unifiedWallet.owner_commission_balance) || 0).toLocaleString('id-ID')}
               </h4>
-              <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>Hak owner + kuota talangan COD</span>
+              <span style={{ fontSize: '0.72rem', color: isLight ? '#64748b' : '#94a3b8' }}>Hak owner termasuk kuota talangan COD</span>
             </div>
 
             <div>
-              <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', fontWeight: 600 }}>
-                TITIPAN ESCROW MITRA (UMKM) • mitra_escrow_balance
+              <span style={{ fontSize: '0.7rem', color: isLight ? '#64748b' : '#94a3b8', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                Titipan Escrow Mitra UMKM
               </span>
-              <h4 style={{ margin: '4px 0 0 0', fontSize: '1.35rem', fontWeight: 800, color: isLight ? '#b45309' : '#fbbf24', fontFamily: 'monospace' }}>
+              <h4 style={{ margin: '4px 0 0 0', fontSize: '1.3rem', fontWeight: 800, color: isLight ? '#b45309' : '#fbbf24', fontFamily: 'var(--font-mono)', fontVariantNumeric: 'tabular-nums' }}>
                 Rp {(Number(unifiedWallet.mitra_escrow_balance) || 0).toLocaleString('id-ID')}
               </h4>
-              <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>Uang titipan mitra_escrow_balance pesanan QRIS</span>
+              <span style={{ fontSize: '0.72rem', color: isLight ? '#64748b' : '#94a3b8' }}>Dana titipan pesanan QRIS siap setor ke mitra</span>
             </div>
 
             <div>
-              <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', fontWeight: 600 }}>
-                BATAS OVERDRAFT LIMIT (-15.000)
+              <span style={{ fontSize: '0.7rem', color: isLight ? '#64748b' : '#94a3b8', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                Batas Overdraft COD
               </span>
-              <h4 style={{ margin: '4px 0 0 0', fontSize: '1.35rem', fontWeight: 800, color: isLight ? '#16a34a' : '#10b981', fontFamily: 'monospace' }}>
-                -15.000
+              <h4 style={{ margin: '4px 0 0 0', fontSize: '1.3rem', fontWeight: 800, color: isLight ? '#059669' : '#34d399', fontFamily: 'var(--font-mono)', fontVariantNumeric: 'tabular-nums' }}>
+                -Rp 15.000
               </h4>
-              <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>Toleransi overdraft 30 transaksi COD talangan (Rp -15.000)</span>
+              <span style={{ fontSize: '0.72rem', color: isLight ? '#64748b' : '#94a3b8' }}>Toleransi 30 transaksi COD talangan</span>
             </div>
           </div>
         </div>
@@ -993,124 +1051,136 @@ const Keuangan = ({ user }) => {
 
       {/* Tabs Navigation */}
       <div className="tab-controls no-print" style={{
-        display: 'flex',
-        background: 'rgba(255, 255, 255, 0.05)',
+        display: 'inline-flex',
+        background: isLight ? '#f1f5f9' : '#0e1726',
+        border: `1px solid ${isLight ? '#e2e8f0' : 'rgba(148, 163, 184, 0.16)'}`,
         padding: '4px',
         borderRadius: '12px',
         width: 'fit-content',
-        gap: '4px',
+        maxWidth: '100%',
+        gap: '3px',
         flexWrap: 'wrap'
       }}>
         {user?.role !== 'staff' && (
           <button
+            type="button"
             onClick={() => handleTabChange('laporan')}
             style={{
-              padding: '8px 18px',
+              padding: '7px 13px',
               border: 'none',
-              borderRadius: '8px',
+              borderRadius: '9px',
               cursor: 'pointer',
-              background: activeTab === 'laporan' ? 'var(--accent-primary)' : 'transparent',
-              color: activeTab === 'laporan' ? 'white' : 'var(--text-secondary)',
-              fontWeight: 600,
-              fontSize: '0.85rem',
-              display: 'flex',
+              background: activeTab === 'laporan' ? '#2563eb' : 'transparent',
+              color: activeTab === 'laporan' ? '#ffffff' : (isLight ? '#475569' : '#94a3b8'),
+              fontWeight: activeTab === 'laporan' ? 700 : 600,
+              fontSize: '0.8rem',
+              display: 'inline-flex',
               alignItems: 'center',
-              gap: '6px',
-              transition: 'all 0.2s'
+              gap: '5px',
+              whiteSpace: 'nowrap',
+              transition: 'all 0.15s'
             }}
           >
-            <BarChart2 size={16} /> Analisis & Laporan
+            <BarChart2 size={14} /> Analisis &amp; Laporan
           </button>
         )}
 
         {user?.role !== 'staff' && (
           <button
+            type="button"
             onClick={() => handleTabChange('tagihan')}
             style={{
-              padding: '8px 18px',
+              padding: '7px 13px',
               border: 'none',
-              borderRadius: '8px',
+              borderRadius: '9px',
               cursor: 'pointer',
-              background: activeTab === 'tagihan' ? 'var(--accent-primary)' : 'transparent',
-              color: activeTab === 'tagihan' ? 'white' : 'var(--text-secondary)',
-              fontWeight: 600,
-              fontSize: '0.85rem',
-              display: 'flex',
+              background: activeTab === 'tagihan' ? '#2563eb' : 'transparent',
+              color: activeTab === 'tagihan' ? '#ffffff' : (isLight ? '#475569' : '#94a3b8'),
+              fontWeight: activeTab === 'tagihan' ? 700 : 600,
+              fontSize: '0.8rem',
+              display: 'inline-flex',
               alignItems: 'center',
-              gap: '6px',
-              transition: 'all 0.2s'
+              gap: '5px',
+              whiteSpace: 'nowrap',
+              transition: 'all 0.15s'
             }}
           >
-            <Receipt size={16} /> Tagihan Sewa ({invoices.length})
+            <Receipt size={14} /> Tagihan ({invoices.length})
           </button>
         )}
 
         <button
+          type="button"
           onClick={() => handleTabChange('pengeluaran')}
           style={{
-            padding: '8px 18px',
+            padding: '7px 13px',
             border: 'none',
-            borderRadius: '8px',
+            borderRadius: '9px',
             cursor: 'pointer',
-            background: activeTab === 'pengeluaran' ? 'var(--accent-primary)' : 'transparent',
-            color: activeTab === 'pengeluaran' ? 'white' : 'var(--text-secondary)',
-            fontWeight: 600,
-            fontSize: '0.85rem',
-            display: 'flex',
+            background: activeTab === 'pengeluaran' ? '#2563eb' : 'transparent',
+            color: activeTab === 'pengeluaran' ? '#ffffff' : (isLight ? '#475569' : '#94a3b8'),
+            fontWeight: activeTab === 'pengeluaran' ? 700 : 600,
+            fontSize: '0.8rem',
+            display: 'inline-flex',
             alignItems: 'center',
-            gap: '6px',
-            transition: 'all 0.2s'
+            gap: '5px',
+            whiteSpace: 'nowrap',
+            transition: 'all 0.15s'
           }}
         >
-          <Wallet size={16} /> Catatan Pengeluaran ({expenses.length})
+          <Wallet size={14} /> Pengeluaran ({expenses.length})
         </button>
 
         {user?.role !== 'staff' && (
           <button
+            type="button"
             onClick={() => handleTabChange('dunning')}
             style={{
-              padding: '8px 18px',
+              padding: '7px 13px',
               border: 'none',
-              borderRadius: '8px',
+              borderRadius: '9px',
               cursor: 'pointer',
-              background: activeTab === 'dunning' ? 'var(--accent-primary)' : 'transparent',
-              color: activeTab === 'dunning' ? 'white' : 'var(--text-secondary)',
-              fontWeight: 600,
-              fontSize: '0.85rem',
-              display: 'flex',
+              background: activeTab === 'dunning' ? '#2563eb' : 'transparent',
+              color: activeTab === 'dunning' ? '#ffffff' : (isLight ? '#475569' : '#94a3b8'),
+              fontWeight: activeTab === 'dunning' ? 700 : 600,
+              fontSize: '0.8rem',
+              display: 'inline-flex',
               alignItems: 'center',
-              gap: '6px',
-              transition: 'all 0.2s'
+              gap: '5px',
+              whiteSpace: 'nowrap',
+              transition: 'all 0.15s'
             }}
           >
-            <Zap size={16} color={activeTab === 'dunning' ? 'white' : '#f59e0b'} /> Otomasi Penagihan & Bank
+            <Zap size={14} color={activeTab === 'dunning' ? '#ffffff' : '#f59e0b'} /> Otomasi Penagihan
           </button>
         )}
 
         <button
+          type="button"
           onClick={() => handleTabChange('escrow')}
           style={{
-            padding: '8px 18px',
+            padding: '7px 13px',
             border: 'none',
-            borderRadius: '8px',
+            borderRadius: '9px',
             cursor: 'pointer',
-            background: activeTab === 'escrow' ? 'var(--accent-primary)' : 'transparent',
-            color: activeTab === 'escrow' ? 'white' : 'var(--text-secondary)',
-            fontWeight: 600,
-            fontSize: '0.85rem',
-            display: 'flex',
+            background: activeTab === 'escrow' ? '#2563eb' : 'transparent',
+            color: activeTab === 'escrow' ? '#ffffff' : (isLight ? '#475569' : '#94a3b8'),
+            fontWeight: activeTab === 'escrow' ? 700 : 600,
+            fontSize: '0.8rem',
+            display: 'inline-flex',
             alignItems: 'center',
-            gap: '6px',
-            transition: 'all 0.2s'
+            gap: '5px',
+            whiteSpace: 'nowrap',
+            transition: 'all 0.15s'
           }}
         >
-          <Gift size={16} color={activeTab === 'escrow' ? 'white' : '#10b981'} /> Dompet & Escrow Promo
+          <Gift size={14} color={activeTab === 'escrow' ? '#ffffff' : '#10b981'} /> Dompet &amp; Escrow Promo
         </button>
       </div>
 
       {/* Tab Content 1: Analisis & Laporan */}
       {activeTab === 'laporan' && user?.role !== 'staff' && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '1.15rem' }}>
           
           {/* Period Selector Bar */}
           <div style={{
@@ -1119,21 +1189,30 @@ const Keuangan = ({ user }) => {
             alignItems: 'center',
             flexWrap: 'wrap',
             gap: '10px',
-            background: 'rgba(30, 41, 59, 0.4)',
-            padding: '10px 16px',
-            borderRadius: '12px',
-            border: '1px solid var(--border-color)'
+            background: isLight ? '#ffffff' : '#0e1726',
+            padding: '10px 14px',
+            borderRadius: '13px',
+            border: isLight ? '1px solid #e2e8f0' : '1px solid rgba(148, 163, 184, 0.16)'
           }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <Calendar size={18} color="var(--accent-primary)" />
-              <span style={{ fontSize: '0.88rem', fontWeight: 700, color: 'white' }}>Periode Laporan:</span>
-              <span className="badge badge-primary">{periodLabel}</span>
+              <Calendar size={16} color={isLight ? '#2563eb' : '#60a5fa'} />
+              <span style={{ fontSize: '0.84rem', fontWeight: 700, color: isLight ? '#0f172a' : '#f8fafc' }}>Periode Laporan:</span>
+              <span className="badge badge-primary" style={{ fontSize: '0.73rem' }}>{periodLabel}</span>
             </div>
 
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
               <select
                 className="input-field"
-                style={{ width: 'auto', padding: '6px 14px', fontSize: '0.85rem', background: '#0f172a', color: 'white', borderRadius: '8px' }}
+                style={{
+                  width: 'auto',
+                  padding: '6px 12px',
+                  fontSize: '0.82rem',
+                  fontWeight: 600,
+                  background: isLight ? '#f8fafc' : '#131f37',
+                  color: isLight ? '#0f172a' : '#f8fafc',
+                  border: `1px solid ${isLight ? '#cbd5e1' : 'rgba(148, 163, 184, 0.2)'}`,
+                  borderRadius: '9px'
+                }}
                 value={selectedPeriod}
                 onChange={(e) => setSelectedPeriod(e.target.value)}
               >
@@ -1149,43 +1228,58 @@ const Keuangan = ({ user }) => {
           <div style={{
             display: 'grid',
             gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
-            gap: '1rem'
+            gap: '0.9rem'
           }}>
-            <div className="card glass-panel" style={{ padding: '1rem 1.25rem' }}>
+            <div className="card glass-panel" style={{
+              padding: '1rem 1.15rem',
+              borderRadius: '16px',
+              background: isLight ? '#ffffff' : '#0e1726',
+              border: isLight ? '1px solid #e2e8f0' : '1px solid rgba(148, 163, 184, 0.16)'
+            }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', fontWeight: 600 }}>LABA BERSIH ({periodLabel})</span>
-                <span className="badge badge-primary">{periodLabel}</span>
+                <span style={{ fontSize: '0.72rem', color: isLight ? '#64748b' : '#94a3b8', fontWeight: 700, textTransform: 'uppercase' }}>Laba Bersih ({periodLabel})</span>
+                <span className="badge badge-primary" style={{ fontSize: '0.68rem' }}>{periodLabel}</span>
               </div>
-              <h3 style={{ margin: '8px 0 2px 0', fontSize: '1.3rem', fontWeight: 800, color: periodNetProfit >= 0 ? 'var(--accent-success)' : 'var(--accent-danger)' }}>
+              <h3 style={{ margin: '8px 0 2px 0', fontSize: '1.3rem', fontWeight: 800, color: periodNetProfit >= 0 ? (isLight ? '#059669' : '#34d399') : '#ef4444', fontVariantNumeric: 'tabular-nums' }}>
                 {formatRupiah(periodNetProfit)}
               </h3>
-              <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-                Pemasukan {formatRupiah(periodIncome)} - Pengeluaran {formatRupiah(periodExpenseTotal)}
+              <span style={{ fontSize: '0.74rem', color: isLight ? '#64748b' : '#94a3b8' }}>
+                Pemasukan {formatRupiah(periodIncome)} &minus; Pengeluaran {formatRupiah(periodExpenseTotal)}
               </span>
             </div>
 
-            <div className="card glass-panel" style={{ padding: '1rem 1.25rem' }}>
+            <div className="card glass-panel" style={{
+              padding: '1rem 1.15rem',
+              borderRadius: '16px',
+              background: isLight ? '#ffffff' : '#0e1726',
+              border: isLight ? '1px solid #e2e8f0' : '1px solid rgba(148, 163, 184, 0.16)'
+            }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', fontWeight: 600 }}>RASIO PELUNASAN KOST</span>
-                <CheckCircle2 size={16} color="var(--accent-success)" />
+                <span style={{ fontSize: '0.72rem', color: isLight ? '#64748b' : '#94a3b8', fontWeight: 700, textTransform: 'uppercase' }}>Rasio Pelunasan Kost</span>
+                <CheckCircle2 size={15} color={isLight ? '#059669' : '#34d399'} />
               </div>
-              <h3 style={{ margin: '8px 0 2px 0', fontSize: '1.3rem', fontWeight: 800, color: '#38bdf8' }}>
+              <h3 style={{ margin: '8px 0 2px 0', fontSize: '1.3rem', fontWeight: 800, color: isLight ? '#0284c7' : '#38bdf8', fontVariantNumeric: 'tabular-nums' }}>
                 {(periodPaidCount + periodUnpaidCount) > 0 ? Math.round((periodPaidCount / (periodPaidCount + periodUnpaidCount)) * 100) : 100}% Lunas
               </h3>
-              <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+              <span style={{ fontSize: '0.74rem', color: isLight ? '#64748b' : '#94a3b8' }}>
                 {periodPaidCount} lunas dari {periodPaidCount + periodUnpaidCount} total tagihan
               </span>
             </div>
 
-            <div className="card glass-panel" style={{ padding: '1rem 1.25rem' }}>
+            <div className="card glass-panel" style={{
+              padding: '1rem 1.15rem',
+              borderRadius: '16px',
+              background: isLight ? '#ffffff' : '#0e1726',
+              border: isLight ? '1px solid #e2e8f0' : '1px solid rgba(148, 163, 184, 0.16)'
+            }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', fontWeight: 600 }}>POTENSI PEMASUKAN</span>
-                <ArrowUpRight size={16} color="#60a5fa" />
+                <span style={{ fontSize: '0.72rem', color: isLight ? '#64748b' : '#94a3b8', fontWeight: 700, textTransform: 'uppercase' }}>Potensi Pemasukan</span>
+                <ArrowUpRight size={15} color={isLight ? '#2563eb' : '#60a5fa'} />
               </div>
-              <h3 style={{ margin: '8px 0 2px 0', fontSize: '1.3rem', fontWeight: 800, color: '#60a5fa' }}>
+              <h3 style={{ margin: '8px 0 2px 0', fontSize: '1.3rem', fontWeight: 800, color: isLight ? '#2563eb' : '#60a5fa', fontVariantNumeric: 'tabular-nums' }}>
                 {formatRupiah(periodPotentialIncome)}
               </h3>
-              <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+              <span style={{ fontSize: '0.74rem', color: isLight ? '#64748b' : '#94a3b8' }}>
                 Terealisasi: {formatRupiah(periodIncome)}
               </span>
             </div>
@@ -1195,24 +1289,36 @@ const Keuangan = ({ user }) => {
           <div className="grid-responsive-equal">
             
             {/* Chart 1: Bar Chart (6 Months Cashflow) */}
-            <div className="card glass-panel" style={{ minHeight: '360px', display: 'flex', flexDirection: 'column' }}>
+            <div className="card glass-panel" style={{
+              minHeight: '350px',
+              display: 'flex',
+              flexDirection: 'column',
+              borderRadius: '16px',
+              background: isLight ? '#ffffff' : '#0e1726',
+              border: isLight ? '1px solid #e2e8f0' : '1px solid rgba(148, 163, 184, 0.16)'
+            }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <BarChart2 size={18} color="var(--accent-primary)" />
-                  <h3 style={{ margin: 0, fontSize: '1.1rem' }}>Tren Arus Kas (Pemasukan vs Pengeluaran)</h3>
+                  <BarChart2 size={17} color={isLight ? '#2563eb' : '#60a5fa'} />
+                  <h3 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 800, color: isLight ? '#0f172a' : '#f8fafc' }}>Tren Arus Kas (Pemasukan vs Pengeluaran)</h3>
                 </div>
-                <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>6 Bulan Terakhir</span>
+                <span style={{ fontSize: '0.74rem', color: isLight ? '#64748b' : '#94a3b8' }}>6 Bulan Terakhir</span>
               </div>
               
               <div style={{ flex: 1, minHeight: '250px', minWidth: 0 }}>
                 <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={monthlyCashflow} margin={{ top: 8, right: 8, left: -12, bottom: 4 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.08)" />
-                    <XAxis dataKey="name" stroke="#94a3b8" tick={{ fontSize: 11 }} />
-                    <YAxis width={52} stroke="#94a3b8" tick={{ fontSize: 10 }} tickFormatter={(val) => `Rp${(val/1000).toLocaleString('id-ID')}k`} />
-                    <Tooltip 
-                      formatter={(val) => formatRupiah(val)} 
-                      contentStyle={{ background: '#0f172a', border: '1px solid var(--border-color)', borderRadius: '8px' }} 
+                  <BarChart data={monthlyCashflow} margin={{ top: 10, right: 12, left: 10, bottom: 4 }}>
+                    <CartesianGrid strokeDasharray="3 3" stroke={isLight ? 'rgba(15, 23, 42, 0.08)' : 'rgba(148, 163, 184, 0.14)'} />
+                    <XAxis dataKey="name" stroke={isLight ? '#64748b' : '#94a3b8'} tick={{ fontSize: 11 }} />
+                    <YAxis width={64} stroke={isLight ? '#64748b' : '#94a3b8'} tick={{ fontSize: 10 }} tickFormatter={(val) => `Rp${(val/1000).toLocaleString('id-ID')}k`} />
+                    <Tooltip
+                      formatter={(val) => formatRupiah(val)}
+                      contentStyle={{
+                        background: isLight ? '#ffffff' : '#0e1726',
+                        color: isLight ? '#0f172a' : '#f8fafc',
+                        border: `1px solid ${isLight ? '#e2e8f0' : 'rgba(148, 163, 184, 0.24)'}`,
+                        borderRadius: '10px'
+                      }}
                     />
                     <Legend wrapperStyle={{ fontSize: '0.78rem' }} />
                     <Bar dataKey="Pemasukan" fill="#3b82f6" radius={[6, 6, 0, 0]} />
@@ -1224,18 +1330,26 @@ const Keuangan = ({ user }) => {
             </div>
 
             {/* Chart 2: Payment Status Pie Chart */}
-            <div className="card glass-panel" style={{ minHeight: '320px', display: 'flex', flexDirection: 'column', minWidth: 0 }}>
+            <div className="card glass-panel" style={{
+              minHeight: '320px',
+              display: 'flex',
+              flexDirection: 'column',
+              minWidth: 0,
+              borderRadius: '16px',
+              background: isLight ? '#ffffff' : '#0e1726',
+              border: isLight ? '1px solid #e2e8f0' : '1px solid rgba(148, 163, 184, 0.16)'
+            }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '6px', marginBottom: '0.75rem' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <PieIcon size={18} color="var(--accent-success)" />
-                  <h3 style={{ margin: 0, fontSize: 'clamp(0.95rem, 3vw, 1.1rem)' }}>Rasio Pembayaran Tagihan</h3>
+                  <PieIcon size={17} color={isLight ? '#059669' : '#34d399'} />
+                  <h3 style={{ margin: 0, fontSize: 'clamp(0.95rem, 3vw, 1.05rem)', fontWeight: 800, color: isLight ? '#0f172a' : '#f8fafc' }}>Rasio Pembayaran Tagihan</h3>
                 </div>
-                <span style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>Status Tagihan Aktif</span>
+                <span style={{ fontSize: '0.74rem', color: isLight ? '#64748b' : '#94a3b8' }}>Status Tagihan Aktif</span>
               </div>
               
               <div style={{ flex: 1, minHeight: '240px', minWidth: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                 {(allPaidCount === 0 && allUnpaidCount === 0) ? (
-                  <div style={{ color: 'var(--text-secondary)', textAlign: 'center' }}>
+                  <div style={{ color: isLight ? '#64748b' : '#94a3b8', textAlign: 'center', fontSize: '0.86rem' }}>
                     Belum ada data tagihan terdaftar.
                   </div>
                 ) : (
@@ -1256,8 +1370,13 @@ const Keuangan = ({ user }) => {
                           <Cell key={`cell-${index}`} fill={PIE_COLORS[index % PIE_COLORS.length]} />
                         ))}
                       </Pie>
-                      <Tooltip 
-                        contentStyle={{ background: '#0f172a', border: '1px solid var(--border-color)', borderRadius: '8px' }} 
+                      <Tooltip
+                        contentStyle={{
+                          background: isLight ? '#ffffff' : '#0e1726',
+                          color: isLight ? '#0f172a' : '#f8fafc',
+                          border: `1px solid ${isLight ? '#e2e8f0' : 'rgba(148, 163, 184, 0.24)'}`,
+                          borderRadius: '10px'
+                        }}
                       />
                       <Legend wrapperStyle={{ fontSize: '0.78rem' }} />
                     </RePieChart>
@@ -1272,14 +1391,19 @@ const Keuangan = ({ user }) => {
           <div className="grid-responsive-equal">
             
             {/* Category Breakdown */}
-            <div className="card glass-panel" style={{ padding: '1.25rem' }}>
+            <div className="card glass-panel" style={{
+              padding: '1.25rem',
+              borderRadius: '16px',
+              background: isLight ? '#ffffff' : '#0e1726',
+              border: isLight ? '1px solid #e2e8f0' : '1px solid rgba(148, 163, 184, 0.16)'
+            }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '1rem' }}>
-                <Layers size={18} color="var(--accent-warning)" />
-                <h3 style={{ margin: 0, fontSize: '1.1rem' }}>Distribusi Beban Pengeluaran</h3>
+                <Layers size={17} color="#f59e0b" />
+                <h3 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 800, color: isLight ? '#0f172a' : '#f8fafc' }}>Distribusi Beban Pengeluaran</h3>
               </div>
 
               {expenseByCategory.length === 0 ? (
-                <div style={{ color: 'var(--text-secondary)', textAlign: 'center', padding: '2rem' }}>
+                <div style={{ color: isLight ? '#64748b' : '#94a3b8', textAlign: 'center', padding: '2rem', fontSize: '0.86rem' }}>
                   Belum ada catatan pengeluaran operasional.
                 </div>
               ) : (
@@ -1287,12 +1411,12 @@ const Keuangan = ({ user }) => {
                   {expenseByCategory.map((cat, idx) => (
                     <div key={idx} style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.85rem' }}>
-                        <span style={{ fontWeight: 600 }}>{cat.name}</span>
-                        <span style={{ color: 'var(--text-secondary)' }}>
-                          {formatRupiah(cat.amount)} <strong style={{ color: 'white' }}>({cat.percentage}%)</strong>
+                        <span style={{ fontWeight: 600, color: isLight ? '#0f172a' : '#f8fafc' }}>{cat.name}</span>
+                        <span style={{ color: isLight ? '#64748b' : '#94a3b8', fontVariantNumeric: 'tabular-nums' }}>
+                          {formatRupiah(cat.amount)} <strong style={{ color: isLight ? '#0f172a' : '#f8fafc' }}>({cat.percentage}%)</strong>
                         </span>
                       </div>
-                      <div style={{ width: '100%', height: '7px', background: 'rgba(255,255,255,0.08)', borderRadius: '4px', overflow: 'hidden' }}>
+                      <div style={{ width: '100%', height: '7px', background: isLight ? '#f1f5f9' : 'rgba(255,255,255,0.08)', borderRadius: '4px', overflow: 'hidden' }}>
                         <div style={{
                           width: `${cat.percentage}%`,
                           height: '100%',
@@ -1307,27 +1431,35 @@ const Keuangan = ({ user }) => {
             </div>
 
             {/* Quick Financial Health Card */}
-            <div className="card glass-panel" style={{ padding: '1.25rem', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
+            <div className="card glass-panel" style={{
+              padding: '1.25rem',
+              display: 'flex',
+              flexDirection: 'column',
+              justifyContent: 'space-between',
+              borderRadius: '16px',
+              background: isLight ? '#ffffff' : '#0e1726',
+              border: isLight ? '1px solid #e2e8f0' : '1px solid rgba(148, 163, 184, 0.16)'
+            }}>
               <div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '1rem' }}>
-                  <CheckCircle2 size={18} color="#34d399" />
-                  <h3 style={{ margin: 0, fontSize: '1.1rem' }}>Ringkasan Audit Finansial</h3>
+                  <CheckCircle2 size={17} color={isLight ? '#059669' : '#34d399'} />
+                  <h3 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 800, color: isLight ? '#0f172a' : '#f8fafc' }}>Ringkasan Audit Finansial</h3>
                 </div>
 
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', fontSize: '0.85rem' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', paddingBottom: '6px', borderBottom: '1px solid rgba(255,255,255,0.06)' }}>
-                    <span style={{ color: 'var(--text-secondary)' }}>Total Tagihan Diterbitkan:</span>
-                    <strong>{invoices.length} Tagihan</strong>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', fontSize: '0.84rem' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', paddingBottom: '6px', borderBottom: `1px solid ${isLight ? '#f1f5f9' : 'rgba(148, 163, 184, 0.14)'}` }}>
+                    <span style={{ color: isLight ? '#64748b' : '#94a3b8' }}>Total Tagihan Diterbitkan:</span>
+                    <strong style={{ color: isLight ? '#0f172a' : '#f8fafc', fontVariantNumeric: 'tabular-nums' }}>{invoices.length} Tagihan</strong>
                   </div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', paddingBottom: '6px', borderBottom: '1px solid rgba(255,255,255,0.06)' }}>
-                    <span style={{ color: 'var(--text-secondary)' }}>Tagihan Lunas Diterima:</span>
-                    <strong style={{ color: 'var(--accent-success)' }}>{allPaidCount} ({formatRupiah(totalPemasukan)})</strong>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', paddingBottom: '6px', borderBottom: `1px solid ${isLight ? '#f1f5f9' : 'rgba(148, 163, 184, 0.14)'}` }}>
+                    <span style={{ color: isLight ? '#64748b' : '#94a3b8' }}>Tagihan Lunas Diterima:</span>
+                    <strong style={{ color: isLight ? '#059669' : '#34d399', fontVariantNumeric: 'tabular-nums' }}>{allPaidCount} ({formatRupiah(totalPemasukan)})</strong>
                   </div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', paddingBottom: '6px', borderBottom: '1px solid rgba(255,255,255,0.06)' }}>
-                    <span style={{ color: 'var(--text-secondary)' }}>Tagihan Belum Dilunasi:</span>
-                    <strong style={{ color: 'var(--accent-warning)' }}>{allUnpaidCount} ({formatRupiah(totalPending)})</strong>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', paddingBottom: '6px', borderBottom: `1px solid ${isLight ? '#f1f5f9' : 'rgba(148, 163, 184, 0.14)'}` }}>
+                    <span style={{ color: isLight ? '#64748b' : '#94a3b8' }}>Tagihan Belum Dilunasi:</span>
+                    <strong style={{ color: isLight ? '#d97706' : '#fbbf24', fontVariantNumeric: 'tabular-nums' }}>{allUnpaidCount} ({formatRupiah(totalPending)})</strong>
                   </div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', paddingBottom: '6px', borderBottom: '1px solid rgba(255,255,255,0.06)' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', paddingBottom: '6px', borderBottom: `1px solid ${isLight ? '#f1f5f9' : 'rgba(148, 163, 184, 0.14)'}` }}>
                     <span style={{ color: 'var(--text-secondary)' }}>Total Beban Biaya:</span>
                     <strong style={{ color: 'var(--accent-danger)' }}>{formatRupiah(totalPengeluaran)}</strong>
                   </div>
@@ -2065,19 +2197,25 @@ const Keuangan = ({ user }) => {
       )}
 
       {/* Expense Modal */}
-      {showExpenseModal && (
-        <div style={{
-          position: 'fixed',
-          inset: 0,
-          background: 'rgba(0,0,0,0.75)',
-          backdropFilter: 'blur(8px)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          zIndex: 10000,
-          padding: '1rem'
-        }}>
-          <div className="card glass-panel" style={{ maxWidth: '440px', width: '100%', padding: '1.75rem', border: '1px solid var(--border-light)' }}>
+      {showExpenseModal && createPortal(
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            background: 'rgba(0,0,0,0.75)',
+            backdropFilter: 'blur(8px)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            overflowY: 'auto',
+            zIndex: 999999,
+            padding: '1rem'
+          }}
+          onClick={(e) => {
+            if (e.target === e.currentTarget && !submitting) setShowExpenseModal(false);
+          }}
+        >
+          <div className="card glass-panel" style={{ maxWidth: '440px', width: '100%', maxHeight: '90dvh', overflowY: 'auto', margin: 'auto', padding: '1.75rem', border: '1px solid var(--border-light)' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem' }}>
               <h3 style={{ margin: 0, fontSize: '1.2rem' }}>Catat Pengeluaran Baru</h3>
               <button onClick={() => setShowExpenseModal(false)} style={{ background: 'transparent', border: 'none', color: 'var(--text-secondary)', cursor: 'pointer' }}>
@@ -2144,7 +2282,8 @@ const Keuangan = ({ user }) => {
               </div>
             </form>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       {/* Upgrade Modals */}
@@ -2182,21 +2321,28 @@ const Keuangan = ({ user }) => {
       )}
 
       {/* Payout 1 Pintu Modal - TriPay Disbursement Gateway */}
-      {showPayoutModal && (
-        <div style={{
-          position: 'fixed',
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 0,
-          background: isLight ? 'rgba(15, 23, 42, 0.45)' : 'rgba(5, 10, 20, 0.88)',
-          backdropFilter: 'blur(12px)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          zIndex: 10000,
-          padding: '1rem'
-        }} className="animate-fade-in">
+      {showPayoutModal && createPortal(
+        <div
+          style={{
+            position: 'fixed',
+            top: 0,
+            left: 0,
+            right: 0,
+            bottom: 0,
+            background: isLight ? 'rgba(15, 23, 42, 0.45)' : 'rgba(5, 10, 20, 0.88)',
+            backdropFilter: 'blur(12px)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            overflowY: 'auto',
+            zIndex: 999999,
+            padding: '1rem'
+          }}
+          className="animate-fade-in"
+          onClick={(e) => {
+            if (e.target === e.currentTarget && !payoutExecuting) setShowPayoutModal(false);
+          }}
+        >
           <div id="payout-modal-dialog" style={{
             background: isLight ? '#ffffff' : '#0a101f',
             border: isLight ? '1px solid #e2e8f0' : '1px solid rgba(56, 189, 248, 0.35)',
@@ -2205,8 +2351,9 @@ const Keuangan = ({ user }) => {
             maxWidth: '520px',
             padding: '1.75rem',
             boxShadow: isLight ? '0 20px 40px rgba(0, 0, 0, 0.1)' : '0 25px 70px -15px rgba(0, 0, 0, 0.9)',
-            maxHeight: '92vh',
-            overflowY: 'auto'
+            maxHeight: '90dvh',
+            overflowY: 'auto',
+            margin: 'auto'
           }}>
             {/* Modal Header */}
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem' }}>
@@ -2758,31 +2905,42 @@ const Keuangan = ({ user }) => {
               </div>
             )}
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       {/* Setor ke Mitra Modal */}
-      {showSetorModal && (
-        <div style={{
-          position: 'fixed',
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 0,
-          background: isLight ? 'rgba(15, 23, 42, 0.45)' : 'rgba(5, 10, 20, 0.85)',
-          backdropFilter: 'blur(10px)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          zIndex: 10000,
-          padding: '1rem'
-        }} className="animate-fade-in">
+      {showSetorModal && createPortal(
+        <div
+          style={{
+            position: 'fixed',
+            top: 0,
+            left: 0,
+            right: 0,
+            bottom: 0,
+            background: isLight ? 'rgba(15, 23, 42, 0.45)' : 'rgba(5, 10, 20, 0.85)',
+            backdropFilter: 'blur(10px)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            overflowY: 'auto',
+            zIndex: 999999,
+            padding: '1rem'
+          }}
+          className="animate-fade-in"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setShowSetorModal(false);
+          }}
+        >
           <div style={{
             background: isLight ? '#ffffff' : '#0a101f',
             border: isLight ? '1px solid #e2e8f0' : '1px solid rgba(34, 197, 94, 0.35)',
             borderRadius: '20px',
             width: '100%',
             maxWidth: '440px',
+            maxHeight: '90dvh',
+            overflowY: 'auto',
+            margin: 'auto',
             padding: '1.5rem',
             boxShadow: isLight ? '0 20px 40px rgba(0, 0, 0, 0.1)' : '0 25px 65px -15px rgba(0, 0, 0, 0.85)'
           }}>
@@ -2836,7 +2994,8 @@ const Keuangan = ({ user }) => {
               </button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
     </div>

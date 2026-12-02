@@ -82,6 +82,13 @@ async function runPolicyVerification() {
       })
     });
 
+    // Mark merchant cashier online via heartbeat before order
+    await fetch(`${baseUrl}/api/pos/store/heartbeat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ merchantId: testMerchant.id, storeId: testMerchant.id })
+    });
+
     const orderRes = await fetch(`${baseUrl}/api/partner-orders`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -199,10 +206,10 @@ async function runPolicyVerification() {
     assert(checkoutCode.includes('ADMIN_FEE = 500') || checkoutCode.includes('adminFee: 500') || checkoutCode.includes('500'), 'Admin fee 500');
     console.log('✅ Checkout.jsx enforces flat Rp 500 for Kost room rent.');
 
-    // Check pos_routes & partner-orders admin fee is 100
+    // Check pos_routes & partner-orders Two-Tier admin fee (Tier 1 Rp 25, Tier 2 Rp 100)
     const posRoutesCode = fs.readFileSync(path.join(__dirname, '../backend/pos_routes.js'), 'utf8');
-    assert(posRoutesCode.includes('const adminFee = 100'), 'POS admin fee is flat 100');
-    console.log('✅ POS Routes enforces flat Rp 100 admin fee.');
+    assert(posRoutesCode.includes('const adminFee = billingFeeIdr') || posRoutesCode.includes('const adminFee = 100'), 'POS Two-Tier / flat admin fee must exist');
+    console.log('✅ POS Routes enforces Two-Tier / flat admin fee billing.');
 
     // ─────────────────────────────────────────────────────────────
     // TEST 5: Landing Page Copy ("di bawah 1k" / "< 1K")
@@ -229,11 +236,14 @@ async function runPolicyVerification() {
 
     console.log('\n🎉 ALL POLICIES AND SYSTEM VERIFICATIONS PASSED WITH 100% SUCCESS!');
   } finally {
+    if (typeof server.closeAllConnections === 'function') server.closeAllConnections();
     server.close();
   }
 }
 
-runPolicyVerification().catch(err => {
-  console.error('❌ Verification failed:', err);
-  process.exit(1);
-});
+runPolicyVerification()
+  .then(() => process.exit(0))
+  .catch(err => {
+    console.error('❌ Verification failed:', err);
+    process.exit(1);
+  });

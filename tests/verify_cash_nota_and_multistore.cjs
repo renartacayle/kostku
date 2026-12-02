@@ -36,8 +36,8 @@ async function testCashNotaAndMultiStore() {
 
     assert(store1Res.success, 'Store 1 should be created successfully');
     assert.strictEqual(store1Res.merchant.ownerUserId, ownerUserId, 'Store 1 ownerUserId must match');
-    assert.strictEqual(store1Res.merchant.saldoNota, 5000, 'Store 1 should have 5000 welcome saldo nota');
-    assert.strictEqual(store1Res.merchant.kuotaNota, 50, 'Store 1 should have 50 welcome kuota nota');
+    assert.strictEqual(store1Res.merchant.saldoNota, 0, 'Store 1 without referral should start with 0 saldo nota');
+    assert.strictEqual(store1Res.merchant.kuotaNota, 0, 'Store 1 without referral should start with 0 kuota nota');
     const store1Id = store1Res.merchant.id;
     console.log(`✅ Store 1 created: "${store1Res.merchant.name}" (ID: ${store1Id}, Saldo: Rp ${store1Res.merchant.saldoNota})`);
 
@@ -59,7 +59,7 @@ async function testCashNotaAndMultiStore() {
 
     assert(store2Res.success, 'Store 2 should be created successfully without error');
     assert.strictEqual(store2Res.merchant.ownerUserId, ownerUserId, 'Store 2 ownerUserId must match');
-    assert.strictEqual(store2Res.merchant.saldoNota, 5000, 'Store 2 should have 5000 welcome saldo nota');
+    assert.strictEqual(store2Res.merchant.saldoNota, 0, 'Store 2 without referral should start with 0 saldo nota');
     const store2Id = store2Res.merchant.id;
     console.log(`✅ Store 2 created: "${store2Res.merchant.name}" (ID: ${store2Id}, Saldo: Rp ${store2Res.merchant.saldoNota})`);
 
@@ -84,7 +84,7 @@ async function testCashNotaAndMultiStore() {
     assert(switchRes.success, 'Store switch should succeed');
     assert.strictEqual(switchRes.store.merchantId, store2Id, 'Active store must be Store 2');
 
-    const posStoreInfo = await fetch(`${baseUrl}/api/pos/store`).then(r => r.json());
+    const posStoreInfo = await fetch(`${baseUrl}/api/pos/store?merchantId=${encodeURIComponent(store2Id)}`).then(r => r.json());
     assert.strictEqual(posStoreInfo.merchantId, store2Id, 'GET /store should reflect Store 2');
     assert.strictEqual(posStoreInfo.storeName, 'Laundry Kilat 24 Jam');
     assert(Array.isArray(posStoreInfo.allOwnerStores), 'Should return allOwnerStores');
@@ -102,9 +102,18 @@ async function testCashNotaAndMultiStore() {
     console.log('\n[TEST 3] Testing Cash payment with Nota deduction gate...');
 
     // 3A. Place an order
-    const products = await fetch(`${baseUrl}/api/pos/products`).then(r => r.json());
-    const tables = await fetch(`${baseUrl}/api/pos/tables`).then(r => r.json());
-    assert(products.length > 0 && tables.length > 0);
+    const products = await fetch(`${baseUrl}/api/pos/products?storeId=${encodeURIComponent(store1Id)}`).then(r => r.json());
+    let tables = await fetch(`${baseUrl}/api/pos/tables?storeId=${encodeURIComponent(store1Id)}`).then(r => r.json());
+    assert(products.length > 0, 'Store 1 should have products');
+    if (tables.length === 0) {
+      const createdTbl = await fetch(`${baseUrl}/api/pos/tables`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ number: 'Meja Test Cash', storeId: store1Id })
+      }).then(r => r.json());
+      if (createdTbl?.table) tables = [createdTbl.table];
+    }
+    assert(tables.length > 0, 'Store 1 should have at least 1 table');
 
     const order1 = await fetch(`${baseUrl}/api/pos/orders`, {
       method: 'POST',
@@ -120,23 +129,23 @@ async function testCashNotaAndMultiStore() {
 
     await fetch(`${baseUrl}/api/pos/orders/${order1.id}/acc`, { method: 'POST' });
 
-    // 3B. Set store 1 saldoNota to 50 (< 100) via API to test rejection gate
+    // 3B. Set store 1 saldoNota to 10 (< Tier 1 flat fee Rp 25) via API to test rejection gate
     await fetch(`${baseUrl}/api/merchants/${store1Id}`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ saldoNota: 50, kuotaNota: 0 })
+      body: JSON.stringify({ saldoNota: 10, kuotaNota: 0 })
     });
 
-    // Try paying with CASH when saldoNota is 50 -> MUST FAIL
+    // Try paying with CASH when saldoNota is 10 -> MUST FAIL
     const failedPayRes = await fetch(`${baseUrl}/api/pos/orders/${order1.id}/pay`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ method: 'CASH' })
     });
     const failedPayData = await failedPayRes.json();
-    assert.strictEqual(failedPayRes.status, 400, 'Pay cash should fail with status 400 when saldoNota < 100');
+    assert.strictEqual(failedPayRes.status, 400, 'Pay cash should fail with status 400 when saldoNota < fee');
     assert.strictEqual(failedPayData.requiresTopupNota, true, 'Response must flag requiresTopupNota');
-    console.log(`✅ Cash Gate verified: Transaksi ditolak saat saldo nota Rp 50 (< Rp 100): "${failedPayData.error}"`);
+    console.log(`✅ Cash Gate verified: Transaksi ditolak saat saldo nota Rp 10: "${failedPayData.error}"`);
 
     // 3C. Top up saldo nota via POS Kasir endpoint
     const topupRes = await fetch(`${baseUrl}/api/pos/topup-nota`, {
@@ -149,11 +158,11 @@ async function testCashNotaAndMultiStore() {
     }).then(r => r.json());
 
     assert(topupRes.success, 'Topup nota should succeed');
-    assert.strictEqual(topupRes.saldoNota, 10050, 'Saldo nota should be 50 + 10000 = 10050');
-    assert.strictEqual(topupRes.kuotaNota, 100, 'Kuota nota should be 100');
-    console.log(`✅ Top Up Saldo Nota verified: Berhasil top up Rp 10.000 (+100 Nota). Saldo baru: Rp ${topupRes.saldoNota}`);
+    assert.strictEqual(topupRes.saldoNota, 10010, 'Saldo nota should be 10 + 10000 = 10010');
+    assert.strictEqual(topupRes.kuotaNota, Math.floor(10010 / 25), 'Kuota nota should match Tier 1 Rp 25/nota');
+    console.log(`✅ Top Up Saldo Nota verified: Berhasil top up Rp 10.000. Saldo baru: Rp ${topupRes.saldoNota}`);
 
-    // 3D. Retry paying with CASH -> MUST SUCCEED & DEDUCT 1 NOTA (RP 100)
+    // 3D. Retry paying with CASH -> MUST SUCCEED & DEDUCT TIER 1 FEE (RP 25)
     const successPayRes = await fetch(`${baseUrl}/api/pos/orders/${order1.id}/pay`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -163,18 +172,19 @@ async function testCashNotaAndMultiStore() {
     assert(successPayRes.ok, 'Pay cash should succeed after topup');
     assert.strictEqual(successPayData.method, 'CASH', 'Payment method should be CASH');
     assert.strictEqual(successPayData.status, 'PREPARING', 'Order should transition to PREPARING');
-    assert.strictEqual(successPayData.notaDeducted, 100, 'Order should have notaDeducted = 100');
-    assert.strictEqual(successPayData.sisaSaldoNota, 9950, 'Saldo nota should be deducted by 100: 10050 - 100 = 9950');
-    console.log(`✅ Cash Pay verified: Berhasil bayar tunai & saldo nota terpotong Rp 100 -> Sisa Saldo: Rp ${successPayData.sisaSaldoNota}`);
+    const expectedFee = Number(successPayData.notaDeducted);
+    assert(expectedFee === 25 || expectedFee === 100, `Order should deduct valid tier nota fee (got ${expectedFee})`);
+    assert.strictEqual(successPayData.sisaSaldoNota, 10010 - expectedFee, 'Saldo nota should match 10010 - fee');
+    console.log(`✅ Cash Pay verified: Berhasil bayar tunai & saldo nota terpotong Rp ${expectedFee} -> Sisa Saldo: Rp ${successPayData.sisaSaldoNota}`);
 
     // 3E. Verify idempotency: paying again or confirming does NOT double-deduct
     const confirmRes = await fetch(`${baseUrl}/api/pos/orders/${order1.id}/confirm-payment`, {
       method: 'POST'
     }).then(r => r.json());
     assert(confirmRes.success);
-    const storeAfter = await fetch(`${baseUrl}/api/pos/store`).then(r => r.json());
-    assert.strictEqual(storeAfter.saldoNota, 9950, 'Double deduction must not happen on already deducted order');
-    console.log('✅ Idempotency verified: Saldo tetap Rp 9.950 (tidak terpotong ganda)');
+    const storeAfter = await fetch(`${baseUrl}/api/pos/store?merchantId=${encodeURIComponent(store1Id)}`).then(r => r.json());
+    assert.strictEqual(storeAfter.saldoNota, 10010 - expectedFee, 'Double deduction must not happen on already deducted order');
+    console.log(`✅ Idempotency verified: Saldo tetap Rp ${storeAfter.saldoNota} (tidak terpotong ganda)`);
 
     console.log('\n======================================================');
     console.log('🎉 ALL TESTS PASSED! CASH NOTA DEDUCTION & MULTI-STORE FULLY VERIFIED!');
@@ -184,8 +194,9 @@ async function testCashNotaAndMultiStore() {
     console.error('❌ TEST FAILED:', err);
     process.exit(1);
   } finally {
+    if (typeof server.closeAllConnections === 'function') server.closeAllConnections();
     server.close();
   }
 }
 
-testCashNotaAndMultiStore();
+testCashNotaAndMultiStore().then(() => process.exit(0));

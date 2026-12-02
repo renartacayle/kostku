@@ -32,8 +32,10 @@ import {
 
 import PackageLockerCard from './PackageLockerCard';
 import RoomInspectionModal from './RoomInspectionModal';
+import { useTheme } from '../context/ThemeContext';
 
 export default function StaffDashboard({ user, isOwnerDelegate, onBackToOwner }) {
+  const { isLight } = useTheme();
   const navigate = useNavigate();
   const location = useLocation();
   const isOwner = user?.role === 'owner' || user?.role === 'master' || user?.role === 'admin' || isOwnerDelegate;
@@ -163,8 +165,8 @@ export default function StaffDashboard({ user, isOwnerDelegate, onBackToOwner })
       
       {/* Staff Greeting Banner */}
       <div style={{
-        background: 'linear-gradient(135deg, rgba(16, 185, 129, 0.15) 0%, rgba(59, 130, 246, 0.15) 100%)',
-        border: '1px solid rgba(16, 185, 129, 0.3)',
+        background: isLight ? '#ffffff' : '#0e1726',
+        border: isLight ? '1px solid rgba(15, 23, 42, 0.08)' : '1px solid rgba(16, 185, 129, 0.28)',
         borderRadius: '18px',
         padding: 'clamp(0.9rem, 3vw, 1.5rem)',
         display: 'flex',
@@ -172,7 +174,7 @@ export default function StaffDashboard({ user, isOwnerDelegate, onBackToOwner })
         alignItems: 'center',
         flexWrap: 'wrap',
         gap: '0.85rem',
-        boxShadow: '0 8px 32px rgba(0, 0, 0, 0.2)'
+        boxShadow: isLight ? '0 4px 16px rgba(15, 23, 42, 0.04)' : '0 10px 30px rgba(2, 6, 23, 0.45)'
       }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
           <div style={{
@@ -301,8 +303,10 @@ export default function StaffDashboard({ user, isOwnerDelegate, onBackToOwner })
         display: 'flex',
         flexWrap: 'wrap',
         gap: '6px',
-        borderBottom: '1px solid rgba(255, 255, 255, 0.1)',
-        paddingBottom: '8px',
+        background: isLight ? '#f1f5f9' : '#0e1726',
+        border: isLight ? '1px solid rgba(15, 23, 42, 0.08)' : '1px solid rgba(255, 255, 255, 0.08)',
+        borderRadius: '14px',
+        padding: '5px',
         width: '100%'
       }}>
         <button
@@ -312,11 +316,11 @@ export default function StaffDashboard({ user, isOwnerDelegate, onBackToOwner })
             flex: '1 1 140px',
             padding: '8px 10px',
             borderRadius: '10px',
-            background: activeTab === 'tasks' ? 'rgba(16, 185, 129, 0.2)' : 'transparent',
-            border: activeTab === 'tasks' ? '1px solid rgba(16, 185, 129, 0.4)' : '1px solid rgba(255, 255, 255, 0.08)',
-            color: activeTab === 'tasks' ? '#6ee7b7' : '#94a3b8',
+            background: activeTab === 'tasks' ? (isLight ? 'rgba(16, 185, 129, 0.14)' : 'rgba(16, 185, 129, 0.2)') : 'transparent',
+            border: activeTab === 'tasks' ? '1px solid rgba(16, 185, 129, 0.4)' : '1px solid transparent',
+            color: activeTab === 'tasks' ? (isLight ? '#047857' : '#6ee7b7') : (isLight ? '#475569' : '#94a3b8'),
             cursor: 'pointer',
-            fontWeight: 600,
+            fontWeight: 700,
             fontSize: 'clamp(0.76rem, 2.5vw, 0.86rem)',
             display: 'flex',
             alignItems: 'center',
@@ -336,11 +340,11 @@ export default function StaffDashboard({ user, isOwnerDelegate, onBackToOwner })
             flex: '1 1 140px',
             padding: '8px 10px',
             borderRadius: '10px',
-            background: activeTab === 'rooms' ? 'rgba(59, 130, 246, 0.2)' : 'transparent',
-            border: activeTab === 'rooms' ? '1px solid rgba(59, 130, 246, 0.4)' : '1px solid rgba(255, 255, 255, 0.08)',
-            color: activeTab === 'rooms' ? '#93c5fd' : '#94a3b8',
+            background: activeTab === 'rooms' ? (isLight ? 'rgba(37, 99, 235, 0.12)' : 'rgba(59, 130, 246, 0.2)') : 'transparent',
+            border: activeTab === 'rooms' ? '1px solid rgba(59, 130, 246, 0.4)' : '1px solid transparent',
+            color: activeTab === 'rooms' ? (isLight ? '#1d4ed8' : '#93c5fd') : (isLight ? '#475569' : '#94a3b8'),
             cursor: 'pointer',
-            fontWeight: 600,
+            fontWeight: 700,
             fontSize: 'clamp(0.76rem, 2.5vw, 0.86rem)',
             display: 'flex',
             alignItems: 'center',
@@ -360,11 +364,11 @@ export default function StaffDashboard({ user, isOwnerDelegate, onBackToOwner })
             flex: '1 1 140px',
             padding: '8px 10px',
             borderRadius: '10px',
-            background: activeTab === 'inputs' ? 'rgba(139, 92, 246, 0.2)' : 'transparent',
-            border: activeTab === 'inputs' ? '1px solid rgba(139, 92, 246, 0.4)' : '1px solid rgba(255, 255, 255, 0.08)',
-            color: activeTab === 'inputs' ? '#c4b5fd' : '#94a3b8',
+            background: activeTab === 'inputs' ? (isLight ? 'rgba(139, 92, 246, 0.12)' : 'rgba(139, 92, 246, 0.2)') : 'transparent',
+            border: activeTab === 'inputs' ? '1px solid rgba(139, 92, 246, 0.4)' : '1px solid transparent',
+            color: activeTab === 'inputs' ? (isLight ? '#6d28d9' : '#c4b5fd') : (isLight ? '#475569' : '#94a3b8'),
             cursor: 'pointer',
-            fontWeight: 600,
+            fontWeight: 700,
             fontSize: 'clamp(0.76rem, 2.5vw, 0.86rem)',
             display: 'flex',
             alignItems: 'center',
@@ -384,11 +388,11 @@ export default function StaffDashboard({ user, isOwnerDelegate, onBackToOwner })
             flex: '1 1 140px',
             padding: '8px 10px',
             borderRadius: '10px',
-            background: activeTab === 'packages' ? 'rgba(245, 158, 11, 0.2)' : 'transparent',
-            border: activeTab === 'packages' ? '1px solid rgba(245, 158, 11, 0.4)' : '1px solid rgba(255, 255, 255, 0.08)',
-            color: activeTab === 'packages' ? '#fbbf24' : '#94a3b8',
+            background: activeTab === 'packages' ? (isLight ? 'rgba(245, 158, 11, 0.14)' : 'rgba(245, 158, 11, 0.2)') : 'transparent',
+            border: activeTab === 'packages' ? '1px solid rgba(245, 158, 11, 0.4)' : '1px solid transparent',
+            color: activeTab === 'packages' ? (isLight ? '#b45309' : '#fbbf24') : (isLight ? '#475569' : '#94a3b8'),
             cursor: 'pointer',
-            fontWeight: 600,
+            fontWeight: 700,
             fontSize: 'clamp(0.76rem, 2.5vw, 0.86rem)',
             display: 'flex',
             alignItems: 'center',

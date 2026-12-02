@@ -23,7 +23,8 @@ async function runTest() {
 
   const previewServer = spawn('npx', ['vite', 'preview', '--port', '4173', '--strictPort'], {
     cwd: '/home/rena/.gemini/antigravity/scratch/kostku',
-    stdio: 'pipe'
+    stdio: 'pipe',
+    detached: true
   });
 
   await new Promise(r => setTimeout(r, 2000));
@@ -58,7 +59,7 @@ async function runTest() {
     console.log('📱 Navigating to http://localhost:4173/order/MEJA-01-TKN881?demo=true ...');
     await page.goto('http://localhost:4173/order/MEJA-01-TKN881?demo=true', { waitUntil: 'domcontentloaded', timeout: 15000 });
     await page.waitForSelector('main', { timeout: 10000 });
-    await page.waitForSelector('[data-testid="promo-card-prod-1"]', { timeout: 10000 });
+    await page.waitForSelector('[data-testid="promo-row-prod-1"]', { timeout: 10000 });
     await new Promise(r => setTimeout(r, 600));
 
     // Capture fresh Top Hero screenshot
@@ -79,8 +80,8 @@ async function runTest() {
     console.log('✓ Gate 1: No "Atas Nama" input inside <main>');
 
     // 2. Verify Promo Makanan shows Mie Gacoan Level 2 promo card with Rp 10.000, strikethrough Rp 13.000, and Sisa 21 kuota
-    const promoCardText = await page.$eval('[data-testid="promo-card-prod-1"]', el => el.innerText);
-    const quotaText0 = await page.$eval('[data-testid="promo-card-prod-1"] [data-testid="promo-quota-PROMO-FOOD-01"]', el => el.innerText);
+    const promoCardText = await page.$eval('[data-testid="promo-row-prod-1"]', el => el.innerText);
+    const quotaText0 = await page.$eval('[data-testid="promo-row-prod-1"] [data-testid="promo-quota-PROMO-FOOD-01"]', el => el.innerText);
     assert(promoCardText.includes('Mie Gacoan Level 2'), 'Promo card must render Mie Gacoan Level 2');
     assert(promoCardText.includes('10.000') && promoCardText.includes('13.000'), 'Promo card must display Rp 10.000 promo & Rp 13.000 original price');
     assert(quotaText0.includes('Sisa 21 kuota'), `Initial quota must be "Sisa 21 kuota", got "${quotaText0}"`);
@@ -99,16 +100,16 @@ async function runTest() {
 
     // 4. Confirm add -> note saved + quota drops 21 -> 20 immediately in UI & backend for other sessions
     await page.click('[data-testid="confirm-add-menu-btn"]');
-    await page.waitForSelector('[data-testid="promo-card-prod-1"] [data-testid="edit-note-prod-1"]', { timeout: 5000 });
+    await page.waitForSelector('[data-testid="promo-row-prod-1"] [data-testid="edit-note-prod-1"]', { timeout: 5000 });
     await page.waitForFunction(
       () => {
-        const el = document.querySelector('[data-testid="promo-card-prod-1"] [data-testid="promo-quota-PROMO-FOOD-01"]');
+        const el = document.querySelector('[data-testid="promo-row-prod-1"] [data-testid="promo-quota-PROMO-FOOD-01"]');
         return el && el.innerText.includes('Sisa 20 kuota');
       },
       { timeout: 5000 }
     );
 
-    const noteChipText = await page.$eval('[data-testid="promo-card-prod-1"] [data-testid="edit-note-prod-1"]', el => el.innerText);
+    const noteChipText = await page.$eval('[data-testid="promo-row-prod-1"] [data-testid="edit-note-prod-1"]', el => el.innerText);
     assert(noteChipText.includes('Tidak pedas, kuah dipisah'), `Note chip must display saved note, got "${noteChipText}"`);
 
     const promoAfterAdd = await fetchPromoState('PROMO-FOOD-01');
@@ -125,10 +126,10 @@ async function runTest() {
     console.log('✓ Gate 4: Cart add holds 1 quota (21 -> 20) in UI & API + persists per-menu note');
 
     // 5. Increment qty 1 -> 2 -> quota drops 20 -> 19
-    await page.click('[data-testid="promo-card-prod-1"] [data-testid="qty-plus-prod-1"]');
+    await page.click('[data-testid="promo-row-prod-1"] [data-testid="qty-plus-prod-1"]');
     await page.waitForFunction(
       () => {
-        const el = document.querySelector('[data-testid="promo-card-prod-1"] [data-testid="promo-quota-PROMO-FOOD-01"]');
+        const el = document.querySelector('[data-testid="promo-row-prod-1"] [data-testid="promo-quota-PROMO-FOOD-01"]');
         return el && el.innerText.includes('Sisa 19 kuota');
       },
       { timeout: 5000 }
@@ -139,18 +140,18 @@ async function runTest() {
     console.log('✓ Gate 5: Increment qty 1 -> 2 holds 2nd quota (20 -> 19)');
 
     // 6. Decrement qty 2 -> 1 -> 0 -> quota returns 19 -> 20 -> 21
-    await page.click('[data-testid="promo-card-prod-1"] [data-testid="qty-minus-prod-1"]');
+    await page.click('[data-testid="promo-row-prod-1"] [data-testid="qty-minus-prod-1"]');
     await page.waitForFunction(
       () => {
-        const el = document.querySelector('[data-testid="promo-card-prod-1"] [data-testid="promo-quota-PROMO-FOOD-01"]');
+        const el = document.querySelector('[data-testid="promo-row-prod-1"] [data-testid="promo-quota-PROMO-FOOD-01"]');
         return el && el.innerText.includes('Sisa 20 kuota');
       },
       { timeout: 5000 }
     );
-    await page.click('[data-testid="promo-card-prod-1"] [data-testid="qty-minus-prod-1"]');
+    await page.click('[data-testid="promo-row-prod-1"] [data-testid="qty-minus-prod-1"]');
     await page.waitForFunction(
       () => {
-        const el = document.querySelector('[data-testid="promo-card-prod-1"] [data-testid="promo-quota-PROMO-FOOD-01"]');
+        const el = document.querySelector('[data-testid="promo-row-prod-1"] [data-testid="promo-quota-PROMO-FOOD-01"]');
         return el && el.innerText.includes('Sisa 21 kuota');
       },
       { timeout: 5000 }
@@ -168,7 +169,7 @@ async function runTest() {
     await page.waitForSelector('[data-testid="submit-order-btn"]', { timeout: 5000 });
     await page.waitForFunction(
       () => {
-        const el = document.querySelector('[data-testid="promo-card-prod-1"] [data-testid="promo-quota-PROMO-FOOD-01"]');
+        const el = document.querySelector('[data-testid="promo-row-prod-1"] [data-testid="promo-quota-PROMO-FOOD-01"]');
         return el && el.innerText.includes('Sisa 20 kuota');
       },
       { timeout: 5000 }
@@ -196,7 +197,8 @@ async function runTest() {
     console.log('🎉 ALL PROMO HOLD + PER-MENU NOTES + AUTO TABLE NAME E2E TESTS PASSED!');
   } finally {
     if (browser) await browser.close();
-    previewServer.kill('SIGTERM');
+    try { process.kill(-previewServer.pid, 'SIGKILL'); } catch (_) { previewServer.kill('SIGKILL'); }
+    if (typeof backendServer.closeAllConnections === 'function') backendServer.closeAllConnections();
     backendServer.close();
   }
 }

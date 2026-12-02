@@ -25,7 +25,7 @@ assert.ok(detailContent.includes('KwhUtilityCalculatorModal'), 'KostDetail.jsx d
 assert.ok(detailContent.includes('FloorPlanModal'), 'KostDetail.jsx does not mount FloorPlanModal!');
 assert.ok(detailContent.includes('RoomFloorPlanViewer'), 'KostDetail.jsx does not use RoomFloorPlanViewer!');
 assert.ok(detailContent.includes('Simulasi Biaya Token Listrik'), 'KostDetail.jsx does not have electric simulation button in utility card!');
-assert.ok(detailContent.includes('Denah 2D Arsitektural Unit (Skala 1:50)'), 'KostDetail.jsx does not have dedicated Denah 2D section!');
+assert.ok(detailContent.includes('Denah 2D Arsitektural Unit (Sinkron Foto Kamar)'), 'KostDetail.jsx does not have dedicated Denah 2D section!');
 assert.ok(detailContent.includes('Simulasi Biaya Listrik & Token PLN'), 'KostDetail.jsx does not have dedicated Simulasi Listrik section!');
 assert.ok(detailContent.includes('Lokasi & Petunjuk Rute ke Kost'), 'KostDetail.jsx does not have dedicated Lokasi & Rute section!');
 assert.ok(detailContent.includes('Buka Petunjuk Rute di Google Maps'), 'KostDetail.jsx does not have navigation CTA!');

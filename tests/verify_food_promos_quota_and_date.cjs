@@ -209,7 +209,10 @@ async function runVerification() {
   const orderData = orderRes.data;
   assert(orderData.promoId === ownerPromo.id, 'Order recorded applied promoId');
   assert(orderData.promoDiscount === 4000, 'Order recorded promoDiscount of Rp 4.000');
-  assert(orderData.totalAmount === orderData.subtotal - 4000, `Order totalAmount reflects subtotal - discount (${orderData.subtotal} - 4000 = ${orderData.totalAmount})`);
+  const expectedBase = orderData.subtotal - 4000;
+  const expectedFee = (Number(orderData.customerAdminFee) || 0) + (Number(orderData.qrisFee) || 0);
+  assert(orderData.baseAmountBeforePaymentFee === expectedBase, `Order baseAmountBeforePaymentFee reflects subtotal - discount (${orderData.subtotal} - 4000 = ${orderData.baseAmountBeforePaymentFee})`);
+  assert(orderData.totalAmount === expectedBase + expectedFee, `Order totalAmount reflects base + customer fee (${expectedBase} + ${expectedFee} = ${orderData.totalAmount})`);
 
   // Verify that promo quota was decremented (usedCount incremented from 0 to 1)
   const promoCheckRes = await fetchJson('/api/pos/promos');

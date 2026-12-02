@@ -8,13 +8,15 @@ const ARTIFACTS_DIR = '/home/rena/.gemini/antigravity/brain/5e83a2a2-d5d9-4295-9
 async function testMobileTransition() {
   const server = spawn('npx', ['vite', 'preview', '--port', '4173', '--strictPort'], {
     cwd: '/home/rena/.gemini/antigravity/scratch/kostku',
-    stdio: 'pipe'
+    stdio: 'pipe',
+    detached: true
   });
 
   await new Promise(r => setTimeout(r, 2000));
 
+  let browser;
   try {
-    const browser = await puppeteer.launch({
+    browser = await puppeteer.launch({
       headless: 'new',
       executablePath: '/usr/bin/google-chrome',
       args: ['--no-sandbox', '--disable-setuid-sandbox']
@@ -26,7 +28,7 @@ async function testMobileTransition() {
     await new Promise(r => setTimeout(r, 1000));
 
     const framesDir = path.join(ARTIFACTS_DIR, 'nav_transition_frames');
-    if (!fs.existsSync(framesDir)) fs.mkdirSync(framesDir);
+    if (!fs.existsSync(framesDir)) fs.mkdirSync(framesDir, { recursive: true });
 
     await page.screenshot({ path: path.join(framesDir, 'frame_00.png') });
 
@@ -43,10 +45,15 @@ async function testMobileTransition() {
     }
 
     console.log('All transition frames captured!');
-    await browser.close();
   } finally {
-    server.kill();
+    if (browser) await browser.close();
+    try { process.kill(-server.pid, 'SIGKILL'); } catch (_) { server.kill('SIGKILL'); }
   }
 }
 
-testMobileTransition().catch(console.error);
+testMobileTransition()
+  .then(() => process.exit(0))
+  .catch((err) => {
+    console.error(err);
+    process.exit(1);
+  });

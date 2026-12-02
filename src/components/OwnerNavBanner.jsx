@@ -22,6 +22,8 @@ export default function OwnerNavBanner({
   activeKostUid,
   activeNav: propActiveNav,
   onTabChange,
+  onSwitchToStaffView,
+  extraActions = null,
   totalUnits: propTotalUnits,
   occupancyRate: propOccupancyRate,
   activeComplaints: propActiveComplaints,
@@ -127,64 +129,215 @@ export default function OwnerNavBanner({
       <div 
         className="owner-nav-banner glass-panel"
         style={{
-          background: isLight ? 'var(--card-bg)' : 'linear-gradient(135deg, rgba(30, 41, 59, 0.5) 0%, rgba(15, 23, 42, 0.7) 100%)',
-          border: '1px solid var(--border-color)',
-          boxShadow: isLight ? 'var(--shadow-sm)' : '0 8px 32px rgba(0,0,0,0.2)'
+          background: isLight ? '#ffffff' : '#0e1726',
+          border: isLight ? '1px solid #e2e8f0' : '1px solid rgba(148, 163, 184, 0.16)',
+          boxShadow: isLight ? '0 1px 4px rgba(15, 23, 42, 0.04)' : '0 8px 28px rgba(0, 0, 0, 0.35)'
         }}
       >
-        {/* Header Title + Stats + Refresh */}
+        {/* Header Title + Compact Desktop Command Controls + Refresh */}
         <div style={{
           display: 'flex',
           justifyContent: 'space-between',
-          alignItems: 'flex-start',
-          gap: '8px'
+          alignItems: 'center',
+          flexWrap: 'wrap',
+          gap: '12px'
         }}>
-          <div>
+          <div style={{ minWidth: 0 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-              <h1 style={{ margin: 0, fontSize: '1.45rem', fontWeight: 800 }}>
+              <h1 style={{ margin: 0, fontSize: '1.28rem', fontWeight: 800, letterSpacing: '-0.025em', color: isLight ? '#0f172a' : '#f8fafc' }}>
                 {titles[currentNav] || 'My Kost (Overview)'}
               </h1>
-              <span className="badge badge-primary" style={{ fontSize: '0.68rem', padding: '2px 7px' }}>
+              <span style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '5px',
+                fontSize: '0.68rem',
+                fontWeight: 700,
+                padding: '3px 8px',
+                borderRadius: '999px',
+                background: isLight ? '#eff6ff' : 'rgba(37, 99, 235, 0.18)',
+                color: isLight ? '#1d4ed8' : '#93c5fd',
+                border: `1px solid ${isLight ? '#bfdbfe' : 'rgba(59, 130, 246, 0.3)'}`
+              }}>
                 <Sparkles size={11} /> Live Sync
               </span>
             </div>
-            <p style={{ margin: '4px 0 0 0', fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
+            <p style={{ margin: '3px 0 0 0', fontSize: '0.78rem', color: isLight ? '#64748b' : '#94a3b8', fontVariantNumeric: 'tabular-nums' }}>
               {targetKostUid ? (
                 <>
-                  Kode: <strong style={{ color: 'var(--text-primary)' }}>{targetKostUid}</strong>
-                  {stats.totalUnits > 0 && <> • {stats.totalUnits} Unit</>}
+                  Kode: <strong style={{ color: isLight ? '#0f172a' : '#e2e8f0', fontFamily: 'var(--font-mono)' }}>{targetKostUid}</strong>
+                  {stats.totalUnits > 0 && <> &bull; {stats.totalUnits} Unit Kamar</>}
                   {stats.occupancyRate !== undefined && (
-                    <> • Okupansi: <strong style={{ color: 'var(--accent-success)' }}>{stats.occupancyRate}%</strong></>
+                    <> &bull; Okupansi: <strong style={{ color: isLight ? '#059669' : '#34d399' }}>{stats.occupancyRate}%</strong></>
                   )}
                 </>
               ) : (
                 <>
-                  Status: <strong style={{ color: isLight ? '#2563eb' : '#60a5fa' }}>Belum Ada Kost Terdaftar</strong> • Silakan buat properti kost pertama Anda
+                  Status: <strong style={{ color: isLight ? '#2563eb' : '#60a5fa' }}>Belum Ada Kost Terdaftar</strong> &bull; Silakan buat properti kost pertama Anda
                 </>
               )}
             </p>
           </div>
 
-          <button
-            onClick={handleRefreshClick}
-            className="btn btn-secondary btn-sm"
-            title="Muat ulang data"
-            style={{
-              width: '32px',
-              height: '32px',
-              borderRadius: '9px',
-              padding: 0,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              flexShrink: 0
-            }}
-          >
-            <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
-          </button>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+            {/* Desktop Clean Segmented Tabs + Quick Actions (Hides Redundant 9-Icon Mobile Grid on Desktop) */}
+            <div className="owner-nav-desktop-strip">
+              <div style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '3px',
+                padding: '3px',
+                borderRadius: '11px',
+                background: isLight ? '#f1f5f9' : 'rgba(255, 255, 255, 0.05)',
+                border: `1px solid ${isLight ? '#e2e8f0' : 'rgba(148, 163, 184, 0.14)'}`
+              }}>
+                {[
+                  { key: 'overview', label: 'Ringkasan', tab: 'overview', to: '/dashboard', icon: <LayoutDashboard size={13} /> },
+                  { key: 'mading', label: 'Mading', tab: 'komunitas', to: '/dashboard?tab=komunitas', icon: <Megaphone size={13} /> },
+                  { key: 'pengaturan', label: 'Atur Unit', tab: 'pengaturan', to: '/dashboard?tab=pengaturan', icon: <SlidersHorizontal size={13} /> }
+                ].map((item) => {
+                  const active = currentNav === item.key;
+                  const pillStyle = {
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '5px',
+                    padding: '6px 11px',
+                    borderRadius: '8px',
+                    border: 'none',
+                    background: active ? (isLight ? '#ffffff' : 'rgba(37, 99, 235, 0.35)') : 'transparent',
+                    color: active ? (isLight ? '#0f172a' : '#ffffff') : (isLight ? '#475569' : '#94a3b8'),
+                    fontSize: '0.78rem',
+                    fontWeight: active ? 700 : 600,
+                    cursor: 'pointer',
+                    textDecoration: 'none',
+                    boxShadow: active && isLight ? '0 1px 2px rgba(15, 23, 42, 0.08)' : 'none',
+                    whiteSpace: 'nowrap',
+                    transition: 'all 0.15s ease'
+                  };
+                  return location.pathname === '/dashboard' && onTabChange ? (
+                    <button key={item.key} type="button" onClick={() => onTabChange(item.tab)} style={pillStyle}>
+                      {item.icon}
+                      <span>{item.label}</span>
+                    </button>
+                  ) : (
+                    <Link key={item.key} to={item.to} style={pillStyle}>
+                      {item.icon}
+                      <span>{item.label}</span>
+                    </Link>
+                  );
+                })}
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setShowGuestModal(true)}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '5px',
+                  padding: '7px 11px',
+                  borderRadius: '10px',
+                  border: `1px solid ${isLight ? '#e2e8f0' : 'rgba(255, 255, 255, 0.1)'}`,
+                  background: isLight ? '#ffffff' : 'rgba(255, 255, 255, 0.04)',
+                  color: isLight ? '#334155' : '#e2e8f0',
+                  fontSize: '0.77rem',
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                  whiteSpace: 'nowrap'
+                }}
+              >
+                <Users size={13} />
+                <span>Buku Tamu</span>
+              </button>
+
+              {onSwitchToStaffView ? (
+                <button
+                  type="button"
+                  onClick={onSwitchToStaffView}
+                  title="Ambil alih pencatatan meteran, paket, & inspeksi kamar staf"
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '6px',
+                    padding: '7px 12px',
+                    borderRadius: '10px',
+                    border: `1px solid ${isLight ? '#fcd34d' : 'rgba(245, 158, 11, 0.45)'}`,
+                    background: isLight ? '#fffbeb' : 'rgba(245, 158, 11, 0.15)',
+                    color: isLight ? '#b45309' : '#fcd34d',
+                    fontSize: '0.77rem',
+                    fontWeight: 800,
+                    cursor: 'pointer',
+                    whiteSpace: 'nowrap'
+                  }}
+                >
+                  <Wrench size={13} />
+                  <span>Panel Staf →</span>
+                </button>
+              ) : (
+                <Link
+                  to="/dashboard?view=staff"
+                  title="Ambil alih pencatatan meteran, paket, & inspeksi kamar staf"
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '6px',
+                    padding: '7px 12px',
+                    borderRadius: '10px',
+                    border: `1px solid ${isLight ? '#fcd34d' : 'rgba(245, 158, 11, 0.45)'}`,
+                    background: isLight ? '#fffbeb' : 'rgba(245, 158, 11, 0.15)',
+                    color: isLight ? '#b45309' : '#fcd34d',
+                    fontSize: '0.77rem',
+                    fontWeight: 800,
+                    textDecoration: 'none',
+                    whiteSpace: 'nowrap'
+                  }}
+                >
+                  <Wrench size={13} />
+                  <span>Panel Staf →</span>
+                </Link>
+              )}
+              {extraActions && (
+                <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                  {extraActions}
+                </div>
+              )}
+            </div>
+
+            <button
+              onClick={handleRefreshClick}
+              className="btn btn-secondary btn-sm"
+              title="Muat ulang data"
+              style={{
+                width: '34px',
+                height: '34px',
+                borderRadius: '10px',
+                padding: 0,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                flexShrink: 0
+              }}
+            >
+              <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
+            </button>
+          </div>
         </div>
 
-        {/* Shopee-style Unified Menu Grid (8 Icons - Zero Duplication) */}
+        {/* Mobile-Only Extra Page Actions Row */}
+        {extraActions && (
+          <div className="owner-mobile-extra-actions" style={{
+            display: 'none',
+            flexWrap: 'wrap',
+            gap: '8px',
+            marginTop: '0.85rem',
+            paddingTop: '0.75rem',
+            borderTop: isLight ? '1px solid rgba(15, 23, 42, 0.08)' : '1px solid rgba(148, 163, 184, 0.14)'
+          }}>
+            {extraActions}
+          </div>
+        )}
+
+        {/* Mobile-Only 3x3 Unified Icon Menu Grid */}
         <div className="shopee-menu-grid" style={{
           marginTop: '1rem',
           paddingTop: '0.85rem',

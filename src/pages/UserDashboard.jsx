@@ -575,12 +575,12 @@ const UserDashboard = ({ user }) => {
         <div className="card glass-panel" style={{
           padding: 'clamp(0.95rem, 3vw, 1.5rem)',
           borderRadius: 'var(--radius-lg)',
-          border: '1px solid rgba(234, 179, 8, 0.4)',
-          background: 'linear-gradient(135deg, rgba(234, 179, 8, 0.12) 0%, rgba(15, 23, 42, 0.8) 100%)',
+          border: isLight ? '1px solid rgba(234, 179, 8, 0.45)' : '1px solid rgba(234, 179, 8, 0.4)',
+          background: isLight ? 'linear-gradient(135deg, rgba(254, 249, 195, 0.75) 0%, #ffffff 100%)' : 'linear-gradient(135deg, rgba(234, 179, 8, 0.12) 0%, #0e1726 100%)',
           display: 'flex',
           flexDirection: 'column',
           gap: '1.25rem',
-          boxShadow: '0 8px 30px rgba(0,0,0,0.2)'
+          boxShadow: isLight ? '0 6px 20px rgba(15, 23, 42, 0.05)' : '0 8px 30px rgba(0,0,0,0.2)'
         }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '1rem' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
@@ -731,13 +731,13 @@ const UserDashboard = ({ user }) => {
           padding: '3rem 2rem',
           borderRadius: 'var(--radius-lg)',
           textAlign: 'center',
-          background: 'linear-gradient(135deg, rgba(30, 41, 59, 0.5) 0%, rgba(15, 23, 42, 0.7) 100%)',
-          border: '1px solid var(--border-color)',
+          background: isLight ? '#ffffff' : '#0e1726',
+          border: isLight ? '1px solid rgba(15, 23, 42, 0.08)' : '1px solid rgba(56, 189, 248, 0.16)',
           display: 'flex',
           flexDirection: 'column',
           alignItems: 'center',
           gap: '1.25rem',
-          boxShadow: '0 8px 30px rgba(0,0,0,0.2)'
+          boxShadow: isLight ? '0 6px 20px rgba(15, 23, 42, 0.05)' : '0 8px 30px rgba(0,0,0,0.25)'
         }}>
           <div style={{
             width: '72px',
@@ -1360,12 +1360,12 @@ const UserDashboard = ({ user }) => {
                     {showTransferInfo && (
                       <div style={{
                         padding: '0.85rem',
-                        background: 'rgba(15, 23, 42, 0.8)',
+                        background: isLight ? '#f8fafc' : '#0e1726',
                         borderRadius: '12px',
-                        border: '1px solid var(--border-color)',
+                        border: isLight ? '1px solid rgba(15, 23, 42, 0.1)' : '1px solid rgba(56, 189, 248, 0.2)',
                         fontSize: '0.82rem'
                       }}>
-                        <p style={{ margin: '0 0 4px 0', fontWeight: 600, color: '#93c5fd' }}>Transfer ke Rekening Pemilik:</p>
+                        <p style={{ margin: '0 0 4px 0', fontWeight: 600, color: isLight ? '#1d4ed8' : '#93c5fd' }}>Transfer ke Rekening Pemilik:</p>
                         <p style={{ margin: '0 0 2px 0' }}>• BCA: <strong>1234-5678-90</strong> (A.N Pemilik)</p>
                         <p style={{ margin: 0 }}>• Mandiri: <strong>987-654-321</strong></p>
                       </div>

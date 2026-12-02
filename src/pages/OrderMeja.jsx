@@ -89,7 +89,7 @@ export default function OrderMeja() {
   // Current Logged-in User Detection
   const [currentUser] = useState(() => {
     try {
-      const u = localStorage.getItem('currentUser');
+      const u = localStorage.getItem('kostUser') || localStorage.getItem('currentUser');
       return u ? JSON.parse(u) : null;
     } catch (_) {
       return null;
@@ -103,7 +103,7 @@ export default function OrderMeja() {
   const [selectedQtys, setSelectedQtys] = useState({});
   const [customerPhone] = useState(() => {
     try {
-      const u = localStorage.getItem('currentUser');
+      const u = localStorage.getItem('kostUser') || localStorage.getItem('currentUser');
       return u ? (JSON.parse(u).phone || '') : '';
     } catch (_) {
       return '';
@@ -2401,8 +2401,9 @@ export default function OrderMeja() {
                         .then(r => r.json())
                         .then((resData) => {
                           setPaymentData(null);
+                          const updated = resData?.order || activeOrder;
                           if (resData?.order) setActiveOrder(resData.order);
-                          setShowSpinModal(true);
+                          if (updated?.isLoggedIn !== false) setShowSpinModal(true);
                         });
                     }}
                     style={{

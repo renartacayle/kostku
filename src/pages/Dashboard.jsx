@@ -752,6 +752,7 @@ const OwnerDashboard = ({ user, onSwitchToStaffView }) => {
 
   // Filter rooms
   const rooms = settings.rooms || [];
+  const emptyRoomsCount = rooms.filter(r => !tenants.some(t => t.kamar === r.number)).length;
   const filteredRooms = rooms.filter(room => {
     const occupants = tenants.filter(t => t.kamar === room.number);
     if (roomFilter === 'empty') return occupants.length === 0;
@@ -773,16 +774,15 @@ const OwnerDashboard = ({ user, onSwitchToStaffView }) => {
   const posCompletedOrders = validPosOrders.filter(o => o.status === 'COMPLETED').length;
 
   return (
-    <div className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
+    <div className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
       
-      {/* Role Dual-Capability Switcher: Ambil Alih Tugas Staf */}
-      <div style={{
-        display: 'flex',
+      {/* Mobile-Only Role Dual-Capability Switcher (Desktop action sits in OwnerNavBanner header) */}
+      <div className="owner-mobile-staff-banner" style={{
         alignItems: 'center',
         justifyContent: 'space-between',
         flexWrap: 'wrap',
         gap: '12px',
-        padding: '12px 18px',
+        padding: '12px 16px',
         borderRadius: '16px',
         background: isLight 
           ? 'linear-gradient(135deg, rgba(245, 158, 11, 0.1) 0%, rgba(217, 119, 6, 0.05) 100%)' 
@@ -792,29 +792,27 @@ const OwnerDashboard = ({ user, onSwitchToStaffView }) => {
       }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
           <div style={{
-            width: '40px',
-            height: '40px',
-            borderRadius: '12px',
+            width: '38px',
+            height: '38px',
+            borderRadius: '11px',
             background: 'linear-gradient(135deg, #f59e0b 0%, #d97706 100%)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-            fontSize: '20px',
             color: '#fff',
-            boxShadow: '0 4px 12px rgba(245, 158, 11, 0.35)',
             flexShrink: 0
           }}>
-            <Shield size={20} color="#ffffff" />
+            <Shield size={18} color="#ffffff" />
           </div>
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-              <span style={{ fontWeight: 800, fontSize: '0.94rem', color: isLight ? '#0f172a' : '#f8fafc' }}>
+              <span style={{ fontWeight: 800, fontSize: '0.9rem', color: isLight ? '#0f172a' : '#f8fafc' }}>
                 Hak Akses Penuh Juragan
               </span>
               <span style={{
-                fontSize: '0.7rem',
+                fontSize: '0.68rem',
                 fontWeight: 700,
-                padding: '2px 8px',
+                padding: '2px 7px',
                 borderRadius: '999px',
                 background: '#f59e0b',
                 color: '#ffffff'
@@ -822,8 +820,8 @@ const OwnerDashboard = ({ user, onSwitchToStaffView }) => {
                 Siap Ambil Alih
               </span>
             </div>
-            <p style={{ margin: '3px 0 0 0', fontSize: '0.8rem', color: isLight ? '#64748b' : '#94a3b8' }}>
-              Pegawai/staf sedang cuti atau berhalangan? Anda dapat mengambil alih pencatatan meteran listrik & air, penerimaan paket kurir, inspeksi kamar, dan komplain lapangan.
+            <p style={{ margin: '2px 0 0 0', fontSize: '0.78rem', color: isLight ? '#64748b' : '#94a3b8' }}>
+              Catat meteran listrik/air, terima paket kurir, dan inspeksi kamar langsung.
             </p>
           </div>
         </div>
@@ -832,24 +830,20 @@ const OwnerDashboard = ({ user, onSwitchToStaffView }) => {
           type="button"
           onClick={onSwitchToStaffView}
           style={{
-            padding: '9px 14px',
-            borderRadius: '11px',
+            padding: '8px 14px',
+            borderRadius: '10px',
             background: 'linear-gradient(135deg, #f59e0b 0%, #d97706 100%)',
             border: 'none',
             color: '#ffffff',
             fontWeight: 700,
-            fontSize: '0.84rem',
+            fontSize: '0.82rem',
             cursor: 'pointer',
             display: 'inline-flex',
-            flexWrap: 'wrap',
             alignItems: 'center',
             justifyContent: 'space-between',
-            flex: '1 1 280px',
-            gap: '8px',
-            boxShadow: '0 4px 14px rgba(245, 158, 11, 0.4)',
-            transition: 'all 0.2s ease'
+            width: '100%',
+            gap: '8px'
           }}
-          title="Buka panel operasional staf untuk catat meteran, terima paket, dan inspeksi kamar"
         >
           <span>Ambil Alih Tugas &amp; Meteran Staf</span>
           <span style={{
@@ -861,17 +855,18 @@ const OwnerDashboard = ({ user, onSwitchToStaffView }) => {
             whiteSpace: 'nowrap',
             flexShrink: 0
           }}>
-            Buka Panel Staf →
+            Buka Panel →
           </span>
         </button>
       </div>
 
-      {/* Persistent Shopee-style Owner Navigation Banner */}
+      {/* Persistent Owner Command Header (Desktop Segmented Bar / Mobile 3x3 Grid) */}
       <OwnerNavBanner
         user={user}
         activeKostUid={targetKostUid}
         activeNav={activeTab === 'pengaturan' ? 'pengaturan' : (activeTab === 'komunitas' ? 'mading' : 'overview')}
         onTabChange={handleTabChange}
+        onSwitchToStaffView={onSwitchToStaffView}
         totalUnits={targetKostUid ? totalKamar : 0}
         occupancyRate={targetKostUid ? occupancyRate : 0}
         activeComplaints={targetKostUid ? activeComplaints : 0}
@@ -1045,680 +1040,439 @@ const OwnerDashboard = ({ user, onSwitchToStaffView }) => {
             </div>
           </div>
         ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
-          
-          {/* Notification Banner for Pending Applications */}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+
+          {/* Pending Rental Applications Notification Strip */}
           {pendingApplications.length > 0 && (
             <div style={{
-              background: 'linear-gradient(135deg, rgba(234, 179, 8, 0.15) 0%, rgba(249, 115, 22, 0.15) 100%)',
-              border: '1px solid rgba(234, 179, 8, 0.4)',
-              borderRadius: 'var(--radius-lg)',
-              padding: '1.25rem 1.5rem',
+              background: isLight ? '#fffbeb' : 'rgba(245, 158, 11, 0.12)',
+              border: `1px solid ${isLight ? '#fcd34d' : 'rgba(245, 158, 11, 0.38)'}`,
+              borderRadius: '14px',
+              padding: '0.85rem 1.1rem',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'space-between',
-              gap: '1rem',
-              flexWrap: 'wrap',
-              boxShadow: '0 4px 20px rgba(234, 179, 8, 0.1)'
+              gap: '12px',
+              flexWrap: 'wrap'
             }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
                 <div style={{
-                  background: '#eab308',
-                  color: '#000',
-                  padding: '0.6rem',
-                  borderRadius: '50%',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  fontWeight: 'bold'
-                }}>
-                  <Clock size={20} />
-                </div>
-                <div>
-                  <h4 style={{ margin: 0, fontSize: '1rem', fontWeight: 600, color: 'var(--text-main)' }}>
-                    Ada {pendingApplications.length} Pengajuan Sewa Baru Menunggu Persetujuan!
-                  </h4>
-                  <p style={{ margin: '0.25rem 0 0', fontSize: '0.85rem', color: 'var(--text-muted)' }}>
-                    Calon penghuni telah memilih kamar dari fitur Cari Kost. Klik untuk meninjau dan menerima pengajuan.
-                  </p>
-                </div>
-              </div>
-              <Link 
-                to="/penghuni?tab=aplikasi"
-                className="btn btn-primary"
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '0.5rem',
-                  padding: '0.6rem 1.2rem',
-                  background: 'linear-gradient(135deg, #f59e0b 0%, #ea580c 100%)',
-                  color: '#fff',
-                  border: 'none',
-                  borderRadius: 'var(--radius-md)',
-                  fontWeight: 600,
-                  textDecoration: 'none'
-                }}
-              >
-                Tinjau Pengajuan <ArrowUpRight size={18} />
-              </Link>
-            </div>
-          )}
-
-          {/* Onboarding Banner untuk Kost Baru Buka (0 Penghuni / Kosong) */}
-          {tenants.length === 0 && (
-            <div style={{
-              background: 'linear-gradient(135deg, rgba(16, 185, 129, 0.15) 0%, rgba(14, 165, 233, 0.1) 100%)',
-              border: '1px solid rgba(16, 185, 129, 0.4)',
-              borderRadius: 'var(--radius-lg)',
-              padding: '1.25rem 1.5rem',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              gap: '1rem',
-              flexWrap: 'wrap',
-              boxShadow: '0 4px 20px rgba(16, 185, 129, 0.1)'
-            }}>
-              <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.85rem' }}>
-                <div style={{
-                  background: 'rgba(16, 185, 129, 0.25)',
-                  color: '#34d399',
-                  padding: '0.75rem',
-                  borderRadius: '14px',
+                  background: '#f59e0b',
+                  color: '#ffffff',
+                  width: '32px',
+                  height: '32px',
+                  borderRadius: '9px',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
                   flexShrink: 0
                 }}>
-                  <Sparkles size={24} />
+                  <Clock size={16} />
                 </div>
                 <div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                    <h4 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 800, color: 'var(--text-primary)' }}>
-                      Kost Baru Buka — Siap Terima Penghuni Pertama!
-                    </h4>
-                    <span style={{
-                      fontSize: '0.72rem',
-                      fontWeight: 700,
-                      padding: '2px 8px',
-                      borderRadius: '6px',
-                      background: 'rgba(16, 185, 129, 0.25)',
-                      color: 'var(--accent-success)',
-                      border: '1px solid rgba(16, 185, 129, 0.4)'
-                    }}>
-                      100% Kosong (Fresh Onboarding)
-                    </span>
-                  </div>
-                  <p style={{ margin: '0.35rem 0 0', fontSize: '0.85rem', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
-                    Properti ini baru dibuka dan belum ada isinya. Seluruh {totalKamar} kamar berstatus bersih & siap huni. Mulai dengan mendaftarkan anak kost pertama, sesuaikan fasilitas kamar, atau bagikan profil kost ke pencari sewa.
+                  <h4 style={{ margin: 0, fontSize: '0.9rem', fontWeight: 800, color: isLight ? '#92400e' : '#fde68a' }}>
+                    {pendingApplications.length} Pengajuan Sewa Baru Menunggu Persetujuan
+                  </h4>
+                  <p style={{ margin: '1px 0 0', fontSize: '0.76rem', color: isLight ? '#78350f' : '#fcd34d' }}>
+                    Calon penghuni telah memilih kamar dari Cari Kost. Tinjau dan konfirmasi masuk kamar.
                   </p>
                 </div>
               </div>
-
-              <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-                <Link 
-                  to="/penghuni"
-                  className="btn btn-primary"
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '0.5rem',
-                    padding: '0.6rem 1.1rem',
-                    background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)',
-                    color: '#fff',
-                    border: 'none',
-                    borderRadius: 'var(--radius-md)',
-                    fontWeight: 700,
-                    textDecoration: 'none',
-                    fontSize: '0.86rem'
-                  }}
-                >
-                  <Plus size={16} /> + Tambah Penghuni Pertama
-                </Link>
-                <Link 
-                  to={`/kost/${targetKostUid}`}
-                  target="_blank"
-                  className="btn btn-secondary"
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '0.5rem',
-                    padding: '0.6rem 1rem',
-                    borderRadius: 'var(--radius-md)',
-                    fontSize: '0.86rem',
-                    color: '#38bdf8'
-                  }}
-                >
-                  <ExternalLink size={15} /> Lihat Halaman Publik
-                </Link>
-              </div>
+              <Link
+                to="/penghuni?tab=aplikasi"
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  padding: '7px 14px',
+                  background: '#d97706',
+                  color: '#ffffff',
+                  borderRadius: '9px',
+                  fontSize: '0.8rem',
+                  fontWeight: 700,
+                  textDecoration: 'none',
+                  whiteSpace: 'nowrap'
+                }}
+              >
+                Tinjau Pengajuan <ArrowUpRight size={15} />
+              </Link>
             </div>
           )}
 
-          {/* Banner Status Program Diskon Kost */}
-          <div style={{
-            background: settings.discount?.enabled 
-              ? 'linear-gradient(135deg, rgba(16, 185, 129, 0.12) 0%, rgba(59, 130, 246, 0.12) 100%)' 
-              : 'rgba(255, 255, 255, 0.03)',
-            border: `1px solid ${settings.discount?.enabled ? 'rgba(52, 211, 153, 0.35)' : 'var(--border-color)'}`,
-            borderRadius: 'var(--radius-lg)',
-            padding: '1rem 1.25rem',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: '1rem',
-            flexWrap: 'wrap'
-          }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem' }}>
-              <div style={{
-                background: settings.discount?.enabled ? 'rgba(16, 185, 129, 0.2)' : 'rgba(148, 163, 184, 0.12)',
-                color: settings.discount?.enabled ? '#34d399' : '#94a3b8',
-                padding: '0.65rem',
-                borderRadius: '12px',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center'
-              }}>
-                <Tag size={20} />
-              </div>
-              <div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                  <h4 style={{ margin: 0, fontSize: '0.96rem', fontWeight: 700, color: 'var(--text-main)' }}>
-                    {settings.discount?.enabled 
-                      ? `Program Promo Aktif: Diskon ${settings.discount.type === 'percent' ? `${settings.discount.value}%` : formatRupiah(settings.discount.value)}` 
-                      : 'Program Diskon: Nonaktif (Harga Normal)'}
-                  </h4>
-                  <span style={{
-                    fontSize: '0.7rem',
-                    fontWeight: 700,
-                    padding: '2px 8px',
-                    borderRadius: '999px',
-                    background: settings.discount?.enabled ? 'rgba(16, 185, 129, 0.2)' : 'rgba(148, 163, 184, 0.15)',
-                    color: settings.discount?.enabled ? '#34d399' : '#94a3b8'
-                  }}>
-                    {settings.discount?.enabled ? 'SEDANG BERJALAN' : 'NORMAL'}
-                  </span>
-                </div>
-                <p style={{ margin: '0.2rem 0 0', fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
-                  {settings.discount?.enabled ? (
-                    <>
-                      Dipromosikan untuk <strong>{settings.discount.durationMonths === 'all' ? 'Sepanjang Masa Sewa' : `${settings.discount.durationMonths} Bulan Pertama`}</strong>
-                      {settings.discount.validUntil ? ` • Berlaku s.d ${new Date(settings.discount.validUntil).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })}` : ' • Berlaku Berkelanjutan'}
-                    </>
-                  ) : (
-                    'Semua unit kamar disewakan dengan tarif standar tanpa potongan. Anda dapat mengaktifkan diskon kapan saja untuk menarik calon penyewa.'
-                  )}
-                </p>
-              </div>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => handleTabChange('pengaturan')}
+          {/* ── Row 1: 4 Primary KPI Cards Immediately Above the Fold ── */}
+          <div className="grid-responsive-stats">
+            {/* Card 1: Penghuni Aktif */}
+            <Link
+              to="/penghuni"
+              className="card glass-panel owner-kpi-card"
               style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '0.5rem',
-                padding: '0.55rem 1.1rem',
-                background: settings.discount?.enabled ? 'rgba(16, 185, 129, 0.15)' : 'rgba(59, 130, 246, 0.12)',
-                border: `1px solid ${settings.discount?.enabled ? 'rgba(52, 211, 153, 0.4)' : 'rgba(59, 130, 246, 0.3)'}`,
-                borderRadius: 'var(--radius-md)',
-                color: settings.discount?.enabled ? '#34d399' : '#60a5fa',
-                fontWeight: 600,
-                fontSize: '0.84rem',
-                cursor: 'pointer'
+                textDecoration: 'none',
+                background: isLight ? '#ffffff' : '#0e1726',
+                border: isLight ? '1px solid #e2e8f0' : '1px solid rgba(148, 163, 184, 0.16)'
               }}
             >
-              {settings.discount?.enabled ? 'Kelola Diskon' : 'Atur Diskon Promo'} <ArrowUpRight size={16} />
-            </button>
-          </div>
-
-          {/* 4 Stat Cards */}
-          <div className="grid-responsive-stats">
-            
-            {/* Card 1: Penghuni Aktif */}
-            <div className="card glass-panel stat-card-compact">
-              <div className="stat-icon" style={{
-                background: 'linear-gradient(135deg, rgba(59, 130, 246, 0.2) 0%, rgba(37, 99, 235, 0.1) 100%)',
-                border: '1px solid rgba(59, 130, 246, 0.3)',
-                padding: '14px',
-                borderRadius: '16px',
-                color: 'var(--accent-primary)',
-                display: 'flex',
-                flexShrink: 0
-              }}>
-                <Users size={26} />
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+                <span style={{ fontSize: '0.7rem', color: isLight ? '#64748b' : '#94a3b8', fontWeight: 700, letterSpacing: '0.06em', textTransform: 'uppercase' }}>
+                  Penghuni Aktif
+                </span>
+                <div style={{
+                  width: '30px',
+                  height: '30px',
+                  borderRadius: '9px',
+                  background: isLight ? '#eff6ff' : 'rgba(59, 130, 246, 0.16)',
+                  color: isLight ? '#2563eb' : '#60a5fa',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center'
+                }}>
+                  <Users size={15} />
+                </div>
               </div>
-              <div style={{ overflow: 'hidden', minWidth: 0 }}>
-                <span className="stat-title" style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', fontWeight: 600, display: 'block', whiteSpace: 'nowrap', textOverflow: 'ellipsis', overflow: 'hidden' }}>PENGHUNI AKTIF</span>
-                <h2 className="stat-value" style={{ margin: '2px 0 0 0', fontSize: '1.6rem', fontWeight: 800 }}>
-                  {tenants.length} <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)', fontWeight: 500 }}>/ {totalCapacity} bed</span>
+              <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: '8px' }}>
+                <h2 style={{ margin: 0, fontSize: '1.5rem', fontWeight: 800, color: isLight ? '#0f172a' : '#f8fafc', fontVariantNumeric: 'tabular-nums', letterSpacing: '-0.025em' }}>
+                  {tenants.length} <span style={{ fontSize: '0.82rem', color: isLight ? '#64748b' : '#94a3b8', fontWeight: 600 }}>/ {totalCapacity} bed</span>
                 </h2>
+                <span style={{ fontSize: '0.7rem', fontWeight: 700, color: isLight ? '#2563eb' : '#60a5fa' }}>{occupancyRate}% isi</span>
               </div>
-            </div>
+            </Link>
 
             {/* Card 2: Pemasukan Bulan Ini */}
-            <div className="card glass-panel stat-card-compact">
-              <div className="stat-icon" style={{
-                background: 'linear-gradient(135deg, rgba(16, 185, 129, 0.2) 0%, rgba(5, 150, 105, 0.1) 100%)',
-                border: '1px solid rgba(16, 185, 129, 0.3)',
-                padding: '14px',
-                borderRadius: '16px',
-                color: 'var(--accent-success)',
-                display: 'flex',
-                flexShrink: 0
-              }}>
-                <DollarSign size={26} />
-              </div>
-              <div style={{ overflow: 'hidden', minWidth: 0 }}>
-                <span className="stat-title" style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', fontWeight: 600, display: 'block', whiteSpace: 'nowrap', textOverflow: 'ellipsis', overflow: 'hidden' }}>
-                  {incomeThisMonth > 0 ? 'PEMASUKAN BULAN INI' : 'EST. PEMASUKAN'}
+            <Link
+              to="/keuangan"
+              className="card glass-panel owner-kpi-card"
+              style={{
+                textDecoration: 'none',
+                background: isLight ? '#ffffff' : 'rgba(15, 23, 42, 0.72)',
+                border: isLight ? '1px solid #e2e8f0' : '1px solid rgba(255, 255, 255, 0.08)'
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+                <span style={{ fontSize: '0.7rem', color: isLight ? '#64748b' : '#94a3b8', fontWeight: 700, letterSpacing: '0.06em', textTransform: 'uppercase' }}>
+                  {incomeThisMonth > 0 ? 'Pemasukan Bulan Ini' : 'Est. Pemasukan'}
                 </span>
-                <h2 className="stat-value" style={{ 
-                  margin: '2px 0 0 0', 
-                  fontSize: 'clamp(1rem, 1.7vw, 1.25rem)', 
-                  fontWeight: 800, 
-                  color: 'var(--accent-success)', 
-                  whiteSpace: 'nowrap',
-                  letterSpacing: '-0.03em'
+                <div style={{
+                  width: '30px',
+                  height: '30px',
+                  borderRadius: '9px',
+                  background: isLight ? '#ecfdf5' : 'rgba(16, 185, 129, 0.16)',
+                  color: '#10b981',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center'
                 }}>
+                  <DollarSign size={15} />
+                </div>
+              </div>
+              <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: '8px' }}>
+                <h2 style={{ margin: 0, fontSize: '1.38rem', fontWeight: 800, color: isLight ? '#059669' : '#34d399', fontVariantNumeric: 'tabular-nums', letterSpacing: '-0.025em', whiteSpace: 'nowrap' }}>
                   {formatRupiah(displayIncome)}
                 </h2>
+                <ArrowUpRight size={14} style={{ color: '#10b981', flexShrink: 0 }} />
               </div>
-            </div>
+            </Link>
 
-            {/* Card 3: Tagihan Pending */}
-            <div className="card glass-panel stat-card-compact">
-              <div className="stat-icon" style={{
-                background: 'linear-gradient(135deg, rgba(239, 68, 68, 0.2) 0%, rgba(220, 38, 38, 0.1) 100%)',
-                border: '1px solid rgba(239, 68, 68, 0.3)',
-                padding: '14px',
-                borderRadius: '16px',
-                color: 'var(--accent-danger)',
-                display: 'flex',
-                flexShrink: 0
-              }}>
-                <AlertTriangle size={26} />
+            {/* Card 3: Belum Bayar */}
+            <Link
+              to="/keuangan"
+              className="card glass-panel owner-kpi-card"
+              style={{
+                textDecoration: 'none',
+                background: isLight ? '#ffffff' : 'rgba(15, 23, 42, 0.72)',
+                border: isLight ? '1px solid #e2e8f0' : '1px solid rgba(255, 255, 255, 0.08)'
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+                <span style={{ fontSize: '0.7rem', color: isLight ? '#64748b' : '#94a3b8', fontWeight: 700, letterSpacing: '0.06em', textTransform: 'uppercase' }}>
+                  Belum Bayar
+                </span>
+                <div style={{
+                  width: '30px',
+                  height: '30px',
+                  borderRadius: '9px',
+                  background: isLight ? '#fef2f2' : 'rgba(239, 68, 68, 0.16)',
+                  color: '#ef4444',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center'
+                }}>
+                  <AlertTriangle size={15} />
+                </div>
               </div>
-              <div style={{ overflow: 'hidden', minWidth: 0 }}>
-                <span className="stat-title" style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', fontWeight: 600, display: 'block', whiteSpace: 'nowrap', textOverflow: 'ellipsis', overflow: 'hidden' }}>BELUM BAYAR</span>
-                <h2 className="stat-value" style={{ margin: '2px 0 0 0', fontSize: '1.6rem', fontWeight: 800, color: unpaidCount > 0 ? 'var(--accent-danger)' : 'var(--text-primary)' }}>
-                  {unpaidCount} <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)', fontWeight: 500 }}>tagihan</span>
+              <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: '8px' }}>
+                <h2 style={{ margin: 0, fontSize: '1.5rem', fontWeight: 800, color: unpaidCount > 0 ? '#ef4444' : (isLight ? '#0f172a' : '#f8fafc'), fontVariantNumeric: 'tabular-nums', letterSpacing: '-0.025em' }}>
+                  {unpaidCount} <span style={{ fontSize: '0.82rem', color: isLight ? '#64748b' : '#94a3b8', fontWeight: 600 }}>tagihan</span>
                 </h2>
+                <span style={{ fontSize: '0.7rem', fontWeight: 700, color: unpaidCount > 0 ? '#ef4444' : (isLight ? '#64748b' : '#94a3b8') }}>
+                  {unpaidCount > 0 ? 'Perlu cek' : 'Lunas'}
+                </span>
               </div>
-            </div>
+            </Link>
 
-            {/* Card 4: Komplain */}
-            <div className="card glass-panel stat-card-compact">
-              <div className="stat-icon" style={{
-                background: 'linear-gradient(135deg, rgba(245, 158, 11, 0.2) 0%, rgba(217, 119, 6, 0.1) 100%)',
-                border: '1px solid rgba(245, 158, 11, 0.3)',
-                padding: '14px',
-                borderRadius: '16px',
-                color: 'var(--accent-warning)',
-                display: 'flex',
-                flexShrink: 0
-              }}>
-                <FileText size={26} />
+            {/* Card 4: Komplain Aktif */}
+            <Link
+              to="/komplain"
+              className="card glass-panel owner-kpi-card"
+              style={{
+                textDecoration: 'none',
+                background: isLight ? '#ffffff' : 'rgba(15, 23, 42, 0.72)',
+                border: isLight ? '1px solid #e2e8f0' : '1px solid rgba(255, 255, 255, 0.08)'
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+                <span style={{ fontSize: '0.7rem', color: isLight ? '#64748b' : '#94a3b8', fontWeight: 700, letterSpacing: '0.06em', textTransform: 'uppercase' }}>
+                  Komplain Aktif
+                </span>
+                <div style={{
+                  width: '30px',
+                  height: '30px',
+                  borderRadius: '9px',
+                  background: isLight ? '#fffbeb' : 'rgba(245, 158, 11, 0.16)',
+                  color: '#d97706',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center'
+                }}>
+                  <FileText size={15} />
+                </div>
               </div>
-              <div style={{ overflow: 'hidden', minWidth: 0 }}>
-                <span className="stat-title" style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', fontWeight: 600, display: 'block', whiteSpace: 'nowrap', textOverflow: 'ellipsis', overflow: 'hidden' }}>KOMPLAIN AKTIF</span>
-                <h2 className="stat-value" style={{ margin: '2px 0 0 0', fontSize: '1.6rem', fontWeight: 800, color: activeComplaints > 0 ? 'var(--accent-warning)' : 'var(--text-primary)' }}>
-                  {activeComplaints} <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)', fontWeight: 500 }}>tiket</span>
+              <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: '8px' }}>
+                <h2 style={{ margin: 0, fontSize: '1.5rem', fontWeight: 800, color: activeComplaints > 0 ? '#f59e0b' : (isLight ? '#0f172a' : '#f8fafc'), fontVariantNumeric: 'tabular-nums', letterSpacing: '-0.025em' }}>
+                  {activeComplaints} <span style={{ fontSize: '0.82rem', color: isLight ? '#64748b' : '#94a3b8', fontWeight: 600 }}>tiket</span>
                 </h2>
+                <span style={{ fontSize: '0.7rem', fontWeight: 700, color: activeComplaints > 0 ? '#d97706' : (isLight ? '#64748b' : '#94a3b8') }}>
+                  {activeComplaints > 0 ? 'Buka tiket' : 'Aman'}
+                </span>
               </div>
-            </div>
-
+            </Link>
           </div>
 
-          {/* Keuangan & Rekapan Kantin & Kasir Kost */}
-          <div className="card glass-panel" style={{
-            padding: '1.25rem 1.5rem',
-            borderRadius: '20px',
-            marginBottom: '1.5rem',
-            background: isLight 
-              ? 'linear-gradient(135deg, rgba(255, 255, 255, 0.95) 0%, rgba(248, 250, 252, 0.95) 100%)' 
-              : 'linear-gradient(135deg, rgba(30, 41, 59, 0.5) 0%, rgba(15, 23, 42, 0.7) 100%)',
-            border: isLight ? '1px solid rgba(226, 232, 240, 0.8)' : '1px solid rgba(255, 255, 255, 0.08)',
-            boxShadow: isLight ? '0 10px 25px -5px rgba(0, 0, 0, 0.05)' : '0 10px 25px -5px rgba(0, 0, 0, 0.3)'
-          }}>
-            {/* Header: Title, store info, and quick actions */}
+          {/* ── Row 2: Compact Paired Utility Strip (Onboarding + Promo Status) ── */}
+          <div className={tenants.length === 0 ? 'owner-dashboard-utility-split' : ''}>
+            {tenants.length === 0 && (
+              <div style={{
+                background: isLight ? '#ecfdf5' : 'rgba(16, 185, 129, 0.1)',
+                border: `1px solid ${isLight ? '#a7f3d0' : 'rgba(16, 185, 129, 0.32)'}`,
+                borderRadius: '14px',
+                padding: '0.9rem 1.05rem',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: '10px',
+                flexWrap: 'wrap'
+              }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0, flex: '1 1 200px' }}>
+                  <div style={{
+                    width: '34px',
+                    height: '34px',
+                    borderRadius: '10px',
+                    background: isLight ? '#d1fae5' : 'rgba(16, 185, 129, 0.2)',
+                    color: '#059669',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    flexShrink: 0
+                  }}>
+                    <Sparkles size={17} />
+                  </div>
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                      <span style={{ fontSize: '0.86rem', fontWeight: 800, color: isLight ? '#065f46' : '#ecfdf5' }}>
+                        Kost Siap Huni
+                      </span>
+                      <span style={{
+                        fontSize: '0.67rem',
+                        fontWeight: 700,
+                        padding: '2px 7px',
+                        borderRadius: '999px',
+                        background: isLight ? '#d1fae5' : 'rgba(16, 185, 129, 0.25)',
+                        color: isLight ? '#047857' : '#6ee7b7'
+                      }}>
+                        {totalKamar} Kamar Kosong
+                      </span>
+                    </div>
+                    <p style={{ margin: '2px 0 0', fontSize: '0.74rem', color: isLight ? '#047857' : '#a7f3d0', lineHeight: 1.35 }}>
+                      Mulai daftar penghuni atau bagikan profil kost.
+                    </p>
+                  </div>
+                </div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
+                  <Link
+                    to="/penghuni"
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '4px',
+                      padding: '6px 11px',
+                      borderRadius: '9px',
+                      background: '#059669',
+                      color: '#ffffff',
+                      fontSize: '0.75rem',
+                      fontWeight: 700,
+                      textDecoration: 'none',
+                      whiteSpace: 'nowrap'
+                    }}
+                  >
+                    <Plus size={13} /> Penghuni
+                  </Link>
+                  <Link
+                    to={`/kost/${targetKostUid}`}
+                    target="_blank"
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '4px',
+                      padding: '6px 10px',
+                      borderRadius: '9px',
+                      border: `1px solid ${isLight ? '#a7f3d0' : 'rgba(16, 185, 129, 0.35)'}`,
+                      background: isLight ? '#ffffff' : 'rgba(15, 23, 42, 0.5)',
+                      color: isLight ? '#047857' : '#6ee7b7',
+                      fontSize: '0.75rem',
+                      fontWeight: 700,
+                      textDecoration: 'none',
+                      whiteSpace: 'nowrap'
+                    }}
+                  >
+                    <ExternalLink size={12} /> Publik
+                  </Link>
+                </div>
+              </div>
+            )}
+
+            {/* Compact Promo Status Card */}
             <div style={{
+              background: settings.discount?.enabled
+                ? (isLight ? '#eff6ff' : 'rgba(59, 130, 246, 0.1)')
+                : (isLight ? '#ffffff' : 'rgba(15, 23, 42, 0.72)'),
+              border: `1px solid ${settings.discount?.enabled ? (isLight ? '#bfdbfe' : 'rgba(59, 130, 246, 0.32)') : (isLight ? '#e2e8f0' : 'rgba(255, 255, 255, 0.08)')}`,
+              borderRadius: '14px',
+              padding: '0.9rem 1.05rem',
               display: 'flex',
-              flexWrap: 'wrap',
-              justifyContent: 'space-between',
               alignItems: 'center',
-              gap: '12px',
-              paddingBottom: '1rem',
-              borderBottom: isLight ? '1px solid rgba(226, 232, 240, 0.8)' : '1px solid rgba(255, 255, 255, 0.08)'
+              justifyContent: 'space-between',
+              gap: '10px',
+              flexWrap: 'wrap'
             }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0, flex: '1 1 200px' }}>
                 <div style={{
-                  width: '44px',
-                  height: '44px',
-                  borderRadius: '14px',
-                  background: 'linear-gradient(135deg, #f59e0b 0%, #d97706 100%)',
+                  width: '34px',
+                  height: '34px',
+                  borderRadius: '10px',
+                  background: settings.discount?.enabled ? 'rgba(16, 185, 129, 0.16)' : (isLight ? '#f1f5f9' : 'rgba(148, 163, 184, 0.15)'),
+                  color: settings.discount?.enabled ? '#10b981' : (isLight ? '#64748b' : '#94a3b8'),
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  color: '#ffffff',
-                  boxShadow: '0 8px 16px rgba(245, 158, 11, 0.25)'
+                  flexShrink: 0
                 }}>
-                  <Store size={22} />
+                  <Tag size={16} />
                 </div>
-                <div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                    <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 800, color: 'var(--text-primary)' }}>
-                      Keuangan Kantin & Kasir Kost
-                    </h3>
-                    <span style={{
-                      fontSize: '0.72rem',
-                      fontWeight: 700,
-                      padding: '2px 8px',
-                      borderRadius: '100px',
-                      background: 'rgba(16, 185, 129, 0.12)',
-                      color: '#10b981',
-                      border: '1px solid rgba(16, 185, 129, 0.25)'
-                    }}>
-                      {posStore?.storeName || 'Kantin Kost Aktif'}
+                <div style={{ minWidth: 0 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                    <span style={{ fontSize: '0.86rem', fontWeight: 800, color: isLight ? '#0f172a' : '#f8fafc' }}>
+                      {settings.discount?.enabled
+                        ? `Promo: Diskon ${settings.discount.type === 'percent' ? `${settings.discount.value}%` : formatRupiah(settings.discount.value)}`
+                        : 'Tarif Kamar Normal'}
                     </span>
                     <span style={{
-                      fontSize: '0.7rem',
-                      fontWeight: 600,
-                      padding: '2px 8px',
-                      borderRadius: '100px',
-                      background: isLight ? 'rgba(37, 99, 235, 0.08)' : 'rgba(37, 99, 235, 0.2)',
-                      color: isLight ? '#2563eb' : '#93c5fd'
-                    }}>
-                      TriPay Centralized KostKu
-                    </span>
-                    <span style={{
-                      fontSize: '0.7rem',
+                      fontSize: '0.67rem',
                       fontWeight: 700,
-                      padding: '2px 8px',
-                      borderRadius: '100px',
-                      background: 'rgba(139, 92, 246, 0.15)',
-                      color: '#a855f7',
-                      border: '1px solid rgba(139, 92, 246, 0.3)'
+                      padding: '2px 7px',
+                      borderRadius: '999px',
+                      background: settings.discount?.enabled ? 'rgba(16, 185, 129, 0.16)' : (isLight ? '#f1f5f9' : 'rgba(148, 163, 184, 0.16)'),
+                      color: settings.discount?.enabled ? '#059669' : (isLight ? '#64748b' : '#94a3b8')
                     }}>
-                      1 UID Terpadu: {posStore?.uid || unifiedWalletData?.uid || '-'}
+                      {settings.discount?.enabled ? 'AKTIF' : 'NONAKTIF'}
                     </span>
                   </div>
-                  <p style={{ margin: '3px 0 0 0', fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
-                    Rekap transaksi kasir POS & mitra UMKM • 1 UID & 1 Dompet Terpadu • Biaya admin flat Rp 100 (&lt; 1K)
+                  <p style={{ margin: '2px 0 0', fontSize: '0.74rem', color: isLight ? '#64748b' : '#94a3b8', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                    {settings.discount?.enabled
+                      ? (settings.discount.durationMonths === 'all' ? 'Berlaku sepanjang masa sewa' : `${settings.discount.durationMonths} bulan pertama`)
+                      : 'Aktifkan promo kapan saja untuk menarik penyewa.'}
                   </p>
                 </div>
               </div>
-
-              {/* Quick Action Links */}
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                <Link
-                  to="/kasir"
-                  className="btn"
-                  style={{
-                    padding: '8px 14px',
-                    fontSize: '0.82rem',
-                    fontWeight: 700,
-                    borderRadius: '12px',
-                    background: 'linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%)',
-                    color: '#ffffff',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '6px',
-                    textDecoration: 'none',
-                    boxShadow: '0 4px 12px rgba(37, 99, 235, 0.25)'
-                  }}
-                >
-                  <Receipt size={14} /> Buka POS Kasir <ArrowUpRight size={13} />
-                </Link>
-                <Link
-                  to="/pesan"
-                  className="btn"
-                  style={{
-                    padding: '8px 14px',
-                    fontSize: '0.82rem',
-                    fontWeight: 700,
-                    borderRadius: '12px',
-                    background: isLight ? '#f1f5f9' : 'rgba(255, 255, 255, 0.08)',
-                    color: 'var(--text-primary)',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '6px',
-                    textDecoration: 'none',
-                    border: isLight ? '1px solid #e2e8f0' : '1px solid rgba(255, 255, 255, 0.1)'
-                  }}
-                >
-                  <QrCode size={14} /> Menu QR <ExternalLink size={13} />
-                </Link>
-                <Link
-                  to="/mitra"
-                  className="btn"
-                  style={{
-                    padding: '8px 14px',
-                    fontSize: '0.82rem',
-                    fontWeight: 700,
-                    borderRadius: '12px',
-                    background: isLight ? '#f1f5f9' : 'rgba(255, 255, 255, 0.08)',
-                    color: 'var(--text-primary)',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '6px',
-                    textDecoration: 'none',
-                    border: isLight ? '1px solid #e2e8f0' : '1px solid rgba(255, 255, 255, 0.1)'
-                  }}
-                >
-                  <ShoppingBag size={14} /> Portal Mitra
-                </Link>
-              </div>
-            </div>
-
-            {/* 4 POS Stat Cards */}
-            <div style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
-              gap: '12px',
-              marginTop: '1.25rem'
-            }}>
-              {/* Stat 1: Total Omset Kasir */}
-              <div style={{
-                padding: '14px 16px',
-                borderRadius: '16px',
-                background: isLight ? 'rgba(241, 245, 249, 0.6)' : 'rgba(15, 23, 42, 0.4)',
-                border: isLight ? '1px solid rgba(226, 232, 240, 0.8)' : '1px solid rgba(255, 255, 255, 0.05)'
-              }}>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '6px' }}>
-                  <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-secondary)', textTransform: 'uppercase' }}>
-                    Total Omset Kasir
-                  </span>
-                  <div style={{
-                    width: '28px',
-                    height: '28px',
-                    borderRadius: '8px',
-                    background: 'rgba(16, 185, 129, 0.15)',
-                    color: '#10b981',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center'
-                  }}>
-                    <DollarSign size={16} />
-                  </div>
-                </div>
-                <div style={{ fontSize: '1.35rem', fontWeight: 800, color: 'var(--accent-success)' }}>
-                  {formatRupiah(posGrossOmset)}
-                </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginTop: '4px', fontSize: '0.74rem', color: 'var(--text-muted)' }}>
-                  <span>{paidPosOrders.length} transaksi</span>
-                  <span>•</span>
-                  <span style={{ color: isLight ? '#1e293b' : '#cbd5e1', fontWeight: 600 }}>Netto: {formatRupiah(posNettoOmset)}</span>
-                </div>
-              </div>
-
-              {/* Stat 2: QRIS Realtime TriPay (Unified Wallet Kasir & Mitra) */}
-              <div style={{
-                padding: '14px 16px',
-                borderRadius: '16px',
-                background: isLight ? 'rgba(241, 245, 249, 0.6)' : 'rgba(15, 23, 42, 0.4)',
-                border: isLight ? '1px solid rgba(226, 232, 240, 0.8)' : '1px solid rgba(255, 255, 255, 0.05)'
-              }}>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '6px' }}>
-                  <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-secondary)', textTransform: 'uppercase' }}>
-                    Saldo Dompet Terpadu
-                  </span>
-                  <div style={{
-                    width: '28px',
-                    height: '28px',
-                    borderRadius: '8px',
-                    background: 'rgba(139, 92, 246, 0.15)',
-                    color: '#8b5cf6',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center'
-                  }}>
-                    <Wallet size={16} />
-                  </div>
-                </div>
-                <div style={{ fontSize: '1.35rem', fontWeight: 800, color: isLight ? '#7c3aed' : '#a78bfa' }}>
-                  {formatRupiah(unifiedWalletData?.balance ?? posQrisAmount)}
-                </div>
-                <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)', marginTop: '4px' }}>
-                  1 Dompet Terpadu (Kasir &amp; Mitra)
-                </div>
-              </div>
-
-              {/* Stat 3: Kasir Tunai COD */}
-              <div style={{
-                padding: '14px 16px',
-                borderRadius: '16px',
-                background: isLight ? 'rgba(241, 245, 249, 0.6)' : 'rgba(15, 23, 42, 0.4)',
-                border: isLight ? '1px solid rgba(226, 232, 240, 0.8)' : '1px solid rgba(255, 255, 255, 0.05)'
-              }}>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '6px' }}>
-                  <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-secondary)', textTransform: 'uppercase' }}>
-                    Tunai di Kasir
-                  </span>
-                  <div style={{
-                    width: '28px',
-                    height: '28px',
-                    borderRadius: '8px',
-                    background: 'rgba(245, 158, 11, 0.15)',
-                    color: '#f59e0b',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center'
-                  }}>
-                    <Coins size={16} />
-                  </div>
-                </div>
-                <div style={{ fontSize: '1.35rem', fontWeight: 800, color: isLight ? '#d97706' : '#fbbf24' }}>
-                  {formatRupiah(posCashAmount)}
-                </div>
-                <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)', marginTop: '4px' }}>
-                  Uang tunai fisik di kasir
-                </div>
-              </div>
-
-              {/* Stat 4: Pesanan Selesai */}
-              <div style={{
-                padding: '14px 16px',
-                borderRadius: '16px',
-                background: isLight ? 'rgba(241, 245, 249, 0.6)' : 'rgba(15, 23, 42, 0.4)',
-                border: isLight ? '1px solid rgba(226, 232, 240, 0.8)' : '1px solid rgba(255, 255, 255, 0.05)'
-              }}>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '6px' }}>
-                  <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-secondary)', textTransform: 'uppercase' }}>
-                    Pesanan Selesai
-                  </span>
-                  <div style={{
-                    width: '28px',
-                    height: '28px',
-                    borderRadius: '8px',
-                    background: 'rgba(16, 185, 129, 0.15)',
-                    color: '#10b981',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center'
-                  }}>
-                    <CheckCircle size={16} />
-                  </div>
-                </div>
-                <div style={{ fontSize: '1.35rem', fontWeight: 800, color: isLight ? '#059669' : '#34d399' }}>
-                  {posCompletedOrders} <span style={{ fontSize: '0.8rem', fontWeight: 600 }}>Transaksi</span>
-                </div>
-                <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)', marginTop: '4px' }}>
-                  Pesanan sukses tersajikan
-                </div>
-              </div>
-            </div>
-
-            {/* Bottom info footer */}
-            <div style={{
-              display: 'flex',
-              flexWrap: 'wrap',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              gap: '10px',
-              marginTop: '1rem',
-              paddingTop: '0.85rem',
-              borderTop: isLight ? '1px dashed #e2e8f0' : '1px dashed rgba(255, 255, 255, 0.08)',
-              fontSize: '0.78rem',
-              color: 'var(--text-secondary)'
-            }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', color: '#10b981', fontWeight: 600 }}>
-                  <CheckCircle2 size={13} /> {posCompletedOrders} Pesanan Selesai Disajikan
-                </span>
-                <span>•</span>
-                <span>Biaya platform kasir: <strong style={{ color: 'var(--text-primary)' }}>Rp 100/trx</strong> (bebas biaya bulanan)</span>
-              </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                <span style={{ color: 'var(--text-muted)' }}>Status Gateway:</span>
-                <span style={{ fontWeight: 700, color: '#10b981' }}>TriPay KostKu Terhubung</span>
-              </div>
+              <button
+                type="button"
+                onClick={() => handleTabChange('pengaturan')}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '5px',
+                  padding: '6px 12px',
+                  background: settings.discount?.enabled ? '#10b981' : (isLight ? '#eff6ff' : 'rgba(59, 130, 246, 0.16)'),
+                  border: `1px solid ${settings.discount?.enabled ? '#10b981' : (isLight ? '#bfdbfe' : 'rgba(59, 130, 246, 0.35)')}`,
+                  borderRadius: '9px',
+                  color: settings.discount?.enabled ? '#ffffff' : (isLight ? '#1d4ed8' : '#93c5fd'),
+                  fontWeight: 700,
+                  fontSize: '0.76rem',
+                  cursor: 'pointer',
+                  whiteSpace: 'nowrap',
+                  flexShrink: 0
+                }}
+              >
+                {settings.discount?.enabled ? 'Kelola Diskon' : 'Atur Promo'} <ArrowUpRight size={13} />
+              </button>
             </div>
           </div>
 
-          {/* Main Content Grid: Rooms Status (2fr) + Activity Feed (1fr) */}
-          <div className="grid-responsive-2col">
-            
-            {/* Left Column: Room Grid */}
-            <div className="card glass-panel" style={{ display: 'flex', flexDirection: 'column' }}>
+          {/* ── Row 3: Asymmetric Operations Cockpit (Left: Rooms 1.55fr | Right: POS & Activity Rail 1fr) ── */}
+          <div className="owner-dashboard-split-grid">
+
+            {/* Left Column: Status & Ketersediaan Kamar (Immediately Visible Above the Fold) */}
+            <div
+              className="card glass-panel"
+              style={{
+                display: 'flex',
+                flexDirection: 'column',
+                padding: '1.15rem 1.25rem',
+                borderRadius: '18px',
+                background: isLight ? '#ffffff' : 'rgba(15, 23, 42, 0.72)',
+                border: isLight ? '1px solid #e2e8f0' : '1px solid rgba(255, 255, 255, 0.08)'
+              }}
+            >
               <div style={{
                 display: 'flex',
                 flexWrap: 'wrap',
                 justifyContent: 'space-between',
                 alignItems: 'center',
                 gap: '10px',
-                marginBottom: '1.25rem'
+                marginBottom: '1rem',
+                paddingBottom: '0.85rem',
+                borderBottom: isLight ? '1px solid #f1f5f9' : '1px solid rgba(255, 255, 255, 0.06)'
               }}>
                 <div>
-                  <h3 style={{ margin: 0, fontSize: '1.15rem' }}>Status & Ketersediaan Kamar</h3>
-                  <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
-                    Total {totalKamar} kamar terdaftar
+                  <h3 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 800, color: isLight ? '#0f172a' : '#f8fafc', letterSpacing: '-0.015em' }}>
+                    Status &amp; Ketersediaan Kamar
+                  </h3>
+                  <span style={{ fontSize: '0.76rem', color: isLight ? '#64748b' : '#94a3b8' }}>
+                    {totalKamar} kamar terdaftar &bull; {emptyRoomsCount} siap huni
                   </span>
                 </div>
 
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                  {/* Filter Buttons */}
                   <div style={{
-                    display: 'flex',
-                    background: 'rgba(255,255,255,0.05)',
-                    borderRadius: '10px',
-                    padding: '3px',
-                    gap: '4px'
+                    display: 'inline-flex',
+                    background: isLight ? '#f1f5f9' : 'rgba(255, 255, 255, 0.05)',
+                    border: `1px solid ${isLight ? '#e2e8f0' : 'rgba(255, 255, 255, 0.08)'}`,
+                    borderRadius: '9px',
+                    padding: '2px',
+                    gap: '2px'
                   }}>
                     {['all', 'empty', 'occupied'].map((mode) => (
                       <button
                         key={mode}
+                        type="button"
                         onClick={() => setRoomFilter(mode)}
                         style={{
-                          background: roomFilter === mode ? 'var(--accent-primary)' : 'transparent',
-                          color: roomFilter === mode ? 'white' : 'var(--text-secondary)',
+                          background: roomFilter === mode ? '#2563eb' : 'transparent',
+                          color: roomFilter === mode ? '#ffffff' : (isLight ? '#475569' : '#94a3b8'),
                           border: 'none',
-                          borderRadius: '8px',
-                          padding: '4px 10px',
-                          fontSize: '0.78rem',
-                          fontWeight: 600,
+                          borderRadius: '7px',
+                          padding: '5px 10px',
+                          fontSize: '0.74rem',
+                          fontWeight: 700,
                           cursor: 'pointer',
-                          transition: 'all 0.2s'
+                          transition: 'all 0.15s'
                         }}
                       >
                         {mode === 'all' ? 'Semua' : mode === 'empty' ? 'Kosong' : 'Terisi'}
@@ -1726,11 +1480,11 @@ const OwnerDashboard = ({ user, onSwitchToStaffView }) => {
                     ))}
                   </div>
 
-                  {/* Shortcut to Pengaturan Kost */}
                   <button
+                    type="button"
                     onClick={() => handleTabChange('pengaturan')}
                     className="btn btn-secondary btn-sm"
-                    style={{ gap: '6px', fontSize: '0.78rem' }}
+                    style={{ gap: '5px', fontSize: '0.75rem', padding: '6px 10px', borderRadius: '9px' }}
                   >
                     <SettingsIcon size={13} /> Atur Kamar
                   </button>
@@ -1740,20 +1494,20 @@ const OwnerDashboard = ({ user, onSwitchToStaffView }) => {
               {/* Rooms Grid */}
               <div style={{
                 display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fill, minmax(130px, 1fr))',
-                gap: '0.85rem',
+                gridTemplateColumns: 'repeat(auto-fill, minmax(136px, 1fr))',
+                gap: '0.75rem',
                 flex: 1
               }}>
                 {rooms.length === 0 ? (
                   <div style={{
                     gridColumn: '1 / -1',
-                    padding: '2.5rem',
+                    padding: '2.5rem 1rem',
                     textAlign: 'center',
                     color: 'var(--text-secondary)'
                   }}>
-                    <Bed size={36} style={{ margin: '0 auto 10px', color: 'var(--text-muted)' }} />
-                    <p style={{ margin: '0 0 10px 0' }}>Belum ada kamar yang didaftarkan.</p>
-                    <button onClick={() => handleTabChange('pengaturan')} className="btn btn-primary btn-sm">
+                    <Bed size={34} style={{ margin: '0 auto 10px', color: 'var(--text-muted)' }} />
+                    <p style={{ margin: '0 0 10px 0', fontSize: '0.88rem' }}>Belum ada kamar yang didaftarkan.</p>
+                    <button type="button" onClick={() => handleTabChange('pengaturan')} className="btn btn-primary btn-sm">
                       + Atur Kamar Sekarang di Sini
                     </button>
                   </div>
@@ -1773,21 +1527,21 @@ const OwnerDashboard = ({ user, onSwitchToStaffView }) => {
                     const isEmpty = occupants.length === 0;
                     const isFull = occupants.length >= capacity;
 
-                    let borderC = 'rgba(16, 185, 129, 0.35)';
-                    let bgC = 'rgba(16, 185, 129, 0.08)';
+                    let borderC = isLight ? '#a7f3d0' : 'rgba(16, 185, 129, 0.35)';
+                    let bgC = isLight ? '#f0fdf4' : 'rgba(6, 78, 59, 0.25)';
                     let statusLabel = 'Kosong';
-                    let statusColor = 'var(--accent-success)';
+                    let statusColor = isLight ? '#059669' : '#34d399';
 
                     if (isFull) {
-                      borderC = 'rgba(239, 68, 68, 0.35)';
-                      bgC = 'rgba(239, 68, 68, 0.08)';
+                      borderC = isLight ? '#fecaca' : 'rgba(239, 68, 68, 0.35)';
+                      bgC = isLight ? '#fef2f2' : 'rgba(127, 29, 29, 0.25)';
                       statusLabel = 'Penuh';
-                      statusColor = 'var(--accent-danger)';
+                      statusColor = isLight ? '#dc2626' : '#f87171';
                     } else if (!isEmpty) {
-                      borderC = 'rgba(245, 158, 11, 0.35)';
-                      bgC = 'rgba(245, 158, 11, 0.08)';
+                      borderC = isLight ? '#fde68a' : 'rgba(245, 158, 11, 0.35)';
+                      bgC = isLight ? '#fffbeb' : 'rgba(120, 53, 15, 0.25)';
                       statusLabel = `Sisa ${capacity - occupants.length}`;
-                      statusColor = 'var(--accent-warning)';
+                      statusColor = isLight ? '#d97706' : '#fbbf24';
                     }
 
                     return (
@@ -1804,21 +1558,21 @@ const OwnerDashboard = ({ user, onSwitchToStaffView }) => {
                         style={{
                           border: `1px solid ${borderC}`,
                           background: bgC,
-                          borderRadius: '14px',
-                          padding: '1rem',
-                          textAlign: 'center',
+                          borderRadius: '13px',
+                          padding: '0.85rem 0.9rem',
+                          textAlign: 'left',
                           display: 'flex',
                           flexDirection: 'column',
                           justifyContent: 'space-between',
-                          minHeight: '125px',
-                          transition: 'all 0.2s cubic-bezier(0.2, 0, 0, 1)',
+                          minHeight: '112px',
+                          transition: 'transform 0.16s ease, box-shadow 0.16s ease',
                           position: 'relative',
                           overflow: 'hidden',
                           cursor: 'pointer'
                         }}
                         onMouseEnter={e => {
                           e.currentTarget.style.transform = 'translateY(-2px)';
-                          e.currentTarget.style.boxShadow = '0 8px 24px rgba(0,0,0,0.25)';
+                          e.currentTarget.style.boxShadow = isLight ? '0 6px 16px rgba(15, 23, 42, 0.08)' : '0 8px 20px rgba(0, 0, 0, 0.25)';
                         }}
                         onMouseLeave={e => {
                           e.currentTarget.style.transform = 'none';
@@ -1828,22 +1582,30 @@ const OwnerDashboard = ({ user, onSwitchToStaffView }) => {
                       >
                         <div>
                           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
-                            <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>KAMAR</span>
-                            <span style={{ fontSize: '0.7rem', fontWeight: 700, color: statusColor }}>
+                            <span style={{ fontSize: '0.66rem', fontWeight: 700, color: isLight ? '#64748b' : '#94a3b8', letterSpacing: '0.04em' }}>KAMAR</span>
+                            <span style={{
+                              fontSize: '0.67rem',
+                              fontWeight: 800,
+                              color: statusColor,
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: '4px'
+                            }}>
+                              <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: statusColor }} />
                               {statusLabel}
                             </span>
                           </div>
-                          <h3 style={{ margin: 0, fontSize: '1.4rem', fontWeight: 800, color: isLight ? '#0f172a' : '#f8fafc' }}>
+                          <h3 style={{ margin: 0, fontSize: '1.32rem', fontWeight: 800, color: isLight ? '#0f172a' : '#f8fafc', fontVariantNumeric: 'tabular-nums' }}>
                             {room.number}
                           </h3>
                         </div>
 
-                        <div style={{ marginTop: '8px', borderTop: isLight ? '1px solid #e2e8f0' : '1px solid rgba(255,255,255,0.06)', paddingTop: '6px' }}>
-                          <span style={{ fontSize: '0.75rem', color: isLight ? '#475569' : 'var(--text-secondary)', display: 'block', fontWeight: 600 }}>
+                        <div style={{ marginTop: '8px', borderTop: isLight ? '1px solid rgba(15, 23, 42, 0.07)' : '1px solid rgba(255, 255, 255, 0.07)', paddingTop: '6px' }}>
+                          <span style={{ fontSize: '0.73rem', color: isLight ? '#334155' : '#cbd5e1', display: 'block', fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>
                             {formatRupiah(room.price)}
                           </span>
                           {occupants.length > 0 ? (
-                            <span style={{ fontSize: '0.7rem', color: isLight ? '#1d4ed8' : '#93c5fd', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', display: 'block', fontWeight: 600 }}>
+                            <span style={{ fontSize: '0.69rem', color: isLight ? '#1d4ed8' : '#93c5fd', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', display: 'block', fontWeight: 600 }}>
                               {occupants.map(o => o.name).join(', ')}
                             </span>
                           ) : (
@@ -1859,76 +1621,276 @@ const OwnerDashboard = ({ user, onSwitchToStaffView }) => {
               </div>
             </div>
 
-            {/* Right Column: Activity Timeline */}
-            <div className="card glass-panel" style={{ display: 'flex', flexDirection: 'column', maxHeight: '520px' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem' }}>
-                <h3 style={{ margin: 0, fontSize: '1.15rem' }}>Aktivitas Realtime</h3>
-                <span className="badge badge-primary">
-                  <Clock size={12} /> Log
-                </span>
+            {/* Right Column: Compact POS Telemetry + Realtime Activity Feed */}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+
+              {/* Keuangan Kantin & Kasir Kost (Compact 2x2 Bento Card) */}
+              <div
+                className="card glass-panel"
+                style={{
+                  padding: '1.05rem 1.15rem',
+                  borderRadius: '18px',
+                  background: isLight ? '#ffffff' : 'rgba(15, 23, 42, 0.72)',
+                  border: isLight ? '1px solid #e2e8f0' : '1px solid rgba(255, 255, 255, 0.08)'
+                }}
+              >
+                <div style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'flex-start',
+                  gap: '10px',
+                  paddingBottom: '0.75rem',
+                  borderBottom: isLight ? '1px solid #f1f5f9' : '1px solid rgba(255, 255, 255, 0.06)'
+                }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '9px', minWidth: 0 }}>
+                    <div style={{
+                      width: '34px',
+                      height: '34px',
+                      borderRadius: '10px',
+                      background: 'linear-gradient(135deg, #f59e0b 0%, #d97706 100%)',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      color: '#ffffff',
+                      flexShrink: 0
+                    }}>
+                      <Store size={17} />
+                    </div>
+                    <div style={{ minWidth: 0 }}>
+                      <h3 style={{ margin: 0, fontSize: '0.96rem', fontWeight: 800, color: isLight ? '#0f172a' : '#f8fafc', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                        {posStore?.storeName || 'Kantin & Kasir POS'}
+                      </h3>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '5px', marginTop: '2px', flexWrap: 'wrap' }}>
+                        <span style={{ fontSize: '0.67rem', fontWeight: 700, color: '#059669' }}>
+                          TriPay Aktif
+                        </span>
+                        <span style={{ fontSize: '0.66rem', color: isLight ? '#64748b' : '#94a3b8', fontFamily: 'var(--font-mono)' }}>
+                          &bull; {posStore?.uid || unifiedWalletData?.uid || '1 UID'}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <Link
+                    to="/kasir"
+                    style={{
+                      padding: '6px 11px',
+                      fontSize: '0.74rem',
+                      fontWeight: 700,
+                      borderRadius: '9px',
+                      background: '#2563eb',
+                      color: '#ffffff',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '4px',
+                      textDecoration: 'none',
+                      whiteSpace: 'nowrap',
+                      flexShrink: 0
+                    }}
+                  >
+                    <Receipt size={12} /> Buka POS
+                  </Link>
+                </div>
+
+                {/* 2x2 POS Metrics Mini-Grid */}
+                <div style={{
+                  display: 'grid',
+                  gridTemplateColumns: '1fr 1fr',
+                  gap: '8px',
+                  marginTop: '0.85rem'
+                }}>
+                  <div style={{
+                    padding: '10px 11px',
+                    borderRadius: '11px',
+                    background: isLight ? '#f8fafc' : 'rgba(255, 255, 255, 0.03)',
+                    border: `1px solid ${isLight ? '#e2e8f0' : 'rgba(255, 255, 255, 0.06)'}`
+                  }}>
+                    <div style={{ fontSize: '0.67rem', fontWeight: 700, color: isLight ? '#64748b' : '#94a3b8', textTransform: 'uppercase' }}>Omset Kasir</div>
+                    <div style={{ fontSize: '1.08rem', fontWeight: 800, color: isLight ? '#059669' : '#34d399', marginTop: '2px', fontVariantNumeric: 'tabular-nums' }}>
+                      {formatRupiah(posGrossOmset)}
+                    </div>
+                    <div style={{ fontSize: '0.66rem', color: isLight ? '#64748b' : '#94a3b8', marginTop: '1px' }}>
+                      {paidPosOrders.length} trx &bull; Netto {formatRupiah(posNettoOmset)}
+                    </div>
+                  </div>
+
+                  <div style={{
+                    padding: '10px 11px',
+                    borderRadius: '11px',
+                    background: isLight ? '#f8fafc' : 'rgba(255, 255, 255, 0.03)',
+                    border: `1px solid ${isLight ? '#e2e8f0' : 'rgba(255, 255, 255, 0.06)'}`
+                  }}>
+                    <div style={{ fontSize: '0.67rem', fontWeight: 700, color: isLight ? '#64748b' : '#94a3b8', textTransform: 'uppercase' }}>Dompet Terpadu</div>
+                    <div style={{ fontSize: '1.08rem', fontWeight: 800, color: isLight ? '#7c3aed' : '#a78bfa', marginTop: '2px', fontVariantNumeric: 'tabular-nums' }}>
+                      {formatRupiah(unifiedWalletData?.balance ?? posQrisAmount)}
+                    </div>
+                    <div style={{ fontSize: '0.66rem', color: isLight ? '#64748b' : '#94a3b8', marginTop: '1px' }}>
+                      Saldo Kasir &amp; Mitra
+                    </div>
+                  </div>
+
+                  <div style={{
+                    padding: '10px 11px',
+                    borderRadius: '11px',
+                    background: isLight ? '#f8fafc' : 'rgba(255, 255, 255, 0.03)',
+                    border: `1px solid ${isLight ? '#e2e8f0' : 'rgba(255, 255, 255, 0.06)'}`
+                  }}>
+                    <div style={{ fontSize: '0.67rem', fontWeight: 700, color: isLight ? '#64748b' : '#94a3b8', textTransform: 'uppercase' }}>Tunai Kasir</div>
+                    <div style={{ fontSize: '1.08rem', fontWeight: 800, color: isLight ? '#d97706' : '#fbbf24', marginTop: '2px', fontVariantNumeric: 'tabular-nums' }}>
+                      {formatRupiah(posCashAmount)}
+                    </div>
+                  </div>
+
+                  <div style={{
+                    padding: '10px 11px',
+                    borderRadius: '11px',
+                    background: isLight ? '#f8fafc' : 'rgba(255, 255, 255, 0.03)',
+                    border: `1px solid ${isLight ? '#e2e8f0' : 'rgba(255, 255, 255, 0.06)'}`
+                  }}>
+                    <div style={{ fontSize: '0.67rem', fontWeight: 700, color: isLight ? '#64748b' : '#94a3b8', textTransform: 'uppercase' }}>Pesanan Selesai</div>
+                    <div style={{ fontSize: '1.08rem', fontWeight: 800, color: isLight ? '#0f172a' : '#f8fafc', marginTop: '2px', fontVariantNumeric: 'tabular-nums' }}>
+                      {posCompletedOrders} <span style={{ fontSize: '0.74rem', fontWeight: 600 }}>trx</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  flexWrap: 'wrap',
+                  gap: '8px',
+                  marginTop: '0.75rem',
+                  paddingTop: '0.65rem',
+                  borderTop: isLight ? '1px dashed #e2e8f0' : '1px dashed rgba(255, 255, 255, 0.08)'
+                }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                    <Link
+                      to="/pesan"
+                      style={{
+                        padding: '4px 9px',
+                        fontSize: '0.71rem',
+                        fontWeight: 700,
+                        borderRadius: '7px',
+                        background: isLight ? '#f1f5f9' : 'rgba(255, 255, 255, 0.08)',
+                        color: isLight ? '#334155' : '#e2e8f0',
+                        textDecoration: 'none',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '4px'
+                      }}
+                    >
+                      <QrCode size={11} /> Menu QR
+                    </Link>
+                    <Link
+                      to="/mitra"
+                      style={{
+                        padding: '4px 9px',
+                        fontSize: '0.71rem',
+                        fontWeight: 700,
+                        borderRadius: '7px',
+                        background: isLight ? '#f1f5f9' : 'rgba(255, 255, 255, 0.08)',
+                        color: isLight ? '#334155' : '#e2e8f0',
+                        textDecoration: 'none',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '4px'
+                      }}
+                    >
+                      <ShoppingBag size={11} /> Mitra
+                    </Link>
+                  </div>
+                  <span style={{ fontSize: '0.71rem', color: isLight ? '#64748b' : '#94a3b8' }}>
+                    Admin flat <strong style={{ color: isLight ? '#0f172a' : '#f8fafc' }}>Rp 100/trx</strong>
+                  </span>
+                </div>
               </div>
 
-              <div style={{
-                display: 'flex',
-                flexDirection: 'column',
-                gap: '1rem',
-                overflowY: 'auto',
-                paddingRight: '6px',
-                flex: 1
-              }}>
-                {(() => {
-                  const relevantActivities = activities.filter(act => {
-                    const txt = (act.text || '').toLowerCase();
-                    return !txt.includes('masuk via') && !txt.includes('login') && !txt.includes('oauth') && !txt.includes('google');
-                  });
+              {/* Aktivitas Realtime */}
+              <div
+                className="card glass-panel"
+                style={{
+                  display: 'flex',
+                  flexDirection: 'column',
+                  padding: '1.05rem 1.15rem',
+                  borderRadius: '18px',
+                  maxHeight: '340px',
+                  background: isLight ? '#ffffff' : 'rgba(15, 23, 42, 0.72)',
+                  border: isLight ? '1px solid #e2e8f0' : '1px solid rgba(255, 255, 255, 0.08)'
+                }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.85rem' }}>
+                  <h3 style={{ margin: 0, fontSize: '0.96rem', fontWeight: 800, color: isLight ? '#0f172a' : '#f8fafc' }}>
+                    Aktivitas Realtime
+                  </h3>
+                  <span className="badge badge-primary" style={{ fontSize: '0.68rem', padding: '3px 8px' }}>
+                    <Clock size={11} /> Log
+                  </span>
+                </div>
 
-                  if (relevantActivities.length === 0) {
-                    return (
-                      <div style={{
-                        textAlign: 'center',
-                        color: 'var(--text-secondary)',
-                        padding: '2rem 1rem',
-                        fontSize: '0.85rem'
-                      }}>
-                        Belum ada aktivitas operasional tercatat.
-                      </div>
-                    );
-                  }
+                <div style={{
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '0.8rem',
+                  overflowY: 'auto',
+                  paddingRight: '4px',
+                  flex: 1
+                }}>
+                  {(() => {
+                    const relevantActivities = activities.filter(act => {
+                      const txt = (act.text || '').toLowerCase();
+                      return !txt.includes('masuk via') && !txt.includes('login') && !txt.includes('oauth') && !txt.includes('google');
+                    });
 
-                  return relevantActivities.slice(0, 15).map((act) => {
-                    const dateObj = new Date(act.time);
-                    const timeString = `${dateObj.getHours().toString().padStart(2, '0')}:${dateObj.getMinutes().toString().padStart(2, '0')}`;
-                    const dateString = dateObj.toLocaleDateString('id-ID', { day: 'numeric', month: 'short' });
-
-                    let dotColor = 'var(--accent-primary)';
-                    if (act.type === 'keuangan') dotColor = 'var(--accent-success)';
-                    if (act.type === 'komplain') dotColor = 'var(--accent-warning)';
-                    if (act.type === 'pengguna') dotColor = '#38bdf8';
-
-                    return (
-                      <div key={act.id} style={{ display: 'flex', alignItems: 'flex-start', gap: '10px' }}>
+                    if (relevantActivities.length === 0) {
+                      return (
                         <div style={{
-                          width: '10px',
-                          height: '10px',
-                          borderRadius: '50%',
-                          background: dotColor,
-                          boxShadow: `0 0 8px ${dotColor}`,
-                          marginTop: '6px',
-                          flexShrink: 0
-                        }} />
-                        <div style={{ flex: 1, minWidth: 0 }}>
-                          <p style={{ margin: 0, fontSize: '0.86rem', color: 'var(--text-primary)', wordBreak: 'break-word' }}>
-                            {act.text}
-                          </p>
-                          <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
-                            {dateString} • {timeString}
-                          </span>
+                          textAlign: 'center',
+                          color: 'var(--text-secondary)',
+                          padding: '1.5rem 1rem',
+                          fontSize: '0.82rem'
+                        }}>
+                          Belum ada aktivitas operasional tercatat.
                         </div>
-                      </div>
-                    );
-                  });
-                })()}
+                      );
+                    }
+
+                    return relevantActivities.slice(0, 15).map((act) => {
+                      const dateObj = new Date(act.time);
+                      const timeString = `${dateObj.getHours().toString().padStart(2, '0')}:${dateObj.getMinutes().toString().padStart(2, '0')}`;
+                      const dateString = dateObj.toLocaleDateString('id-ID', { day: 'numeric', month: 'short' });
+
+                      let dotColor = 'var(--accent-primary)';
+                      if (act.type === 'keuangan') dotColor = 'var(--accent-success)';
+                      if (act.type === 'komplain') dotColor = 'var(--accent-warning)';
+                      if (act.type === 'pengguna') dotColor = '#38bdf8';
+
+                      return (
+                        <div key={act.id} style={{ display: 'flex', alignItems: 'flex-start', gap: '9px' }}>
+                          <div style={{
+                            width: '8px',
+                            height: '8px',
+                            borderRadius: '50%',
+                            background: dotColor,
+                            boxShadow: `0 0 6px ${dotColor}`,
+                            marginTop: '6px',
+                            flexShrink: 0
+                          }} />
+                          <div style={{ flex: 1, minWidth: 0 }}>
+                            <p style={{ margin: 0, fontSize: '0.81rem', color: isLight ? '#1e293b' : '#f1f5f9', lineHeight: 1.4, wordBreak: 'break-word' }}>
+                              {act.text}
+                            </p>
+                            <span style={{ fontSize: '0.69rem', color: isLight ? '#64748b' : '#94a3b8' }}>
+                              {dateString} &bull; {timeString}
+                            </span>
+                          </div>
+                        </div>
+                      );
+                    });
+                  })()}
+                </div>
               </div>
+
             </div>
 
           </div>
@@ -3979,7 +3941,7 @@ const OwnerDashboard = ({ user, onSwitchToStaffView }) => {
       )}
 
       {/* ROOM DETAIL & OCCUPANT MODAL */}
-      {selectedRoomDetail && (
+      {selectedRoomDetail && createPortal(
         <div 
           style={{
             position: 'fixed',
@@ -3989,7 +3951,7 @@ const OwnerDashboard = ({ user, onSwitchToStaffView }) => {
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-            zIndex: 10000,
+            zIndex: 999999,
             padding: '1rem',
             overflowY: 'auto'
           }}
@@ -4000,8 +3962,9 @@ const OwnerDashboard = ({ user, onSwitchToStaffView }) => {
             style={{ 
               maxWidth: '460px', 
               width: '100%', 
-              maxHeight: '90vh', 
+              maxHeight: '90dvh', 
               overflowY: 'auto', 
+              margin: 'auto',
               padding: '1.5rem', 
               border: '1px solid var(--border-light)',
               borderRadius: '16px',
@@ -4339,24 +4302,30 @@ const OwnerDashboard = ({ user, onSwitchToStaffView }) => {
               </Link>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       {/* BULK GENERATE MODAL */}
-      {showBulkModal && (
-        <div style={{
-          position: 'fixed',
-          inset: 0,
-          background: 'rgba(0,0,0,0.75)',
-          backdropFilter: 'blur(8px)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          zIndex: 10000,
-          padding: '1rem',
-          overflowY: 'auto'
-        }}>
-          <div className="card glass-panel" style={{ maxWidth: '480px', width: '100%', maxHeight: '90vh', overflowY: 'auto', padding: '1.5rem', border: '1px solid var(--border-light)' }}>
+      {showBulkModal && createPortal(
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            background: 'rgba(0,0,0,0.75)',
+            backdropFilter: 'blur(8px)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            zIndex: 999999,
+            padding: '1rem',
+            overflowY: 'auto'
+          }}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setShowBulkModal(false);
+          }}
+        >
+          <div className="card glass-panel" style={{ maxWidth: '480px', width: '100%', maxHeight: '90dvh', overflowY: 'auto', margin: 'auto', padding: '1.5rem', border: '1px solid var(--border-light)' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem' }}>
               <h3 style={{ margin: 0, fontSize: '1.2rem' }}>Generate Kamar Massal</h3>
               <button onClick={() => setShowBulkModal(false)} style={{ background: 'transparent', border: 'none', color: 'var(--text-secondary)', cursor: 'pointer' }}>
@@ -4488,7 +4457,8 @@ const OwnerDashboard = ({ user, onSwitchToStaffView }) => {
               </div>
             </form>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       {/* MODAL TAMBAH MITRA PRIBADI KOST (HYPERLOCAL & AFFILIATE) */}

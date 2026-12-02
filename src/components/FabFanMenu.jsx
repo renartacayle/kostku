@@ -526,8 +526,6 @@ export default function FabFanMenu() {
         className="fab-fan-container"
         style={{
           position: 'fixed',
-          bottom: 'calc(5.2rem + env(safe-area-inset-bottom, 0px))',
-          right: 'clamp(0.85rem, 3vw, 1.85rem)',
           zIndex: 9990,
           pointerEvents: 'none'
         }}
@@ -543,6 +541,9 @@ export default function FabFanMenu() {
                 bottom: '62px',
                 right: 0,
                 width: 'clamp(290px, 86vw, 330px)',
+                maxHeight: 'calc(100dvh - 110px)',
+                overflowY: 'auto',
+                overscrollBehavior: 'contain',
                 background: isLight 
                   ? 'rgba(255, 255, 255, 0.96)' 
                   : 'rgba(15, 23, 42, 0.94)',

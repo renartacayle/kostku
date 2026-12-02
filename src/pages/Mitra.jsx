@@ -1222,12 +1222,12 @@ export default function Mitra({ user }) {
 
           {/* Header Toko Mitra */}
           <div style={{
-            background: 'linear-gradient(135deg, rgba(30, 41, 59, 0.95) 0%, rgba(15, 23, 42, 0.95) 100%)',
-            border: '1px solid var(--border-color)',
+            background: isLight ? '#ffffff' : '#0e1726',
+            border: isLight ? '1px solid rgba(15, 23, 42, 0.08)' : '1px solid rgba(56, 189, 248, 0.16)',
             borderRadius: '18px',
             padding: 'clamp(0.95rem, 3vw, 1.65rem)',
             marginBottom: '1.25rem',
-            boxShadow: '0 15px 35px -10px rgba(0, 0, 0, 0.4)'
+            boxShadow: isLight ? '0 4px 16px rgba(15, 23, 42, 0.04)' : '0 15px 35px -10px rgba(2, 6, 23, 0.55)'
           }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '0.85rem' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '12px', minWidth: 0 }}>
@@ -1246,7 +1246,7 @@ export default function Mitra({ user }) {
                 </div>
                 <div style={{ minWidth: 0 }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                    <h1 style={{ margin: 0, fontSize: 'clamp(1.15rem, 3.8vw, 1.45rem)', fontWeight: 800, color: '#f8fafc' }}>
+                    <h1 style={{ margin: 0, fontSize: 'clamp(1.15rem, 3.8vw, 1.45rem)', fontWeight: 800, color: isLight ? '#0f172a' : '#f8fafc' }}>
                       {currentMerchant?.name || user.storeName || 'Toko & Layanan Mitra'}
                     </h1>
                     <span style={{
@@ -1254,14 +1254,14 @@ export default function Mitra({ user }) {
                       borderRadius: '999px',
                       fontSize: '0.72rem',
                       fontWeight: 700,
-                      background: storeIsOpen ? 'rgba(34, 197, 94, 0.18)' : 'rgba(239, 68, 68, 0.18)',
-                      color: storeIsOpen ? '#4ade80' : '#f87171',
+                      background: storeIsOpen ? 'rgba(34, 197, 94, 0.16)' : 'rgba(239, 68, 68, 0.16)',
+                      color: storeIsOpen ? (isLight ? '#15803d' : '#4ade80') : (isLight ? '#b91c1c' : '#f87171'),
                       border: `1px solid ${storeIsOpen ? 'rgba(34, 197, 94, 0.35)' : 'rgba(239, 68, 68, 0.35)'}`
                     }}>
                       {storeIsOpen ? 'Toko Buka (Menerima Pesanan)' : 'Toko Tutup'}
                     </span>
                   </div>
-                  <p style={{ margin: '4px 0 0', color: '#94a3b8', fontSize: '0.84rem', display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                  <p style={{ margin: '4px 0 0', color: isLight ? '#475569' : '#94a3b8', fontSize: '0.84rem', display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
                     <span>{currentMerchant?.category || 'Warung & Kuliner'}</span>
                     <span>•</span>
                     <span>{storeOpeningHours}</span>
@@ -1455,10 +1455,10 @@ export default function Mitra({ user }) {
             display: 'flex',
             gap: '8px',
             marginBottom: '1.5rem',
-            background: 'rgba(15, 23, 42, 0.6)',
+            background: isLight ? '#f1f5f9' : '#0e1726',
             padding: '4px',
             borderRadius: '14px',
-            border: '1px solid var(--border-color)',
+            border: isLight ? '1px solid rgba(15, 23, 42, 0.08)' : '1px solid rgba(255, 255, 255, 0.08)',
             overflowX: 'auto'
           }}>
             <button
@@ -1474,7 +1474,7 @@ export default function Mitra({ user }) {
                 alignItems: 'center',
                 gap: '8px',
                 background: mitraActiveTab === 'orders' ? 'linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%)' : 'transparent',
-                color: mitraActiveTab === 'orders' ? '#fff' : '#94a3b8',
+                color: mitraActiveTab === 'orders' ? '#fff' : (isLight ? '#475569' : '#94a3b8'),
                 transition: 'all 0.2s',
                 whiteSpace: 'nowrap'
               }}
@@ -1508,7 +1508,7 @@ export default function Mitra({ user }) {
                 alignItems: 'center',
                 gap: '8px',
                 background: mitraActiveTab === 'menu' ? 'linear-gradient(135deg, #f59e0b 0%, #d97706 100%)' : 'transparent',
-                color: mitraActiveTab === 'menu' ? '#fff' : '#94a3b8',
+                color: mitraActiveTab === 'menu' ? '#fff' : (isLight ? '#475569' : '#94a3b8'),
                 transition: 'all 0.2s',
                 whiteSpace: 'nowrap'
               }}
@@ -1530,7 +1530,7 @@ export default function Mitra({ user }) {
                 alignItems: 'center',
                 gap: '8px',
                 background: mitraActiveTab === 'store_settings' ? 'linear-gradient(135deg, #10b981 0%, #059669 100%)' : 'transparent',
-                color: mitraActiveTab === 'store_settings' ? '#fff' : '#94a3b8',
+                color: mitraActiveTab === 'store_settings' ? '#fff' : (isLight ? '#475569' : '#94a3b8'),
                 transition: 'all 0.2s',
                 whiteSpace: 'nowrap'
               }}
@@ -1552,7 +1552,7 @@ export default function Mitra({ user }) {
                 alignItems: 'center',
                 gap: '8px',
                 background: mitraActiveTab === 'keuangan' ? 'linear-gradient(135deg, #8b5cf6 0%, #6d28d9 100%)' : 'transparent',
-                color: mitraActiveTab === 'keuangan' ? '#fff' : '#94a3b8',
+                color: mitraActiveTab === 'keuangan' ? '#fff' : (isLight ? '#475569' : '#94a3b8'),
                 transition: 'all 0.2s',
                 whiteSpace: 'nowrap'
               }}
@@ -3189,12 +3189,12 @@ export default function Mitra({ user }) {
         <div>
           {/* Header Ekosistem Mitra & UMKM */}
           <div style={{
-            background: 'linear-gradient(135deg, rgba(30, 41, 59, 0.95) 0%, rgba(15, 23, 42, 0.95) 100%)',
-            border: '1px solid var(--border-color)',
+            background: isLight ? '#ffffff' : '#0e1726',
+            border: isLight ? '1px solid rgba(15, 23, 42, 0.08)' : '1px solid rgba(56, 189, 248, 0.16)',
             borderRadius: '20px',
             padding: '1.75rem',
             marginBottom: '1.5rem',
-            boxShadow: '0 15px 35px -10px rgba(0, 0, 0, 0.4)'
+            boxShadow: isLight ? '0 4px 16px rgba(15, 23, 42, 0.04)' : '0 15px 35px -10px rgba(2, 6, 23, 0.55)'
           }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '1rem' }}>
               <div>
@@ -3261,10 +3261,10 @@ export default function Mitra({ user }) {
             flexWrap: 'wrap',
             gap: '6px',
             marginBottom: '1.5rem',
-            background: 'rgba(15, 23, 42, 0.6)',
+            background: isLight ? '#f1f5f9' : '#0e1726',
             padding: '5px',
             borderRadius: '14px',
-            border: '1px solid var(--border-color)'
+            border: isLight ? '1px solid rgba(15, 23, 42, 0.08)' : '1px solid rgba(255, 255, 255, 0.08)'
           }}>
             <button
               onClick={() => setOwnerActiveTab('mitra')}
@@ -3277,7 +3277,7 @@ export default function Mitra({ user }) {
                 fontSize: '0.82rem',
                 cursor: 'pointer',
                 background: ownerActiveTab === 'mitra' ? 'linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%)' : 'transparent',
-                color: ownerActiveTab === 'mitra' ? '#fff' : '#94a3b8',
+                color: ownerActiveTab === 'mitra' ? '#fff' : (isLight ? '#475569' : '#94a3b8'),
                 transition: 'all 0.2s',
                 whiteSpace: 'nowrap',
                 display: 'flex',
@@ -3299,7 +3299,7 @@ export default function Mitra({ user }) {
                 fontSize: '0.82rem',
                 cursor: 'pointer',
                 background: ownerActiveTab === 'orders' ? 'linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%)' : 'transparent',
-                color: ownerActiveTab === 'orders' ? '#fff' : '#94a3b8',
+                color: ownerActiveTab === 'orders' ? '#fff' : (isLight ? '#475569' : '#94a3b8'),
                 transition: 'all 0.2s',
                 display: 'flex',
                 alignItems: 'center',
@@ -3323,7 +3323,7 @@ export default function Mitra({ user }) {
                 fontSize: '0.82rem',
                 cursor: 'pointer',
                 background: ownerActiveTab === 'keuangan' ? 'linear-gradient(135deg, #8b5cf6 0%, #6d28d9 100%)' : 'transparent',
-                color: ownerActiveTab === 'keuangan' ? '#fff' : '#94a3b8',
+                color: ownerActiveTab === 'keuangan' ? '#fff' : (isLight ? '#475569' : '#94a3b8'),
                 transition: 'all 0.2s',
                 display: 'flex',
                 alignItems: 'center',
@@ -3835,26 +3835,36 @@ export default function Mitra({ user }) {
           MODAL: TOP UP SALDO KUOTA NOTA MITRA (RP 100 / NOTA)
           ───────────────────────────────────────────────────────────── */}
       {showTopupModal && createPortal(
-        <div style={{
-          position: 'fixed',
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 0,
-          background: isLight ? 'rgba(15, 23, 42, 0.45)' : 'rgba(5, 10, 20, 0.88)',
-          backdropFilter: 'blur(10px)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          zIndex: 10000,
-          padding: '1rem'
-        }} className="animate-fade-in">
+        <div
+          style={{
+            position: 'fixed',
+            top: 0,
+            left: 0,
+            right: 0,
+            bottom: 0,
+            background: isLight ? 'rgba(15, 23, 42, 0.45)' : 'rgba(5, 10, 20, 0.88)',
+            backdropFilter: 'blur(10px)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            overflowY: 'auto',
+            zIndex: 999999,
+            padding: '1rem'
+          }}
+          className="animate-fade-in"
+          onClick={(e) => {
+            if (e.target === e.currentTarget && !topupLoading) setShowTopupModal(false);
+          }}
+        >
           <div style={{
             background: isLight ? '#ffffff' : '#0f172a',
             border: isLight ? '1.5px solid #bfdbfe' : '1.5px solid rgba(59, 130, 246, 0.45)',
             borderRadius: '24px',
             width: '100%',
             maxWidth: '480px',
+            maxHeight: '90dvh',
+            overflowY: 'auto',
+            margin: 'auto',
             padding: '1.5rem',
             boxShadow: '0 25px 60px -15px rgba(0, 0, 0, 0.85)'
           }}>
@@ -3995,28 +4005,36 @@ export default function Mitra({ user }) {
           MODAL: TAMBAH TOKO BARU (MULTI-STORE 1 OWNER)
           ───────────────────────────────────────────────────────────── */}
       {showAddStoreModal && createPortal(
-        <div style={{
-          position: 'fixed',
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 0,
-          background: isLight ? 'rgba(15, 23, 42, 0.5)' : 'rgba(5, 10, 20, 0.88)',
-          backdropFilter: 'blur(10px)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          zIndex: 10000,
-          padding: '1rem'
-        }} className="animate-fade-in">
+        <div
+          style={{
+            position: 'fixed',
+            top: 0,
+            left: 0,
+            right: 0,
+            bottom: 0,
+            background: isLight ? 'rgba(15, 23, 42, 0.5)' : 'rgba(5, 10, 20, 0.88)',
+            backdropFilter: 'blur(10px)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            overflowY: 'auto',
+            zIndex: 999999,
+            padding: '1rem'
+          }}
+          className="animate-fade-in"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setShowAddStoreModal(false);
+          }}
+        >
           <div style={{
             background: isLight ? '#ffffff' : '#0f172a',
             border: isLight ? '1.5px solid #bfdbfe' : '1.5px solid rgba(59, 130, 246, 0.45)',
             borderRadius: '24px',
             width: '100%',
             maxWidth: '520px',
-            maxHeight: '92vh',
+            maxHeight: '90dvh',
             overflowY: 'auto',
+            margin: 'auto',
             padding: '1.75rem',
             boxShadow: '0 25px 60px -15px rgba(0, 0, 0, 0.85)'
           }}>
@@ -4207,28 +4225,36 @@ export default function Mitra({ user }) {
           MODAL: TAMBAH MENU BARU (UNTUK MITRA) DENGAN AI SENSOR DETECTOR
           ───────────────────────────────────────────────────────────── */}
       {showAddMenuModal && createPortal(
-        <div style={{
-          position: 'fixed',
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 0,
-          background: isLight ? 'rgba(15, 23, 42, 0.45)' : 'rgba(5, 10, 20, 0.88)',
-          backdropFilter: 'blur(10px)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          zIndex: 10000,
-          padding: '1rem'
-        }} className="animate-fade-in">
+        <div
+          style={{
+            position: 'fixed',
+            top: 0,
+            left: 0,
+            right: 0,
+            bottom: 0,
+            background: isLight ? 'rgba(15, 23, 42, 0.45)' : 'rgba(5, 10, 20, 0.88)',
+            backdropFilter: 'blur(10px)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            overflowY: 'auto',
+            zIndex: 999999,
+            padding: '1rem'
+          }}
+          className="animate-fade-in"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setShowAddMenuModal(false);
+          }}
+        >
           <div style={{
             background: isLight ? '#ffffff' : '#0f172a',
             border: isLight ? '1.5px solid #fde68a' : '1.5px solid rgba(245, 158, 11, 0.45)',
             borderRadius: '24px',
             width: '100%',
             maxWidth: '520px',
-            maxHeight: '94vh',
+            maxHeight: '90dvh',
             overflowY: 'auto',
+            margin: 'auto',
             padding: '1.5rem',
             boxShadow: isLight ? '0 20px 40px rgba(0, 0, 0, 0.1)' : '0 25px 60px -15px rgba(0, 0, 0, 0.85)',
             position: 'relative'
@@ -4841,28 +4867,36 @@ export default function Mitra({ user }) {
           MODAL: DAFTARKAN MITRA BARU (UNTUK OWNER)
           ───────────────────────────────────────────────────────────── */}
       {showAddModal && createPortal(
-        <div style={{
-          position: 'fixed',
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 0,
-          background: isLight ? 'rgba(15, 23, 42, 0.65)' : 'rgba(5, 10, 20, 0.85)',
-          backdropFilter: 'blur(8px)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          zIndex: 100000,
-          padding: '1rem'
-        }} className="animate-fade-in">
+        <div
+          style={{
+            position: 'fixed',
+            top: 0,
+            left: 0,
+            right: 0,
+            bottom: 0,
+            background: isLight ? 'rgba(15, 23, 42, 0.65)' : 'rgba(5, 10, 20, 0.85)',
+            backdropFilter: 'blur(8px)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            overflowY: 'auto',
+            zIndex: 999999,
+            padding: '1rem'
+          }}
+          className="animate-fade-in"
+          onClick={(e) => {
+            if (e.target === e.currentTarget && !addingMerchant) setShowAddModal(false);
+          }}
+        >
           <div style={{
             background: isLight ? '#ffffff' : '#0f172a',
             border: isLight ? '1px solid #e2e8f0' : '1px solid rgba(59, 130, 246, 0.4)',
             borderRadius: '20px',
             width: '100%',
             maxWidth: '520px',
-            maxHeight: '90vh',
+            maxHeight: '90dvh',
             overflowY: 'auto',
+            margin: 'auto',
             padding: '1.35rem',
             boxShadow: isLight ? '0 20px 40px rgba(0, 0, 0, 0.1)' : '0 25px 50px -12px rgba(0, 0, 0, 0.7)'
           }}>

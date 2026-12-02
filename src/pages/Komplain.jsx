@@ -202,7 +202,7 @@ const Komplain = ({ user }) => {
     <div className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem', paddingBottom: '6rem' }}>
       
       {/* Persistent Shopee-style Owner Navigation Banner */}
-      {user?.role === 'owner' || user?.role === 'master' ? (
+      {['owner', 'master', 'admin'].includes(user?.role) ? (
         <OwnerNavBanner
           user={user}
           activeNav="komplain"
@@ -217,27 +217,30 @@ const Komplain = ({ user }) => {
           justifyContent: 'space-between',
           alignItems: 'center',
           gap: '1rem',
-          background: 'linear-gradient(135deg, rgba(30, 41, 59, 0.4) 0%, rgba(15, 23, 42, 0.6) 100%)',
+          background: isLight ? '#ffffff' : '#0e1726',
           padding: '1.25rem 1.5rem',
-          borderRadius: 'var(--radius-lg)',
-          border: '1px solid var(--border-color)'
+          borderRadius: '18px',
+          border: isLight ? '1px solid rgba(15, 23, 42, 0.08)' : '1px solid rgba(56, 189, 248, 0.16)',
+          boxShadow: isLight ? '0 4px 16px rgba(15, 23, 42, 0.04)' : '0 10px 28px rgba(2, 6, 23, 0.45)'
         }}>
           <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <h1 style={{ margin: 0, fontSize: '1.5rem', fontWeight: 800 }}>Pusat Keluhan & Komplain</h1>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+              <h1 style={{ margin: 0, fontSize: '1.5rem', fontWeight: 800, color: isLight ? '#0f172a' : '#f8fafc' }}>
+                Pusat Keluhan &amp; Komplain
+              </h1>
               <span style={{
-                background: 'rgba(56, 189, 248, 0.15)',
-                color: '#38bdf8',
+                background: isLight ? 'rgba(37, 99, 235, 0.1)' : 'rgba(56, 189, 248, 0.15)',
+                color: isLight ? '#2563eb' : '#38bdf8',
                 fontSize: '0.72rem',
                 fontWeight: 700,
                 padding: '2px 8px',
                 borderRadius: '6px',
-                border: '1px solid rgba(56, 189, 248, 0.3)'
+                border: isLight ? '1px solid rgba(37, 99, 235, 0.22)' : '1px solid rgba(56, 189, 248, 0.3)'
               }}>
-                Disposisi Kalender Staf & Rating
+                Disposisi Kalender Staf &amp; Rating
               </span>
             </div>
-            <p style={{ margin: '4px 0 0 0', fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
+            <p style={{ margin: '4px 0 0 0', fontSize: '0.85rem', color: isLight ? '#475569' : '#94a3b8' }}>
               Disposisi komplain fasilitas ke kalender staf, unggah foto bukti before-after, dan monitor ulasan serta tip apresiasi anak kost.
             </p>
           </div>
@@ -257,9 +260,10 @@ const Komplain = ({ user }) => {
         display: 'flex',
         flexWrap: 'wrap',
         gap: '6px',
-        background: 'rgba(255, 255, 255, 0.05)',
+        background: isLight ? '#f1f5f9' : '#0e1726',
+        border: isLight ? '1px solid rgba(15, 23, 42, 0.08)' : '1px solid rgba(255, 255, 255, 0.08)',
         padding: '4px',
-        borderRadius: '12px',
+        borderRadius: '14px',
         width: 'fit-content'
       }}>
         {[
@@ -267,33 +271,49 @@ const Komplain = ({ user }) => {
           { key: 'pending', label: `Menunggu (${complaints.filter(c => c.status === 'pending').length})` },
           { key: 'diproses', label: `Diproses (${complaints.filter(c => c.status === 'diproses').length})` },
           { key: 'selesai', label: `Selesai (${complaints.filter(c => c.status === 'selesai').length})` }
-        ].map(tab => (
-          <button
-            key={tab.key}
-            onClick={() => setStatusFilter(tab.key)}
-            style={{
-              padding: '6px 14px',
-              border: 'none',
-              borderRadius: '8px',
-              cursor: 'pointer',
-              background: statusFilter === tab.key ? 'var(--accent-primary)' : 'transparent',
-              color: statusFilter === tab.key ? 'white' : 'var(--text-secondary)',
-              fontWeight: 600,
-              fontSize: '0.82rem',
-              transition: 'all 0.2s'
-            }}
-          >
-            {tab.label}
-          </button>
-        ))}
+        ].map(tab => {
+          const isActive = statusFilter === tab.key;
+          return (
+            <button
+              key={tab.key}
+              onClick={() => setStatusFilter(tab.key)}
+              style={{
+                padding: '6px 14px',
+                border: 'none',
+                borderRadius: '10px',
+                cursor: 'pointer',
+                background: isActive ? 'linear-gradient(135deg, #2563eb 0%, #3b82f6 100%)' : 'transparent',
+                color: isActive ? '#ffffff' : (isLight ? '#475569' : '#94a3b8'),
+                boxShadow: isActive ? '0 4px 12px rgba(37, 99, 235, 0.28)' : 'none',
+                fontWeight: 700,
+                fontSize: '0.82rem',
+                transition: 'all 0.2s'
+              }}
+            >
+              {tab.label}
+            </button>
+          );
+        })}
       </div>
 
       {/* Complaint List */}
       <div>
         {filtered.length === 0 ? (
-          <div className="card glass-panel" style={{ padding: '3rem', textAlign: 'center', color: 'var(--text-secondary)' }}>
+          <div
+            className="card glass-panel"
+            style={{
+              padding: '3rem',
+              textAlign: 'center',
+              background: isLight ? '#ffffff' : '#0e1726',
+              border: isLight ? '1px solid rgba(15, 23, 42, 0.08)' : '1px solid rgba(255, 255, 255, 0.08)',
+              borderRadius: '18px',
+              color: isLight ? '#475569' : '#94a3b8'
+            }}
+          >
             <CheckCircle2 size={40} style={{ margin: '0 auto 10px', color: 'var(--accent-success)' }} />
-            <p style={{ margin: 0, fontSize: '1rem', fontWeight: 600 }}>Tidak ada komplain aktif saat ini.</p>
+            <p style={{ margin: 0, fontSize: '1rem', fontWeight: 700, color: isLight ? '#0f172a' : '#f8fafc' }}>
+              Tidak ada komplain aktif saat ini.
+            </p>
             <p style={{ fontSize: '0.85rem', margin: '4px 0 0 0' }}>Semua fasilitas dan kamar dalam kondisi optimal.</p>
           </div>
         ) : (
@@ -307,6 +327,9 @@ const Komplain = ({ user }) => {
                   flexDirection: 'column',
                   gap: '0.85rem',
                   padding: '1.25rem',
+                  background: isLight ? '#ffffff' : '#0e1726',
+                  border: isLight ? '1px solid rgba(15, 23, 42, 0.08)' : '1px solid rgba(255, 255, 255, 0.08)',
+                  borderRadius: '18px',
                   borderLeft: `4px solid ${c.status === 'selesai' ? 'var(--accent-success)' : c.status === 'diproses' ? 'var(--accent-primary)' : 'var(--accent-warning)'}`
                 }}
               >
@@ -588,17 +611,23 @@ const Komplain = ({ user }) => {
 
       {/* MODAL 1: TUGASKAN KE STAF (DISPOSISI KOMPLAIN) */}
       {assignModalComplaint && createPortal(
-        <div style={{
-          position: 'fixed',
-          inset: 0,
-          background: isLight ? 'rgba(15, 23, 42, 0.45)' : 'rgba(5, 10, 20, 0.85)',
-          backdropFilter: 'blur(8px)',
-          zIndex: 999999,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          padding: '1rem'
-        }}>
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            background: isLight ? 'rgba(15, 23, 42, 0.45)' : 'rgba(5, 10, 20, 0.85)',
+            backdropFilter: 'blur(8px)',
+            zIndex: 999999,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            overflowY: 'auto',
+            padding: '1rem'
+          }}
+          onClick={(e) => {
+            if (e.target === e.currentTarget && !assigning) setAssignModalComplaint(null);
+          }}
+        >
           <div style={{
             background: isLight ? '#ffffff' : '#090e1a',
             border: isLight ? '1px solid #e2e8f0' : '1px solid rgba(59, 130, 246, 0.4)',
@@ -606,6 +635,9 @@ const Komplain = ({ user }) => {
             padding: '1.5rem',
             maxWidth: '480px',
             width: '100%',
+            maxHeight: '90dvh',
+            overflowY: 'auto',
+            margin: 'auto',
             boxShadow: isLight ? '0 20px 40px rgba(0,0,0,0.1)' : '0 25px 60px rgba(0,0,0,0.9)'
           }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem' }}>
@@ -724,17 +756,23 @@ const Komplain = ({ user }) => {
 
       {/* MODAL 2: SELESAIKAN KOMPLAIN DENGAN BUKTI FOTO (BEFORE - AFTER) */}
       {resolveModalComplaint && createPortal(
-        <div style={{
-          position: 'fixed',
-          inset: 0,
-          background: isLight ? 'rgba(15, 23, 42, 0.45)' : 'rgba(5, 10, 20, 0.85)',
-          backdropFilter: 'blur(8px)',
-          zIndex: 999999,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          padding: '1rem'
-        }}>
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            background: isLight ? 'rgba(15, 23, 42, 0.45)' : 'rgba(5, 10, 20, 0.85)',
+            backdropFilter: 'blur(8px)',
+            zIndex: 999999,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            overflowY: 'auto',
+            padding: '1rem'
+          }}
+          onClick={(e) => {
+            if (e.target === e.currentTarget && !resolving) setResolveModalComplaint(null);
+          }}
+        >
           <div style={{
             background: isLight ? '#ffffff' : '#090e1a',
             border: isLight ? '1px solid #e2e8f0' : '1px solid rgba(16, 185, 129, 0.4)',
@@ -742,8 +780,9 @@ const Komplain = ({ user }) => {
             padding: '1.5rem',
             maxWidth: '500px',
             width: '100%',
-            maxHeight: '90vh',
+            maxHeight: '90dvh',
             overflowY: 'auto',
+            margin: 'auto',
             boxShadow: isLight ? '0 20px 40px rgba(0,0,0,0.1)' : '0 25px 60px rgba(0,0,0,0.9)'
           }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem' }}>
@@ -881,17 +920,23 @@ const Komplain = ({ user }) => {
 
       {/* Lightbox Zoom Modal for Photo Inspection */}
       {activePhoto && createPortal(
-        <div style={{
-          position: 'fixed',
-          inset: 0,
-          background: isLight ? 'rgba(15, 23, 42, 0.65)' : 'rgba(5, 10, 20, 0.92)',
-          backdropFilter: 'blur(10px)',
-          zIndex: 999999,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          padding: '1.5rem'
-        }}>
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            background: isLight ? 'rgba(15, 23, 42, 0.65)' : 'rgba(5, 10, 20, 0.92)',
+            backdropFilter: 'blur(10px)',
+            zIndex: 999999,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            overflowY: 'auto',
+            padding: '1rem'
+          }}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setActivePhoto(null);
+          }}
+        >
           <div style={{
             position: 'relative',
             background: isLight ? '#ffffff' : '#090e1a',
@@ -900,7 +945,9 @@ const Komplain = ({ user }) => {
             padding: '1.25rem',
             maxWidth: '650px',
             width: '100%',
-            maxHeight: '90vh',
+            maxHeight: '90dvh',
+            overflowY: 'auto',
+            margin: 'auto',
             display: 'flex',
             flexDirection: 'column',
             boxShadow: isLight ? '0 20px 40px rgba(0,0,0,0.15)' : '0 20px 60px rgba(0,0,0,0.9)'

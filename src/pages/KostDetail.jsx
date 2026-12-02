@@ -2007,16 +2007,22 @@ export default function KostDetail({ user }) {
           MODAL: APPLY / BOOKING DIALOG (DETAILED)
           ══════════════════════════════════════ */}
       {showApplyModal && typeof document !== 'undefined' && createPortal(
-        <div style={{ 
-          position: 'fixed', inset: 0, 
-          background: isLight ? 'rgba(15, 23, 42, 0.45)' : 'rgba(0, 0, 0, 0.85)', 
-          backdropFilter: 'blur(8px)',
-          WebkitBackdropFilter: 'blur(8px)',
-          display: 'flex', alignItems: 'center', justifyContent: 'center', 
-          zIndex: 10000, padding: '1rem' 
-        }}>
+        <div
+          style={{ 
+            position: 'fixed', inset: 0, 
+            background: isLight ? 'rgba(15, 23, 42, 0.45)' : 'rgba(0, 0, 0, 0.85)', 
+            backdropFilter: 'blur(8px)',
+            WebkitBackdropFilter: 'blur(8px)',
+            display: 'flex', alignItems: 'center', justifyContent: 'center', 
+            overflowY: 'auto',
+            zIndex: 999999, padding: '1rem' 
+          }}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setShowApplyModal(false);
+          }}
+        >
           <div className="card animate-fade-in" style={{
-            width: '100%', maxWidth: '480px', maxHeight: '90vh', overflowY: 'auto', padding: '2rem', borderRadius: '24px', 
+            width: '100%', maxWidth: '480px', maxHeight: '90dvh', overflowY: 'auto', margin: 'auto', padding: '2rem', borderRadius: '24px', 
             background: isLight ? '#ffffff' : '#0d1527',
             border: isLight ? '1px solid #e2e8f0' : '1px solid rgba(59, 130, 246, 0.35)', 
             boxShadow: isLight ? '0 25px 60px -15px rgba(15, 23, 42, 0.2)' : '0 25px 60px -15px rgba(0, 0, 0, 0.8)',
@@ -2167,14 +2173,20 @@ export default function KostDetail({ user }) {
 
       {/* MODAL: FULL IMAGE / BLUEPRINT ZOOM */}
       {showZoomModal && typeof document !== 'undefined' && createPortal(
-        <div style={{
-          position: 'fixed', inset: 0,
-          background: isLight ? 'rgba(15, 23, 42, 0.75)' : 'rgba(0, 0, 0, 0.92)',
-          backdropFilter: 'blur(10px)',
-          WebkitBackdropFilter: 'blur(10px)',
-          display: 'flex', alignItems: 'center', justifyContent: 'center',
-          zIndex: 10000, padding: '1rem'
-        }}>
+        <div
+          style={{
+            position: 'fixed', inset: 0,
+            background: isLight ? 'rgba(15, 23, 42, 0.75)' : 'rgba(0, 0, 0, 0.92)',
+            backdropFilter: 'blur(10px)',
+            WebkitBackdropFilter: 'blur(10px)',
+            display: 'flex', alignItems: 'center', justifyContent: 'center',
+            overflowY: 'auto',
+            zIndex: 999999, padding: '1rem'
+          }}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setShowZoomModal(false);
+          }}
+        >
           <button
             onClick={() => setShowZoomModal(false)}
             style={{
@@ -2209,7 +2221,8 @@ export default function KostDetail({ user }) {
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-            zIndex: 10060,
+            overflowY: 'auto',
+            zIndex: 999999,
             padding: '1rem'
           }}
         >

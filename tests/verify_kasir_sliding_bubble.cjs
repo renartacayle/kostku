@@ -16,10 +16,11 @@ async function runTest() {
   await new Promise(resolve => backendServer.listen(3001, resolve));
   console.log('✅ Backend API running on port 3001');
 
-  // 2. Spawn Vite Preview server on port 4173
+  // 2. Spawn Vite Preview server on port 4173 (detached so process group kills cleanly)
   const previewServer = spawn('npx', ['vite', 'preview', '--port', '4173', '--strictPort'], {
     cwd: '/home/rena/.gemini/antigravity/scratch/kostku',
-    stdio: 'pipe'
+    stdio: 'pipe',
+    detached: true
   });
 
   await new Promise(r => setTimeout(r, 2000));
@@ -125,12 +126,15 @@ async function runTest() {
     console.log('\n🎉 ALL 5 TABS SLIDING BUBBLE ANIMATION TESTS PASSED PERFECTLY!');
   } finally {
     if (browser) await browser.close();
-    previewServer.kill('SIGTERM');
+    try { process.kill(-previewServer.pid, 'SIGKILL'); } catch (_) { previewServer.kill('SIGKILL'); }
+    if (typeof backendServer.closeAllConnections === 'function') backendServer.closeAllConnections();
     backendServer.close();
   }
 }
 
-runTest().catch(err => {
-  console.error('❌ Verification failed:', err);
-  process.exit(1);
-});
+runTest()
+  .then(() => process.exit(0))
+  .catch(err => {
+    console.error('❌ Verification failed:', err);
+    process.exit(1);
+  });

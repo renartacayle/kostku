@@ -345,11 +345,11 @@ const Pengaturan = ({ user, onUpdateUser, onLogout }) => {
         justifyContent: 'space-between',
         alignItems: 'center',
         gap: '0.75rem',
-        background: isLight ? 'var(--card-bg)' : 'linear-gradient(135deg, rgba(30, 41, 59, 0.4) 0%, rgba(15, 23, 42, 0.6) 100%)',
+        background: isLight ? '#ffffff' : '#0e1726',
         padding: 'clamp(0.9rem, 3vw, 1.25rem) clamp(0.95rem, 3vw, 1.5rem)',
-        borderRadius: 'var(--radius-lg)',
-        border: '1px solid var(--border-color)',
-        boxShadow: isLight ? 'var(--shadow-sm)' : 'none'
+        borderRadius: '18px',
+        border: isLight ? '1px solid rgba(15, 23, 42, 0.08)' : '1px solid rgba(56, 189, 248, 0.16)',
+        boxShadow: isLight ? '0 4px 16px rgba(15, 23, 42, 0.04)' : '0 10px 28px rgba(2, 6, 23, 0.45)'
       }}>
         <div style={{ minWidth: 0 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
@@ -379,10 +379,10 @@ const Pengaturan = ({ user, onUpdateUser, onLogout }) => {
         display: 'flex',
         flexWrap: 'wrap',
         gap: '6px',
-        background: isLight ? '#f1f5f9' : 'rgba(15, 23, 42, 0.6)',
+        background: isLight ? '#f1f5f9' : '#0e1726',
         padding: '5px',
         borderRadius: '14px',
-        border: '1px solid var(--border-color)',
+        border: isLight ? '1px solid rgba(15, 23, 42, 0.08)' : '1px solid rgba(255, 255, 255, 0.08)',
         width: '100%',
         boxSizing: 'border-box'
       }}>

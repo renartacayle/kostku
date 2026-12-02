@@ -38,13 +38,16 @@ async function testUI() {
 
   } finally {
     await browser.close();
+    if (typeof server.closeAllConnections === 'function') server.closeAllConnections();
     server.close();
   }
 
   console.log('🎉 UI VERIFICATION COMPLETED SUCCESSFULLY!');
 }
 
-testUI().catch(err => {
-  console.error('Puppeteer verification failed:', err);
-  process.exit(1);
-});
+testUI()
+  .then(() => process.exit(0))
+  .catch(err => {
+    console.error('Puppeteer verification failed:', err);
+    process.exit(1);
+  });

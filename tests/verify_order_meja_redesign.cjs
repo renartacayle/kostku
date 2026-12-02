@@ -22,7 +22,8 @@ async function runTest() {
   // 2. Spawn Vite Preview server on port 4173
   const previewServer = spawn('npx', ['vite', 'preview', '--port', '4173', '--strictPort'], {
     cwd: '/home/rena/.gemini/antigravity/scratch/kostku',
-    stdio: 'pipe'
+    stdio: 'pipe',
+    detached: true
   });
 
   await new Promise(r => setTimeout(r, 2000));
@@ -202,7 +203,8 @@ async function runTest() {
     console.log('🎉 ALL ORDER MEJA REDESIGN VERIFICATIONS PASSED SUCCESSFULLY!');
   } finally {
     if (browser) await browser.close();
-    previewServer.kill('SIGTERM');
+    try { process.kill(-previewServer.pid, 'SIGKILL'); } catch (_) { previewServer.kill('SIGKILL'); }
+    if (typeof backendServer.closeAllConnections === 'function') backendServer.closeAllConnections();
     backendServer.close();
     fs.writeFileSync(DEMO_DB_PATH, demoDbBackup, 'utf8');
     console.log('🧹 Restored clean demo_db.json');

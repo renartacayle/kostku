@@ -359,40 +359,36 @@ const Penghuni = ({ user }) => {
   return (
     <div className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem', paddingBottom: '6rem' }}>
       
-      {/* Persistent Shopee-style Owner Navigation Banner */}
+      {/* Unified Owner Command Header (Desktop Actions Integrated Inline) */}
       {['owner', 'master', 'admin'].includes(user?.role) ? (
-        <>
-          <OwnerNavBanner
-            user={user}
-            activeNav="penghuni"
-            onRefresh={fetchData}
-            loading={loading}
-          />
-          <div style={{
-            display: 'flex',
-            justifyContent: 'flex-end',
-            alignItems: 'center',
-            gap: '10px',
-            flexWrap: 'wrap',
-            marginBottom: '0.25rem'
-          }}>
-            <button
-              onClick={handleExportPenghuni}
-              className="btn btn-secondary btn-sm"
-              style={{ gap: '6px' }}
-              title="Ekspor Data Penghuni (Format CSV/Excel)"
-            >
-              <Download size={14} color="#38bdf8" />
-              <span>Export CSV</span>
-            </button>
-            <button 
-              className="btn btn-primary btn-sm"
-              onClick={() => setShowAddModal(true)}
-            >
-              <UserPlus size={15} /> Tambah Penghuni
-            </button>
-          </div>
-        </>
+        <OwnerNavBanner
+          user={user}
+          activeNav="penghuni"
+          onRefresh={fetchData}
+          loading={loading}
+          extraActions={
+            <>
+              <button
+                type="button"
+                onClick={handleExportPenghuni}
+                className="btn btn-secondary btn-sm"
+                style={{ gap: '6px', padding: '7px 11px', borderRadius: '10px', fontSize: '0.77rem' }}
+                title="Ekspor Data Penghuni (Format CSV/Excel)"
+              >
+                <Download size={13} color={isLight ? '#0284c7' : '#38bdf8'} />
+                <span>Export CSV</span>
+              </button>
+              <button
+                type="button"
+                className="btn btn-primary btn-sm"
+                style={{ gap: '6px', padding: '7px 12px', borderRadius: '10px', fontSize: '0.77rem' }}
+                onClick={() => setShowAddModal(true)}
+              >
+                <UserPlus size={14} /> Tambah Penghuni
+              </button>
+            </>
+          }
+        />
       ) : (
         <div style={{
           display: 'flex',
@@ -400,27 +396,29 @@ const Penghuni = ({ user }) => {
           justifyContent: 'space-between',
           alignItems: 'center',
           gap: '1rem',
-          background: 'linear-gradient(135deg, rgba(30, 41, 59, 0.4) 0%, rgba(15, 23, 42, 0.6) 100%)',
-          padding: '1.25rem 1.5rem',
-          borderRadius: 'var(--radius-lg)',
-          border: '1px solid var(--border-color)'
+          background: isLight ? '#ffffff' : '#0e1726',
+          padding: '1.15rem 1.35rem',
+          borderRadius: '18px',
+          border: isLight ? '1px solid #e2e8f0' : '1px solid rgba(148, 163, 184, 0.16)'
         }}>
           <div>
-            <h1 style={{ margin: 0, fontSize: '1.5rem', fontWeight: 800 }}>Manajemen Penghuni</h1>
-            <p style={{ margin: '4px 0 0 0', fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
+            <h1 style={{ margin: 0, fontSize: '1.35rem', fontWeight: 800, color: isLight ? '#0f172a' : '#f8fafc' }}>Manajemen Penghuni</h1>
+            <p style={{ margin: '4px 0 0 0', fontSize: '0.82rem', color: isLight ? '#64748b' : '#94a3b8' }}>
               Total {tenants.length} orang aktif di Kost Anda
             </p>
           </div>
 
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px' }}>
-            <button 
-              onClick={fetchData} 
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+            <button
+              type="button"
+              onClick={fetchData}
               className="btn btn-secondary btn-sm"
               title="Refresh data"
             >
               <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
             </button>
-            <button 
+            <button
+              type="button"
               className="btn btn-primary btn-sm"
               onClick={() => setShowAddModal(true)}
             >
@@ -440,41 +438,45 @@ const Penghuni = ({ user }) => {
       }}>
         {/* Switcher Tab */}
         <div style={{
-          display: 'flex',
-          background: 'rgba(255, 255, 255, 0.05)',
+          display: 'inline-flex',
+          flexWrap: 'wrap',
+          background: isLight ? '#f1f5f9' : '#0e1726',
+          border: `1px solid ${isLight ? '#e2e8f0' : 'rgba(148, 163, 184, 0.16)'}`,
           padding: '4px',
           borderRadius: '12px',
           gap: '4px'
         }}>
           <button
+            type="button"
             onClick={() => setActiveTab('penghuni')}
             style={{
-              padding: '8px 16px',
+              padding: '7px 14px',
               border: 'none',
-              borderRadius: '8px',
+              borderRadius: '9px',
               cursor: 'pointer',
-              background: activeTab === 'penghuni' ? 'var(--accent-primary)' : 'transparent',
-              color: activeTab === 'penghuni' ? 'white' : 'var(--text-secondary)',
-              fontWeight: 600,
-              fontSize: '0.85rem',
-              transition: 'all 0.2s'
+              background: activeTab === 'penghuni' ? '#2563eb' : 'transparent',
+              color: activeTab === 'penghuni' ? '#ffffff' : (isLight ? '#475569' : '#94a3b8'),
+              fontWeight: activeTab === 'penghuni' ? 700 : 600,
+              fontSize: '0.82rem',
+              transition: 'all 0.15s'
             }}
           >
             Penghuni Aktif ({tenants.length})
           </button>
           <button
+            type="button"
             onClick={() => setActiveTab('aplikasi')}
             style={{
-              padding: '8px 16px',
+              padding: '7px 14px',
               border: 'none',
-              borderRadius: '8px',
+              borderRadius: '9px',
               cursor: 'pointer',
-              background: activeTab === 'aplikasi' ? 'var(--accent-primary)' : 'transparent',
-              color: activeTab === 'aplikasi' ? 'white' : 'var(--text-secondary)',
-              fontWeight: 600,
-              fontSize: '0.85rem',
-              transition: 'all 0.2s',
-              display: 'flex',
+              background: activeTab === 'aplikasi' ? '#2563eb' : 'transparent',
+              color: activeTab === 'aplikasi' ? '#ffffff' : (isLight ? '#475569' : '#94a3b8'),
+              fontWeight: activeTab === 'aplikasi' ? 700 : 600,
+              fontSize: '0.82rem',
+              transition: 'all 0.15s',
+              display: 'inline-flex',
               alignItems: 'center',
               gap: '6px'
             }}
@@ -487,24 +489,25 @@ const Penghuni = ({ user }) => {
             )}
           </button>
           <button
+            type="button"
             onClick={() => setActiveTab('checkout_history')}
             style={{
-              padding: '8px 16px',
+              padding: '7px 14px',
               border: 'none',
-              borderRadius: '8px',
+              borderRadius: '9px',
               cursor: 'pointer',
-              background: activeTab === 'checkout_history' ? 'var(--accent-primary)' : 'transparent',
-              color: activeTab === 'checkout_history' ? 'white' : 'var(--text-secondary)',
-              fontWeight: 600,
-              fontSize: '0.85rem',
-              transition: 'all 0.2s',
-              display: 'flex',
+              background: activeTab === 'checkout_history' ? '#2563eb' : 'transparent',
+              color: activeTab === 'checkout_history' ? '#ffffff' : (isLight ? '#475569' : '#94a3b8'),
+              fontWeight: activeTab === 'checkout_history' ? 700 : 600,
+              fontSize: '0.82rem',
+              transition: 'all 0.15s',
+              display: 'inline-flex',
               alignItems: 'center',
               gap: '6px'
             }}
           >
-            <RotateCcw size={14} />
-            <span>Check-Out &amp; Refund Deposit ({depositRefunds.length})</span>
+            <RotateCcw size={13} />
+            <span>Check-Out &amp; Refund ({depositRefunds.length})</span>
           </button>
         </div>
 
@@ -528,10 +531,17 @@ const Penghuni = ({ user }) => {
       {activeTab === 'penghuni' ? (
         <div>
           {tenants.length === 0 ? (
-            <div className="card glass-panel" style={{ padding: '3rem 1rem', textAlign: 'center', color: 'var(--text-secondary)' }}>
-              <Users size={40} style={{ margin: '0 auto 10px', color: 'var(--text-muted)' }} />
-              <p style={{ margin: 0, fontSize: '1rem', fontWeight: 600 }}>Belum ada penghuni aktif.</p>
-              <p style={{ fontSize: '0.85rem', margin: '4px 0 1rem 0' }}>Tekan tombol Tambah Penghuni di atas untuk mendaftarkan penghuni baru.</p>
+            <div className="card glass-panel" style={{
+              padding: '3rem 1.25rem',
+              textAlign: 'center',
+              borderRadius: '18px',
+              background: isLight ? '#ffffff' : '#0e1726',
+              border: isLight ? '1px solid #e2e8f0' : '1px solid rgba(148, 163, 184, 0.16)',
+              color: isLight ? '#64748b' : '#94a3b8'
+            }}>
+              <Users size={38} style={{ margin: '0 auto 10px', color: isLight ? '#94a3b8' : '#64748b' }} />
+              <p style={{ margin: 0, fontSize: '1rem', fontWeight: 700, color: isLight ? '#0f172a' : '#f8fafc' }}>Belum ada penghuni aktif.</p>
+              <p style={{ fontSize: '0.84rem', margin: '4px 0 1.15rem 0' }}>Tekan tombol Tambah Penghuni untuk mendaftarkan penghuni baru.</p>
               <button className="btn btn-primary btn-sm" onClick={() => setShowAddModal(true)}>
                 <UserPlus size={14} /> Daftarkan Sekarang
               </button>
@@ -551,7 +561,8 @@ const Penghuni = ({ user }) => {
                       gap: '0.9rem',
                       padding: '1.15rem 1.25rem',
                       borderRadius: '16px',
-                      border: '1px solid var(--border-color)',
+                      background: isLight ? '#ffffff' : '#0e1726',
+                      border: isLight ? '1px solid #e2e8f0' : '1px solid rgba(148, 163, 184, 0.16)',
                       transition: 'all 0.2s ease'
                     }}
                   >
@@ -652,27 +663,35 @@ const Penghuni = ({ user }) => {
                         display: 'flex',
                         alignItems: 'center',
                         gap: '10px',
-                        background: 'rgba(255,255,255,0.03)',
+                        background: isLight ? '#f8fafc' : 'rgba(255, 255, 255, 0.04)',
                         padding: '6px 12px',
-                        borderRadius: '12px',
-                        border: '1px solid var(--border-color)',
+                        borderRadius: '11px',
+                        border: `1px solid ${isLight ? '#e2e8f0' : 'rgba(148, 163, 184, 0.16)'}`,
                         marginLeft: 'auto'
                       }}>
-                        <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>Cuci Sprei:</span>
-                        <strong style={{ color: 'white', minWidth: '18px', textAlign: 'center' }}>{t.bedsheets || 0}x</strong>
+                        <span style={{ fontSize: '0.78rem', color: isLight ? '#64748b' : '#94a3b8' }}>Cuci Sprei:</span>
+                        <strong style={{ color: isLight ? '#0f172a' : '#f8fafc', minWidth: '18px', textAlign: 'center', fontVariantNumeric: 'tabular-nums' }}>{t.bedsheets || 0}x</strong>
                         <div style={{ display: 'flex', gap: '4px' }}>
-                          <button 
+                          <button
+                            type="button"
                             onClick={() => handleUpdateBedsheets(t.id, t.bedsheets, false)}
                             style={{
-                              width: '24px', height: '24px', border: '1px solid var(--border-color)',
-                              background: 'transparent', color: 'var(--text-secondary)', borderRadius: '6px', cursor: 'pointer'
+                              width: '24px', height: '24px',
+                              border: `1px solid ${isLight ? '#cbd5e1' : 'rgba(148, 163, 184, 0.25)'}`,
+                              background: isLight ? '#ffffff' : 'transparent',
+                              color: isLight ? '#475569' : '#94a3b8',
+                              borderRadius: '6px', cursor: 'pointer', fontWeight: 700
                             }}
                           >-</button>
-                          <button 
+                          <button
+                            type="button"
                             onClick={() => handleUpdateBedsheets(t.id, t.bedsheets, true)}
                             style={{
-                              width: '24px', height: '24px', border: '1px solid var(--accent-primary)',
-                              background: 'rgba(59, 130, 246, 0.2)', color: 'white', borderRadius: '6px', cursor: 'pointer'
+                              width: '24px', height: '24px',
+                              border: '1px solid rgba(37, 99, 235, 0.5)',
+                              background: isLight ? '#eff6ff' : 'rgba(59, 130, 246, 0.2)',
+                              color: isLight ? '#1d4ed8' : '#ffffff',
+                              borderRadius: '6px', cursor: 'pointer', fontWeight: 700
                             }}
                           >+</button>
                         </div>
@@ -913,20 +932,29 @@ const Penghuni = ({ user }) => {
 
       {/* Add Tenant Modal */}
       {showAddModal && createPortal(
-        <div style={{
-          position: 'fixed',
-          inset: 0,
-          background: 'rgba(0,0,0,0.75)',
-          backdropFilter: 'blur(8px)',
-          display: 'flex',
-          overflowY: 'auto',
-          zIndex: 999999,
-          padding: '1.25rem'
-        }}>
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            background: 'rgba(0,0,0,0.75)',
+            backdropFilter: 'blur(8px)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            overflowY: 'auto',
+            zIndex: 999999,
+            padding: '1rem'
+          }}
+          onClick={(e) => {
+            if (e.target === e.currentTarget && !submitting) setShowAddModal(false);
+          }}
+        >
           <div className="card glass-panel" style={{
             margin: 'auto',
             maxWidth: '480px',
             width: '100%',
+            maxHeight: '90dvh',
+            overflowY: 'auto',
             padding: '1.75rem',
             border: '1px solid var(--border-light)',
             boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.7)'
@@ -1118,6 +1146,9 @@ const Penghuni = ({ user }) => {
                   borderRadius: '20px',
                   maxWidth: '520px',
                   width: '100%',
+                  maxHeight: '90dvh',
+                  overflowY: 'auto',
+                  margin: 'auto',
                   padding: '1.5rem',
                   boxShadow: '0 25px 60px rgba(0, 0, 0, 0.45)',
                   color: isLight ? '#0f172a' : '#f8fafc'

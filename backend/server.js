@@ -7221,7 +7221,7 @@ app.post('/api/merchants', (req, res) => {
     }
   } else {
     bonusAwarded = false;
-    responseMsg = 'Toko mitra berhasil didaftarkan dengan kuota awal 50 nota.';
+    responseMsg = 'Toko mitra berhasil didaftarkan. Klaim kode promo di kasir atau top up untuk isi saldo nota.';
   }
 
   // Batasi komisi maksimal 500 perak sesuai aturan
@@ -7257,14 +7257,16 @@ app.post('/api/merchants', (req, res) => {
     referredByCode: bonusAwarded ? cleanReferral : null,
     notaHistory: [
       {
-        id: 'NOTA-WELCOME-' + (bonusAwarded ? '500-' : '50-') + Date.now(),
+        id: 'NOTA-WELCOME-' + (bonusAwarded ? '500-' : '0-') + Date.now(),
         type: bonusAwarded ? 'referral_welcome_500' : 'welcome_quota',
         amount: initialSaldoNota,
         addedNota: initialKuotaNota,
         balanceAfter: initialSaldoNota,
-        description: bonusAwarded 
-          ? 'Bonus Referral Selamat Datang: 500 Kuota Nota Kasir Gratis (Rp 50.000)' 
-          : 'Bonus kuota selamat datang (50 lembar nota @ Rp 100)',
+        description: bonusAwarded
+          ? 'Bonus Referral Selamat Datang: 500 Kuota Nota Kasir Gratis (Rp 50.000)'
+          : (initialSaldoNota > 0
+            ? `Saldo nota awal Rp ${initialSaldoNota.toLocaleString('id-ID')}`
+            : 'Pendaftaran toko baru tanpa kode referral (Saldo awal Rp 0)'),
         createdAt: new Date().toISOString()
       }
     ],

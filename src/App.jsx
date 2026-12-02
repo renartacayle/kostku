@@ -333,6 +333,59 @@ function App() {
 
   // Listen for user profile updates across all pages (PFP, name, phone, etc.)
   useEffect(() => {
+    const handleGlobalEscape = (e) => {
+      if (e.key !== 'Escape' || e.defaultPrevented || e.isComposing) return;
+      const activeTag = document.activeElement?.tagName?.toLowerCase();
+      if (activeTag === 'select') return;
+
+      // 1. Close FabFanMenu command card if open
+      const quickCard = document.querySelector('.quick-action-card');
+      if (quickCard) {
+        const fabBackdrop = Array.from(document.querySelectorAll('div')).find((el) => {
+          const st = window.getComputedStyle(el);
+          return st.position === 'fixed' && st.zIndex === '9980';
+        });
+        if (fabBackdrop) {
+          fabBackdrop.click();
+          return;
+        }
+      }
+
+      // 2. Locate topmost fixed modal backdrop covering viewport
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      const backdrops = Array.from(document.querySelectorAll('body > div, #root div'))
+        .filter((el) => {
+          const st = window.getComputedStyle(el);
+          if (st.position !== 'fixed' || st.pointerEvents === 'none' || st.display === 'none' || st.visibility === 'hidden') return false;
+          const r = el.getBoundingClientRect();
+          return r.width >= vw * 0.8 && r.height >= vh * 0.8 && el.firstElementChild;
+        })
+        .sort((a, b) => (parseInt(window.getComputedStyle(a).zIndex, 10) || 0) - (parseInt(window.getComputedStyle(b).zIndex, 10) || 0));
+
+      const topBackdrop = backdrops[backdrops.length - 1];
+      if (!topBackdrop) return;
+
+      // Prefer explicit close button inside dialog, otherwise dispatch backdrop self-click
+      const closeBtn = Array.from(topBackdrop.querySelectorAll('button:not(:disabled)')).find((btn) => {
+        if (btn.offsetParent === null) return false;
+        const label = `${btn.getAttribute('aria-label') || ''} ${btn.getAttribute('title') || ''} ${btn.textContent || ''}`.trim().toLowerCase();
+        if (/^(batal|tutup|close|tutup struk)$/.test(label) || label.includes('tutup modal') || label.includes('close')) return true;
+        return Boolean(btn.querySelector('svg.lucide-x')) && !(btn.textContent || '').trim();
+      });
+
+      if (closeBtn) {
+        closeBtn.click();
+      } else {
+        topBackdrop.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+      }
+    };
+
+    window.addEventListener('keydown', handleGlobalEscape);
+    return () => window.removeEventListener('keydown', handleGlobalEscape);
+  }, []);
+
+  useEffect(() => {
     const handleUserUpdated = (e) => {
       if (e.detail) {
         const normalized = normalizeDefaultRole(e.detail);

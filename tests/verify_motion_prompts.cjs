@@ -1,24 +1,34 @@
 const puppeteer = require('/home/rena/.gemini/antigravity/scratch/presenton/presentation-export/node_modules/puppeteer');
 const path = require('path');
+const fs = require('fs');
+const http = require('http');
 const { spawn } = require('child_process');
+const backendApp = require('../backend/server');
 
 const ARTIFACTS_DIR = '/home/rena/.gemini/antigravity/brain/5e83a2a2-d5d9-4295-9341-ea6fca47602c';
 
 async function main() {
+  fs.mkdirSync(ARTIFACTS_DIR, { recursive: true });
+  const backendServer = http.createServer(backendApp);
+  await new Promise((resolve) => backendServer.listen(3001, resolve));
+  console.log('Backend API running on port 3001');
+
   console.log('Starting preview server...');
   const server = spawn('npx', ['vite', 'preview', '--port', '4173', '--strictPort'], {
     cwd: '/home/rena/.gemini/antigravity/scratch/kostku',
-    stdio: 'pipe'
+    stdio: 'pipe',
+    detached: true
   });
 
   server.stdout.on('data', (d) => console.log('Server:', d.toString().trim()));
   server.stderr.on('data', (d) => console.error('Server err:', d.toString().trim()));
 
-  // Wait 3s for server to start
-  await new Promise((r) => setTimeout(r, 3000));
+  // Wait 2.5s for server to start
+  await new Promise((r) => setTimeout(r, 2500));
 
+  let browser;
   try {
-    const browser = await puppeteer.launch({
+    browser = await puppeteer.launch({
       headless: 'new',
       executablePath: '/usr/bin/google-chrome',
       args: ['--no-sandbox', '--disable-setuid-sandbox']
@@ -87,14 +97,18 @@ async function main() {
     await page.screenshot({ path: path.join(ARTIFACTS_DIR, '04_motion_labs_showcase.png') });
     console.log('Captured 04_motion_labs_showcase.png');
 
-    await browser.close();
     console.log('Puppeteer testing complete!');
   } finally {
-    server.kill();
+    if (browser) await browser.close();
+    try { process.kill(-server.pid, 'SIGKILL'); } catch (_) { server.kill('SIGKILL'); }
+    if (typeof backendServer.closeAllConnections === 'function') backendServer.closeAllConnections();
+    backendServer.close();
   }
 }
 
-main().catch((err) => {
-  console.error(err);
-  process.exit(1);
-});
+main()
+  .then(() => process.exit(0))
+  .catch((err) => {
+    console.error(err);
+    process.exit(1);
+  });

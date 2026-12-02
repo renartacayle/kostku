@@ -53,6 +53,18 @@ async function runTests() {
 
   // 4. POST /api/pos/orders with Recipe Deduction
   console.log('\n4. Testing POST /api/pos/orders with Automatic Inventory Deduction...');
+  const walletPosRes = await fetch(`${baseUrl}/api/wallet/account/pos`).then(r => r.json());
+  const activeStoreId = walletPosRes?.unifiedUid;
+  if (activeStoreId) {
+    const storeInfo = await fetch(`${baseUrl}/api/pos/store?merchantId=${encodeURIComponent(activeStoreId)}`).then(r => r.json());
+    if (Number(storeInfo?.saldoNota || 0) < 100) {
+      await fetch(`${baseUrl}/api/pos/topup-nota`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ amount: 5000, merchantId: activeStoreId })
+      });
+    }
+  }
   const stockBeforeOrderRes = await fetch(`${baseUrl}/api/pos/inventory`);
   const stockBeforeOrder = await stockBeforeOrderRes.json();
   const mieBahanBefore = stockBeforeOrder.inventory.find(i => i.id === 'INV-MIE').currentStock;
@@ -61,6 +73,7 @@ async function runTests() {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
+      storeId: activeStoreId,
       customerName: 'Budi Verifikasi Stok',
       customerPhone: '081299990001',
       items: [

@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { QrCode, X, Camera, Upload, ArrowRight, Phone, AlertCircle, Sparkles } from 'lucide-react';
 import { useTheme } from '../context/ThemeContext';
@@ -539,28 +540,32 @@ export function QrScannerPanel({
 }
 
 export default function QrClaimScannerModal({ isOpen, onClose, onTokenResolved = null }) {
-  if (!isOpen) return null;
+  if (!isOpen || typeof document === 'undefined') return null;
 
-  return (
+  return createPortal(
     <div
       data-testid="landing-qr-modal"
-      onClick={() => {
-        if (typeof onClose === 'function') onClose();
+      onClick={(e) => {
+        if (e.target === e.currentTarget && typeof onClose === 'function') onClose();
       }}
       style={{
         position: 'fixed',
         inset: 0,
-        zIndex: 1200,
+        zIndex: 999999,
         background: 'rgba(15, 23, 42, 0.72)',
         backdropFilter: 'blur(6px)',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
+        overflowY: 'auto',
         padding: '12px',
         boxSizing: 'border-box'
       }}
     >
-      <div style={{ width: 'min(94vw, 420px)', maxHeight: '90vh', overflowY: 'auto' }}>
+      <div
+        onClick={(e) => e.stopPropagation()}
+        style={{ width: 'min(94vw, 420px)', maxHeight: '90dvh', overflowY: 'auto', margin: 'auto' }}
+      >
         <QrScannerPanel
           isActive={isOpen}
           onClose={onClose}
@@ -568,6 +573,7 @@ export default function QrClaimScannerModal({ isOpen, onClose, onTokenResolved =
           containerTestId="landing-qr-modal-card"
         />
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

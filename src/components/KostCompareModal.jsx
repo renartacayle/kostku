@@ -23,25 +23,33 @@ export default function KostCompareModal({ isOpen, onClose, kosts = [] }) {
   };
 
   return (
-    <div style={{
-      position: 'fixed',
-      inset: 0,
-      background: 'rgba(0, 0, 0, 0.75)',
-      backdropFilter: 'blur(10px)',
-      zIndex: 10000,
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'center',
-      padding: '1rem',
-      animation: 'fadeIn 0.2s ease-out'
-    }}>
+    <div
+      style={{
+        position: 'fixed',
+        inset: 0,
+        background: 'rgba(0, 0, 0, 0.75)',
+        backdropFilter: 'blur(10px)',
+        zIndex: 999999,
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        overflowY: 'auto',
+        padding: '1rem',
+        animation: 'fadeIn 0.2s ease-out'
+      }}
+      onClick={(e) => {
+        if (e.target === e.currentTarget && typeof onClose === 'function') onClose();
+      }}
+    >
       <div style={{
         background: isLight ? '#ffffff' : '#0f172a',
         border: isLight ? '1px solid #e2e8f0' : '1px solid rgba(59, 130, 246, 0.3)',
         borderRadius: '24px',
         maxWidth: '960px',
         width: '100%',
-        maxHeight: '90vh',
+        maxHeight: '90dvh',
+        overflowY: 'auto',
+        margin: 'auto',
         display: 'flex',
         flexDirection: 'column',
         boxShadow: isLight

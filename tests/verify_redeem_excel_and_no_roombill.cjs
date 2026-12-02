@@ -35,8 +35,13 @@ function request(method, path, body = null) {
 async function runTests() {
   console.log('🧪 Starting Verification: Redeem Codes, Excel Export, and Room Bill Removal...');
 
-  // 1. Get Store Info
-  const storeRes = await request('GET', '/api/pos/store');
+  // 1. Get Store Info via unified POS wallet alias + explicit merchantId
+  const walletPosRes = await request('GET', '/api/wallet/account/pos');
+  assert.strictEqual(walletPosRes.status, 200, 'Should resolve canonical POS UID');
+  const sharedUid = walletPosRes.body.unifiedUid;
+  assert.ok(sharedUid, 'Canonical POS UID must exist');
+
+  const storeRes = await request('GET', `/api/pos/store?merchantId=${encodeURIComponent(sharedUid)}`);
   assert.strictEqual(storeRes.status, 200, 'Should fetch store info successfully');
   const targetStoreId = storeRes.body.merchantId || storeRes.body.uid;
   const initialSaldo = Number(storeRes.body.saldoNota || 0);
@@ -89,6 +94,7 @@ async function runTests() {
   // 5. Verify Room Bill (ROOM_BILL) is Permanently Rejected
   // Create a test order first
   const orderRes = await request('POST', '/api/pos/orders', {
+    storeId: targetStoreId,
     tableNumber: 'Meja 09',
     customerName: 'Test Penghuni Kamar',
     customerPhone: '081299998888',
@@ -110,7 +116,7 @@ async function runTests() {
   console.log(`✅ [5/5] Room Bill Blocked: "${payRoomBillRes.body.error}"`);
 
   // 6. Verify Headless XLSX Generation
-  const ordersListRes = await request('GET', '/api/pos/orders');
+  const ordersListRes = await request('GET', `/api/pos/orders?merchantId=${encodeURIComponent(targetStoreId)}`);
   const orders = ordersListRes.body || [];
   const testWb = XLSX.utils.book_new();
   const testData = orders.map((o, idx) => ({
