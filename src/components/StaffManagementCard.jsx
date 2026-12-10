@@ -356,10 +356,10 @@ export default function StaffManagementCard({ user, selectedStaffId, onSelectSta
       setActionMsg(
         res?.message || (
           formAccountRole === 'owner'
-            ? 'Akun Owner berhasil dibuat dengan hak akses penuh setara Owner!'
+            ? `Akun Owner berhasil dibuat!${!cleanEmail && formData.phone.trim() ? ` (Login di HP pakai No. WA ${formData.phone.trim()} + password: ${effectivePassword})` : ''}`
             : (formAccountRole === 'admin'
-                ? 'Akun Admin berhasil dibuat (akses setara Owner tanpa izin tarik dana).'
-                : `Akun ${formStaffType === 'mitra' ? 'Karyawan Kasir POS' : 'Karyawan Kost'} berhasil dibuat!`)
+                ? `Akun Admin berhasil dibuat!${!cleanEmail && formData.phone.trim() ? ` (Login di HP pakai No. WA ${formData.phone.trim()} + password: ${effectivePassword})` : ''}`
+                : `Akun ${formStaffType === 'mitra' ? 'Karyawan Kasir POS' : 'Karyawan Kost'} berhasil dibuat!${!cleanEmail && formData.phone.trim() ? ` (Login di HP pakai No. WA ${formData.phone.trim()} + password: ${effectivePassword})` : ''}`)
         )
       );
       setTimeout(() => setActionMsg(null), 4000);
@@ -1844,6 +1844,9 @@ export default function StaffManagementCard({ user, selectedStaffId, onSelectSta
                           className="input-field"
                         />
                       </div>
+                    </div>
+                    <div style={{ fontSize: '0.73rem', color: modalSubText, lineHeight: 1.4, marginTop: '-2px' }}>
+                      💡 Disarankan isi <strong>Gmail aktif di HP</strong> staf/co-owner agar bisa 1-klik Login Google. Jika hanya isi No. WA, staf login pakai <strong>No. WA + Password</strong> (default: <code>kostku123</code>).
                     </div>
 
                     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))', gap: '10px' }}>

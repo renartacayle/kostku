@@ -53,6 +53,7 @@ export default function Login({ onLogin }) {
   // Google Sign-In State: Default new account role to 'owner'
   const [googleRole] = useState('owner');
   const [googleLoading, setGoogleLoading] = useState(false);
+  const [unregisteredGooglePrompt, setUnregisteredGooglePrompt] = useState(null);
 
   // Anti-Bot Honeypot Trap
   const [honeypot, setHoneypot] = useState('');
@@ -61,6 +62,7 @@ export default function Login({ onLogin }) {
   const [googleClientId, setGoogleClientId] = useState('');
 
   const mainGoogleBtnContainerRef = useRef(null);
+  const loginIdInputRef = useRef(null);
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -90,6 +92,7 @@ export default function Login({ onLogin }) {
     try {
       setGoogleLoading(true);
       setError('');
+      setUnregisteredGooglePrompt(null);
 
       const decoded = decodeGoogleCredential(response.credential);
       if (decoded?.email) {
@@ -102,7 +105,9 @@ export default function Login({ onLogin }) {
           });
           if (sp.get('redirect')) regParams.set('redirect', sp.get('redirect'));
           if (sp.get('returnOrigin')) regParams.set('returnOrigin', sp.get('returnOrigin'));
-          navigate(`/register?${regParams.toString()}`, {
+          setUnregisteredGooglePrompt({
+            email: decoded.email,
+            regUrl: `/register?${regParams.toString()}`,
             state: {
               googleCredential: response.credential,
               googleProfile: decoded
@@ -176,7 +181,9 @@ export default function Login({ onLogin }) {
                   });
                   if (sp.get('redirect')) regParams.set('redirect', sp.get('redirect'));
                   if (sp.get('returnOrigin')) regParams.set('returnOrigin', sp.get('returnOrigin'));
-                  navigate(`/register?${regParams.toString()}`, {
+                  setUnregisteredGooglePrompt({
+                    email: profile.email,
+                    regUrl: `/register?${regParams.toString()}`,
                     state: {
                       googleProfile: profile,
                       googleToken: tokenResponse.access_token
@@ -339,6 +346,7 @@ export default function Login({ onLogin }) {
     e.preventDefault();
     setLoading(true);
     setError('');
+    setUnregisteredGooglePrompt(null);
 
     // Check Honeypot trap
     if (honeypot.trim()) {
@@ -530,6 +538,51 @@ export default function Login({ onLogin }) {
               </div>
             )}
 
+            {unregisteredGooglePrompt && (
+              <div data-testid="login-google-unregistered-prompt" style={{
+                background: isLight ? '#fffbeb' : 'rgba(245, 158, 11, 0.14)',
+                border: '1px solid rgba(245, 158, 11, 0.45)',
+                color: isLight ? '#92400e' : '#fde68a',
+                padding: '0.9rem 1rem',
+                borderRadius: '12px',
+                marginBottom: '1.15rem',
+                fontSize: '0.82rem',
+                lineHeight: 1.45
+              }}>
+                <div style={{ fontWeight: 800, marginBottom: '4px', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                  <AlertCircle size={15} style={{ flexShrink: 0 }} />
+                  <span>Akun Google ({unregisteredGooglePrompt.email}) belum terdaftar</span>
+                </div>
+                <p style={{ margin: '0 0 10px' }}>
+                  Jika Anda sudah ditambahkan oleh Owner Kasir lewat <strong>No. WhatsApp / Nama Akun</strong> atau memakai Gmail lain, silakan login lewat form <strong>Email / Nama Akun + Password</strong> di bawah (password default: <code>kostku123</code>).
+                </p>
+                <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                  <button
+                    type="button"
+                    onClick={() => navigate(unregisteredGooglePrompt.regUrl, { state: unregisteredGooglePrompt.state })}
+                    className="btn btn-primary btn-sm"
+                    style={{ fontSize: '0.78rem', padding: '6px 12px' }}
+                  >
+                    Daftar Akun Baru
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setUnregisteredGooglePrompt(null);
+                      setTimeout(() => {
+                        loginIdInputRef.current?.focus();
+                        loginIdInputRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                      }, 50);
+                    }}
+                    className="btn btn-secondary btn-sm"
+                    style={{ fontSize: '0.78rem', padding: '6px 12px' }}
+                  >
+                    Login Pakai Password / WA
+                  </button>
+                </div>
+              </div>
+            )}
+
             {error && (
               <div style={{
                 background: 'rgba(239, 68, 68, 0.15)',
@@ -631,11 +684,12 @@ export default function Login({ onLogin }) {
                   Email atau Nama Akun
                 </label>
                 <input 
+                  ref={loginIdInputRef}
                   type="text" 
                   required
                   value={loginId} 
                   onChange={e => setLoginId(e.target.value)}
-                  placeholder="nama@email.com atau nama akun" 
+                  placeholder="nama@email.com, no. WA, atau nama akun" 
                   className="input-field"
                 />
               </div>

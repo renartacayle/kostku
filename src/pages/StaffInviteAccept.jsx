@@ -287,8 +287,12 @@ export default function StaffInviteAccept({ activeUser, onLogin }) {
                 {acceptedResult.user?.phone && (
                   <div>No. WhatsApp Login: <strong style={{ color: textPrimary }}>{acceptedResult.user.phone}</strong></div>
                 )}
-                {acceptedResult.user?.email && (
+                {acceptedResult.user?.email ? (
                   <div>Gmail Login: <strong style={{ color: textPrimary }}>{acceptedResult.user.email}</strong></div>
+                ) : (
+                  <div style={{ fontSize: '0.76rem', color: isLight ? '#b45309' : '#fcd34d' }}>
+                    Catatan: Tanpa Gmail, login di perangkat lain menggunakan <strong>No. WhatsApp + Password</strong> (bukan tombol Google).
+                  </div>
                 )}
               </div>
 
@@ -585,6 +589,11 @@ export default function StaffInviteAccept({ activeUser, onLogin }) {
                       boxSizing: 'border-box'
                     }}
                   />
+                  {invite.channel !== 'email' && (
+                    <div style={{ fontSize: '0.71rem', color: textSecondary, marginTop: '4px', lineHeight: 1.35 }}>
+                      Disarankan isi Gmail aktif di HP agar bisa 1-klik Login Google.
+                    </div>
+                  )}
                 </div>
               </div>
 

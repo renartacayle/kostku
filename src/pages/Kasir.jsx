@@ -111,7 +111,8 @@ import {
   apiPreviewPoolCheckout,
   apiCreateMerchant,
   apiSuggestMerchant,
-  apiDeleteAccount
+  apiDeleteAccount,
+  resolveApiUrl
 } from '../services/api';
 import KasirAnalyticsModal from '../components/kasir/KasirAnalyticsModal';
 import KasirInventoryModal from '../components/kasir/KasirInventoryModal';
@@ -586,7 +587,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
       }
     } catch (_) {}
 
-    fetch(`/api/pos/categories?merchantId=${encodeURIComponent(effectiveAccountId)}&ownerId=${encodeURIComponent(effectiveAccountId)}`, {
+    fetch(resolveApiUrl(`/api/pos/categories?merchantId=${encodeURIComponent(effectiveAccountId)}&ownerId=${encodeURIComponent(effectiveAccountId)}`), {
       headers: {
         ...(user?.id ? { 'x-user-id': String(user.id) } : {}),
         ...(isDemoKasir ? { 'x-demo-mode': 'true' } : {})
@@ -1134,7 +1135,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
         try {
           localStorage.setItem(`kostku_categories_${effectiveAccountId}`, JSON.stringify(nextCats));
         } catch (_) {}
-        fetch('/api/pos/categories', {
+        fetch(resolveApiUrl('/api/pos/categories'), {
           method: 'POST',
           headers: buildPosJsonHeaders(),
           body: JSON.stringify({ category: targetCategory, merchantId: effectiveAccountId, ownerId: ownerIdVal || effectiveAccountId })
@@ -1316,7 +1317,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
     try {
       setSavingStore(true);
       setStoreSaveMsg('');
-      const res = await fetch('/api/pos/store', {
+      const res = await fetch(resolveApiUrl('/api/pos/store'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload)
@@ -1416,7 +1417,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
       let finalUrl = targetUrl;
 
       if ((parsed.lat === null || parsed.lng === null) && (parsed.isShortLink || parsed.isGoogleMapsUrl || parsed.placeName)) {
-        const resResolve = await fetch('/api/pos/resolve-gmaps-link', {
+        const resResolve = await fetch(resolveApiUrl('/api/pos/resolve-gmaps-link'), {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ url: targetUrl })
@@ -1451,7 +1452,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
       const nextLocation = (storeForm.location ?? storeInfo.location ?? '').trim();
 
       if (nextStoreName && nextLocation) {
-        const saveRes = await fetch('/api/pos/store', {
+        const saveRes = await fetch(resolveApiUrl('/api/pos/store'), {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -1531,7 +1532,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
       setCreatingStore(true);
       setCreateStoreError('');
       const selectedMode = 'mitra';
-      const res = await fetch('/api/pos/stores', {
+      const res = await fetch(resolveApiUrl('/api/pos/stores'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -1593,7 +1594,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
   const handleDeletePosStore = async (targetStoreId, targetStoreName) => {
     try {
       const ownerQs = `ownerId=${encodeURIComponent(user?.id || user?.uid || effectiveAccountId)}`;
-      const res = await fetch(`/api/pos/stores/${encodeURIComponent(targetStoreId)}?${ownerQs}`, {
+      const res = await fetch(resolveApiUrl(`/api/pos/stores/${encodeURIComponent(targetStoreId)}?${ownerQs}`), {
         method: 'DELETE',
         headers: {
           ...(user?.id ? { 'x-user-id': String(user.id) } : {})
@@ -1665,7 +1666,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
     try {
       setClaimingNotaCode(true);
       setClaimNotaFeedback(null);
-      let res = await fetch('/api/pos/claim-nota-code', {
+      let res = await fetch(resolveApiUrl('/api/pos/claim-nota-code'), {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -1681,7 +1682,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
       let data = await parseJsonSafe(res);
       if (res.status === 404) {
         // Fallback check against custom owner redeem codes if not found in promo/referral registry
-        const fallbackRes = await fetch('/api/pos/redeem-code/claim', {
+        const fallbackRes = await fetch(resolveApiUrl('/api/pos/redeem-code/claim'), {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ code: cleanCode, storeId: targetStoreId })
@@ -1766,7 +1767,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
     if (savingStoreMode) return;
     try {
       setSavingStoreMode(true);
-      const res = await fetch('/api/pos/store', {
+      const res = await fetch(resolveApiUrl('/api/pos/store'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -2010,7 +2011,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
 
     try {
       setApplyingDiscount(true);
-      const res = await fetch(`/api/pos/orders/${selectedOrderForDiscount.id}/apply-discount`, {
+      const res = await fetch(resolveApiUrl(`/api/pos/orders/${selectedOrderForDiscount.id}/apply-discount`), {
         method: 'POST',
         headers: buildPosJsonHeaders(),
         body: JSON.stringify({
@@ -2047,7 +2048,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
     try {
       setLoyaltyLoading(true);
       setLoyaltyFeedback('');
-      const res = await fetch(`/api/pos/loyalty/${cleanPhone}`);
+      const res = await fetch(resolveApiUrl(`/api/pos/loyalty/${cleanPhone}`));
       const data = await parseJsonIfOk(res);
       if (!res.ok || !data) throw new Error('Data member tidak ditemukan');
       setLoyaltyData(data);
@@ -2067,7 +2068,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
     }
 
     try {
-      const res = await fetch('/api/pos/loyalty/grant-points', {
+      const res = await fetch(resolveApiUrl('/api/pos/loyalty/grant-points'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -2091,7 +2092,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
   const handleGrantStamp = async (delta = 1) => {
     if (!loyaltyData?.phone) return;
     try {
-      const res = await fetch('/api/pos/loyalty/grant-stamp', {
+      const res = await fetch(resolveApiUrl('/api/pos/loyalty/grant-stamp'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -2114,7 +2115,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
     if (!loyaltyData?.phone) return;
     if (!confirm(`Klaim reward ${loyaltyData.maxStamps} stamp untuk ${loyaltyData.name}?`)) return;
     try {
-      const res = await fetch('/api/pos/loyalty/grant-stamp', {
+      const res = await fetch(resolveApiUrl('/api/pos/loyalty/grant-stamp'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -2154,7 +2155,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
       if (delStoreId) delParams.set('storeId', delStoreId);
       if (effectiveAccountId) delParams.set('ownerId', effectiveAccountId);
       const delQuery = delParams.toString();
-      await fetch(`/api/pos/products/${encodeURIComponent(productId)}${delQuery ? `?${delQuery}` : ''}`, {
+      await fetch(resolveApiUrl(`/api/pos/products/${encodeURIComponent(productId)}${delQuery ? `?${delQuery}` : ''}`), {
         method: 'DELETE',
         headers: {
           ...(user?.id ? { 'x-user-id': String(user.id) } : {}),
@@ -2204,9 +2205,9 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
         .join('&');
 
       const [resOrders, resTables, resConfig, resStore, consolidatedRes] = await Promise.all([
-        fetch(`/api/pos/orders${ordersQuery ? `?${ordersQuery}` : ''}`, { headers: posHeaders }),
-        fetch(`/api/pos/tables${ordersQuery ? `?${ordersQuery}` : scopedSuffix}`, { headers: posHeaders }),
-        fetch('/api/pos/config/tripay', { headers: posHeaders }),
+        fetch(resolveApiUrl(`/api/pos/orders${ordersQuery ? `?${ordersQuery}` : ''}`), { headers: posHeaders }),
+        fetch(resolveApiUrl(`/api/pos/tables${ordersQuery ? `?${ordersQuery}` : scopedSuffix}`), { headers: posHeaders }),
+        fetch(resolveApiUrl('/api/pos/config/tripay'), { headers: posHeaders }),
         fetch(storeEndpoint, { headers: posHeaders }),
         apiGetPosConsolidatedSummary(ownerIdVal || effectiveAccountId).catch(() => null)
       ]);
@@ -2252,7 +2253,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
             branches: []
           };
 
-          fetch('/api/pos/register-umkm', {
+          fetch(resolveApiUrl('/api/pos/register-umkm'), {
             method: 'POST',
             headers: {
               'Content-Type': 'application/json',
@@ -2299,8 +2300,8 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
       ].filter(Boolean).join('&');
       const shiftsQuery = shiftsQueryParams ? `?${shiftsQueryParams}` : '';
       const [resProd, resShifts] = await Promise.all([
-        fetch(`/api/pos/products?${prodQuery}`, { headers: posHeaders }),
-        fetch(`/api/pos/shifts${shiftsQuery}`, { headers: posHeaders })
+        fetch(resolveApiUrl(`/api/pos/products?${prodQuery}`), { headers: posHeaders }),
+        fetch(resolveApiUrl(`/api/pos/shifts${shiftsQuery}`), { headers: posHeaders })
       ]);
       const [remoteProds, remoteShiftsPayload] = await Promise.all([
         parseJsonIfOk(resProd),
@@ -2418,7 +2419,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
 
     const sendHeartbeat = async () => {
       try {
-        const res = await fetch('/api/pos/store/heartbeat', {
+        const res = await fetch(resolveApiUrl('/api/pos/store/heartbeat'), {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -2437,7 +2438,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
 
     const sendOffline = () => {
       try {
-        fetch('/api/pos/store/offline', {
+        fetch(resolveApiUrl('/api/pos/store/offline'), {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -2482,7 +2483,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
     const pollQs = pollParams.toString();
     const interval = setInterval(async () => {
       try {
-        const res = await fetch(`/api/pos/orders${pollQs ? `?${pollQs}` : ''}`, {
+        const res = await fetch(resolveApiUrl(`/api/pos/orders${pollQs ? `?${pollQs}` : ''}`), {
           headers: {
             ...(user?.id ? { 'x-user-id': String(user.id) } : {}),
             ...(user?.role ? { 'x-user-role': String(user.role) } : {})
@@ -2607,7 +2608,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
   // 2. Kitchen / Cashier Actions
   const handleAccOrder = async (orderId) => {
     try {
-      const res = await fetch(`/api/pos/orders/${orderId}/acc`, {
+      const res = await fetch(resolveApiUrl(`/api/pos/orders/${orderId}/acc`), {
         method: 'POST',
         headers: buildPosJsonHeaders(),
         body: JSON.stringify({
@@ -2631,7 +2632,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
     const reason = prompt('Masukkan alasan penolakan pesanan:', 'Bahan baku habis');
     if (!reason) return;
     try {
-      const res = await fetch(`/api/pos/orders/${orderId}/reject`, {
+      const res = await fetch(resolveApiUrl(`/api/pos/orders/${orderId}/reject`), {
         method: 'POST',
         headers: buildPosJsonHeaders(),
         body: JSON.stringify({
@@ -2648,7 +2649,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
 
   const handleSwitchPosStore = async (targetId) => {
     try {
-      const res = await fetch('/api/pos/store/switch', {
+      const res = await fetch(resolveApiUrl('/api/pos/store/switch'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -2704,7 +2705,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
     try {
       setSavingTable(true);
       setTableActionFeedback(null);
-      const res = await fetch('/api/pos/tables', {
+      const res = await fetch(resolveApiUrl('/api/pos/tables'), {
         method: 'POST',
         headers: buildPosJsonHeaders(),
         body: JSON.stringify({
@@ -2736,7 +2737,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
     try {
       setSavingTable(true);
       setTableActionFeedback(null);
-      const res = await fetch(`/api/pos/tables/${encodeURIComponent(tableId)}`, {
+      const res = await fetch(resolveApiUrl(`/api/pos/tables/${encodeURIComponent(tableId)}`), {
         method: 'PUT',
         headers: buildPosJsonHeaders(),
         body: JSON.stringify({
@@ -2766,7 +2767,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
       if (storeInfo?.merchantId || storeInfo?.uid) tParams.set('storeId', storeInfo.merchantId || storeInfo.uid);
       if (ownerIdVal || effectiveAccountId) tParams.set('ownerId', ownerIdVal || effectiveAccountId);
       const tQs = tParams.toString();
-      const res = await fetch(`/api/pos/tables/${encodeURIComponent(tableId)}${tQs ? `?${tQs}` : ''}`, {
+      const res = await fetch(resolveApiUrl(`/api/pos/tables/${encodeURIComponent(tableId)}${tQs ? `?${tQs}` : ''}`), {
         method: 'DELETE',
         headers: {
           ...(user?.id ? { 'x-user-id': String(user.id) } : {}),
@@ -2809,7 +2810,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
       setPosTopupLoading(true);
       const chosenAmount = nominal || posTopupAmount || 10000;
       const chosenQuota = Math.max(1, Math.floor(chosenAmount / 100));
-      const res = await fetch('/api/pos/topup-tripay', {
+      const res = await fetch(resolveApiUrl('/api/pos/topup-tripay'), {
         method: 'POST',
         headers: buildPosJsonHeaders(),
         body: JSON.stringify({
@@ -2845,7 +2846,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
     try {
       setTripayCheckingStatus(true);
       setTripayStatusFeedback(null);
-      const res = await fetch('/api/pos/topup-tripay/confirm', {
+      const res = await fetch(resolveApiUrl('/api/pos/topup-tripay/confirm'), {
         method: 'POST',
         headers: buildPosJsonHeaders(),
         body: JSON.stringify({
@@ -2889,7 +2890,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
       setPosTopupLoading(true);
       const chosenAmount = nominal || posTopupAmount || 10000;
       const chosenQuota = Math.max(1, Math.floor(chosenAmount / Math.max(1, storeNotaFeeIdr)));
-      const res = await fetch('/api/pos/topup-nota', {
+      const res = await fetch(resolveApiUrl('/api/pos/topup-nota'), {
         method: 'POST',
         headers: buildPosJsonHeaders(),
         body: JSON.stringify({
@@ -2935,7 +2936,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
       return;
     }
     try {
-      const res = await fetch(`/api/pos/orders/${orderId}/confirm-payment`, {
+      const res = await fetch(resolveApiUrl(`/api/pos/orders/${orderId}/confirm-payment`), {
         method: 'POST',
         headers: buildPosJsonHeaders(),
         body: JSON.stringify({
@@ -2970,7 +2971,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
     if (savingFeeBearer) return;
     setSavingFeeBearer(true);
     try {
-      const res = await fetch('/api/pos/store/fee-settings', {
+      const res = await fetch(resolveApiUrl('/api/pos/store/fee-settings'), {
         method: 'POST',
         headers: buildPosJsonHeaders(),
         body: JSON.stringify({
@@ -3014,7 +3015,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
           customerDiscountMinOrder: Math.max(0, Number(customDiscountCfg.customerDiscountMinOrder) || 0)
         } : {})
       };
-      const res = await fetch('/api/pos/store/fee-settings', {
+      const res = await fetch(resolveApiUrl('/api/pos/store/fee-settings'), {
         method: 'POST',
         headers: buildPosJsonHeaders(),
         body: JSON.stringify(payload)
@@ -3048,7 +3049,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
 
   const handleCompleteOrder = async (orderId) => {
     try {
-      const res = await fetch(`/api/pos/orders/${orderId}/complete`, {
+      const res = await fetch(resolveApiUrl(`/api/pos/orders/${orderId}/complete`), {
         method: 'POST',
         headers: buildPosJsonHeaders(),
         body: JSON.stringify({
@@ -3066,7 +3067,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
   const loadRedeemCodes = async () => {
     try {
       setLoadingRedeemCodes(true);
-      const res = await fetch('/api/pos/redeem-codes');
+      const res = await fetch(resolveApiUrl('/api/pos/redeem-codes'));
       const data = await res.json();
       if (res.ok && data.codes) {
         setRedeemCodesList(data.codes);
@@ -3088,7 +3089,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
     try {
       setRedeemLoading(true);
       setRedeemFeedback(null);
-      const res = await fetch('/api/pos/redeem-code/claim', {
+      const res = await fetch(resolveApiUrl('/api/pos/redeem-code/claim'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -3141,7 +3142,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
     try {
       setCreatingRedeemCode(true);
       setCreateCodeFeedback(null);
-      const res = await fetch('/api/pos/redeem-codes', {
+      const res = await fetch(resolveApiUrl('/api/pos/redeem-codes'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -3350,7 +3351,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
       const pQs = new URLSearchParams();
       if (storeInfo?.merchantId || storeInfo?.uid) pQs.set('storeId', storeInfo.merchantId || storeInfo.uid);
       if (ownerIdVal || effectiveAccountId) pQs.set('ownerId', ownerIdVal || effectiveAccountId);
-      const res = await fetch(`/api/pos/promos${pQs.toString() ? `?${pQs.toString()}` : ''}`, {
+      const res = await fetch(resolveApiUrl(`/api/pos/promos${pQs.toString() ? `?${pQs.toString()}` : ''}`), {
         headers: {
           ...(user?.id ? { 'x-user-id': String(user.id) } : {}),
           ...(isDemoKasir ? { 'x-demo-mode': 'true' } : {})
@@ -3393,7 +3394,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
     try {
       setSavingPromo(true);
       setPromoSaveFeedback(null);
-      const res = await fetch('/api/pos/promos', {
+      const res = await fetch(resolveApiUrl('/api/pos/promos'), {
         method: 'POST',
         headers: buildPosJsonHeaders(),
         body: JSON.stringify({
@@ -3456,7 +3457,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
       if (effectiveAccountId) qs.set('merchantId', effectiveAccountId);
       const activeStoreId = storeInfo?.merchantId || storeInfo?.uid;
       if (activeStoreId) qs.set('storeId', activeStoreId);
-      const res = await fetch(`/api/pos/extras?${qs.toString()}`, {
+      const res = await fetch(resolveApiUrl(`/api/pos/extras?${qs.toString()}`), {
         headers: {
           ...(user?.id ? { 'x-user-id': String(user.id) } : {}),
           ...(isDemoKasir ? { 'x-demo-mode': 'true' } : {})
@@ -3560,7 +3561,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
 
   const handleToggleStoreExtra = async (ext) => {
     try {
-      const res = await fetch(`/api/pos/extras/${ext.id}`, {
+      const res = await fetch(resolveApiUrl(`/api/pos/extras/${ext.id}`), {
         method: 'PUT',
         headers: buildPosJsonHeaders(),
         body: JSON.stringify({ isAvailable: ext.isAvailable === false })
@@ -3575,7 +3576,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
 
   const handleDeleteStoreExtra = async (extraId) => {
     try {
-      const res = await fetch(`/api/pos/extras/${extraId}`, {
+      const res = await fetch(resolveApiUrl(`/api/pos/extras/${extraId}`), {
         method: 'DELETE',
         headers: {
           ...(user?.id ? { 'x-user-id': String(user.id) } : {}),
@@ -3597,7 +3598,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
       const pQs = new URLSearchParams();
       if (storeInfo?.merchantId || storeInfo?.uid) pQs.set('storeId', storeInfo.merchantId || storeInfo.uid);
       if (ownerIdVal || effectiveAccountId) pQs.set('ownerId', ownerIdVal || effectiveAccountId);
-      const res = await fetch(`/api/pos/promos/${id}/toggle${pQs.toString() ? `?${pQs.toString()}` : ''}`, {
+      const res = await fetch(resolveApiUrl(`/api/pos/promos/${id}/toggle${pQs.toString() ? `?${pQs.toString()}` : ''}`), {
         method: 'PUT',
         headers: buildPosJsonHeaders()
       });
@@ -3615,7 +3616,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
       const pQs = new URLSearchParams();
       if (storeInfo?.merchantId || storeInfo?.uid) pQs.set('storeId', storeInfo.merchantId || storeInfo.uid);
       if (ownerIdVal || effectiveAccountId) pQs.set('ownerId', ownerIdVal || effectiveAccountId);
-      const res = await fetch(`/api/pos/promos/${id}${pQs.toString() ? `?${pQs.toString()}` : ''}`, {
+      const res = await fetch(resolveApiUrl(`/api/pos/promos/${id}${pQs.toString() ? `?${pQs.toString()}` : ''}`), {
         method: 'DELETE',
         headers: {
           ...(user?.id ? { 'x-user-id': String(user.id) } : {}),
@@ -3665,7 +3666,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
       const iQs = new URLSearchParams();
       if (storeInfo?.merchantId || storeInfo?.uid) iQs.set('storeId', storeInfo.merchantId || storeInfo.uid);
       if (ownerIdVal || effectiveAccountId) iQs.set('ownerId', ownerIdVal || effectiveAccountId);
-      const res = await fetch(`/api/pos/inventory${iQs.toString() ? `?${iQs.toString()}` : ''}`, {
+      const res = await fetch(resolveApiUrl(`/api/pos/inventory${iQs.toString() ? `?${iQs.toString()}` : ''}`), {
         headers: {
           ...(user?.id ? { 'x-user-id': String(user.id) } : {}),
           ...(isDemoKasir ? { 'x-demo-mode': 'true' } : {})
@@ -3696,7 +3697,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
   const loadRecipes = async () => {
     try {
       setLoadingRecipes(true);
-      const res = await fetch('/api/pos/recipes', {
+      const res = await fetch(resolveApiUrl('/api/pos/recipes'), {
         headers: isDemoKasir ? { 'x-demo-mode': 'true' } : {}
       });
       if (res.ok) {
@@ -3725,7 +3726,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
     try {
       setSavingRestock(true);
       setRestockFeedback(null);
-      const res = await fetch('/api/pos/inventory/restock', {
+      const res = await fetch(resolveApiUrl('/api/pos/inventory/restock'), {
         method: 'POST',
         headers: buildPosJsonHeaders(),
         body: JSON.stringify({
@@ -3784,7 +3785,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
 
       // Send to server in background
       try {
-        await fetch('/api/pos/inventory/restock', {
+        await fetch(resolveApiUrl('/api/pos/inventory/restock'), {
           method: 'POST',
           headers: buildPosJsonHeaders(),
           body: JSON.stringify({
@@ -3821,7 +3822,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
     }
     try {
       setSavingNewInventory(true);
-      const res = await fetch('/api/pos/inventory', {
+      const res = await fetch(resolveApiUrl('/api/pos/inventory'), {
         method: 'POST',
         headers: buildPosJsonHeaders(),
         body: JSON.stringify({
@@ -3878,7 +3879,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
       const oid = user?.id || user?.uid || effectiveAccountId;
       if (oid) sp.append('ownerId', String(oid));
 
-      const res = await fetch(`/api/pos/analytics?${sp.toString()}`);
+      const res = await fetch(resolveApiUrl(`/api/pos/analytics?${sp.toString()}`));
       const data = await parseJsonSafe(res);
       if (res.ok && data) {
         setAnalyticsData(data);
@@ -3921,7 +3922,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
     }));
 
     try {
-      const res = await fetch(`/api/pos/orders/${orderId}/toggle-item`, {
+      const res = await fetch(resolveApiUrl(`/api/pos/orders/${orderId}/toggle-item`), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ itemIndex, isReady: !currentReady })
@@ -3939,7 +3940,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
     e.preventDefault();
     try {
       setSavingTripay(true);
-      const res = await fetch('/api/pos/config/tripay', {
+      const res = await fetch(resolveApiUrl('/api/pos/config/tripay'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(tripayConfig)
@@ -4298,7 +4299,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
     try {
       setClosingSubmitting(true);
       setClosingModalError('');
-      const res = await fetch('/api/pos/shifts/close', {
+      const res = await fetch(resolveApiUrl('/api/pos/shifts/close'), {
         method: 'POST',
         headers: buildPosJsonHeaders(),
         body: JSON.stringify(closingRecord)
@@ -4325,7 +4326,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
         closingData: savedShift
       }));
       if (storeInfo?.merchantId || storeInfo?.uid) {
-        fetch('/api/pos/store/offline', {
+        fetch(resolveApiUrl('/api/pos/store/offline'), {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ merchantId: storeInfo.merchantId || storeInfo.uid }),
@@ -4380,7 +4381,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
     const finalCustomerName = `Kasir Walk-in (${finalTable})`;
 
     try {
-      await fetch(`/api/pos/orders/${orderId}/table`, {
+      await fetch(resolveApiUrl(`/api/pos/orders/${orderId}/table`), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -4447,7 +4448,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
     setCashierLookupLoading(true);
     setCashierClaimFeedback(null);
     try {
-      const res = await fetch(`/api/pos/loyalty/customer/${encodeURIComponent(parsed.phone)}?storeId=${encodeURIComponent(sid)}`);
+      const res = await fetch(resolveApiUrl(`/api/pos/loyalty/customer/${encodeURIComponent(parsed.phone)}?storeId=${encodeURIComponent(sid)}`));
       const prof = await res.json();
       if (!res.ok) {
         setCashierClaimFeedback({ type: 'error', text: prof?.error || 'Data member QR Pribadi tidak ditemukan.' });
@@ -4518,7 +4519,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
     setCashierClaimFeedback(null);
     try {
       const sid = storeInfo.merchantId || storeInfo.uid || 'MTR-KASIR-MASTER';
-      const res = await fetch('/api/pos/loyalty/convert-to-voucher', {
+      const res = await fetch(resolveApiUrl('/api/pos/loyalty/convert-to-voucher'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -4687,7 +4688,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
       setCartLookupLoading(true);
       setPosCheckoutFeedback(null);
       const sid = storeInfo.merchantId || storeInfo.uid || 'MTR-KASIR-MASTER';
-      const profileRes = await fetch(`/api/pos/loyalty/customer/${encodeURIComponent(cleanPhone)}?storeId=${encodeURIComponent(sid)}`);
+      const profileRes = await fetch(resolveApiUrl(`/api/pos/loyalty/customer/${encodeURIComponent(cleanPhone)}?storeId=${encodeURIComponent(sid)}`));
       if (profileRes.ok) {
         const profData = await profileRes.json();
         setCartCustomerProfile({
@@ -4754,7 +4755,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
       return { ok: false, error: 'Scan QR Pribadi (KOSTKU-MEMBER:...) atau masukkan No. HP/WA pelanggan minimal 8 digit.' };
     }
     try {
-      const res = await fetch('/api/pos/loyalty/cashier-claim', {
+      const res = await fetch(resolveApiUrl('/api/pos/loyalty/cashier-claim'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -4786,7 +4787,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
     setShowCashierClaimModal(true);
     try {
       const sid = storeInfo.merchantId || storeInfo.uid || '';
-      const res = await fetch(`/api/pos/loyalty/unclaimed-orders${sid ? `?storeId=${encodeURIComponent(sid)}` : ''}`);
+      const res = await fetch(resolveApiUrl(`/api/pos/loyalty/unclaimed-orders${sid ? `?storeId=${encodeURIComponent(sid)}` : ''}`));
       if (res.ok) {
         const d = await res.json();
         const rows = Array.isArray(d?.orders) ? d.orders : [];
@@ -5846,7 +5847,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
                     ...(user?.id ? { 'x-user-id': String(user.id) } : {})
                   };
                   const cartSnapshot = { ...posCart };
-                  const res = await fetch('/api/pos/orders', {
+                  const res = await fetch(resolveApiUrl('/api/pos/orders'), {
                     method: 'POST',
                     headers: checkoutHeaders,
                     body: JSON.stringify({
@@ -5877,12 +5878,12 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
                   });
                   if (res.ok) {
                     const newO = await res.json();
-                    await fetch(`/api/pos/orders/${newO.id}/acc`, {
+                    await fetch(resolveApiUrl(`/api/pos/orders/${newO.id}/acc`), {
                       method: 'POST',
                       headers: checkoutHeaders,
                       body: JSON.stringify({ orderSnapshot: newO })
                     });
-                    const payRes = await fetch(`/api/pos/orders/${newO.id}/pay`, {
+                    const payRes = await fetch(resolveApiUrl(`/api/pos/orders/${newO.id}/pay`), {
                       method: 'POST',
                       headers: checkoutHeaders,
                       body: JSON.stringify({
@@ -21999,7 +22000,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
           loadRecipes();
         }}
         onRestockSubmit={async ({ inventoryId, addQty, notes, restockedBy }) => {
-          const res = await fetch('/api/pos/inventory/restock', {
+          const res = await fetch(resolveApiUrl('/api/pos/inventory/restock'), {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ inventoryId, addQty, notes, restockedBy })

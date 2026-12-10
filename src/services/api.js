@@ -28,6 +28,18 @@ export const getApiBaseUrl = () => {
   return '/api';
 };
 
+// Resolve any `/api/...` path against active API base URL (for web + Capacitor APK)
+export const resolveApiUrl = (path = '') => {
+  const clean = String(path || '').trim();
+  if (!clean || /^https?:\/\//i.test(clean)) return clean;
+  const base = getApiBaseUrl();
+  if (clean.startsWith('/api/')) {
+    return `${base}${clean.slice(4)}`;
+  }
+  if (clean === '/api') return base;
+  return `${base}${clean.startsWith('/') ? clean : `/${clean}`}`;
+};
+
 // Set custom online cloud API URL
 export const setCloudApiUrl = (url, enable = true) => {
   if (url) {
