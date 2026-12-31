@@ -367,6 +367,26 @@ div[style*="position: fixed"][style*="align-items: center"][style*="justify-cont
   max-width: min(100%, calc(100vw - 1.5rem));
 }
 
+/* Keep focused inputs inside modals visible when mobile keyboard overlays */
+div[style*="position: fixed"] input,
+div[style*="position: fixed"] textarea,
+div[style*="position: fixed"] select {
+  scroll-margin-bottom: 120px;
+}
+
+@media (max-height: 540px) {
+  div[style*="position: fixed"][style*="align-items: center"][style*="justify-content: center"],
+  .kasir-menu-modal-overlay {
+    align-items: flex-start !important;
+    padding-top: 0.5rem !important;
+    overflow-y: auto !important;
+  }
+  .kasir-menu-modal-sheet {
+    border-radius: 18px !important;
+    max-height: calc(100svh - 1rem) !important;
+  }
+}
+
 @media (min-width: 992px) {
   .grid-responsive-2col {
     grid-template-columns: 2fr 1fr;
