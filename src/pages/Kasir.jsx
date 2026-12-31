@@ -5005,6 +5005,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
                   <button
                     type="button"
                     onClick={() => {
+                      setShowMobileCartDrawer(false);
                       setActiveTab('promo');
                       loadPromos();
                     }}
@@ -11734,6 +11735,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
       {/* ── MOBILE SLIDE-UP CHECKOUT DRAWER ── */}
       {showMobileCartDrawer && (
         <div 
+          className="kasir-mobile-cart-overlay"
           onClick={() => setShowMobileCartDrawer(false)}
           style={{
             position: 'fixed',
@@ -11753,7 +11755,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
               borderTopLeftRadius: '22px',
               borderTopRightRadius: '22px',
               borderTop: `1px solid ${borderColor}`,
-              maxHeight: '85vh',
+              maxHeight: '88svh',
               overflowY: 'auto',
               padding: '0.75rem 1.25rem 2.5rem',
               boxShadow: '0 -10px 40px rgba(0, 0, 0, 0.4)'
@@ -12229,7 +12231,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
               <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
                 <input
                   type="text"
-                  autoFocus
+                  autoFocus={typeof window !== 'undefined' && window.innerWidth >= 768}
                   placeholder="Nama / Nomor Meja (cth: Meja 06)"
                   value={newTableName}
                   onChange={e => setNewTableName(e.target.value)}
@@ -12417,7 +12419,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
                               </label>
                               <input
                                 type="text"
-                                autoFocus
+                                autoFocus={typeof window !== 'undefined' && window.innerWidth >= 768}
                                 value={editingTableName}
                                 onChange={e => setEditingTableName(e.target.value)}
                                 onKeyDown={e => {
@@ -19512,7 +19514,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
                       placeholder="Ketik nama kategori baru (contoh: Kopi, Dessert, Paket Hemat)..."
                       value={newMenuForm.customCategory}
                       onChange={(e) => setNewMenuForm(prev => ({ ...prev, customCategory: e.target.value }))}
-                      autoFocus
+                      autoFocus={typeof window !== 'undefined' && window.innerWidth >= 768}
                       required
                       style={{
                         width: '100%',
@@ -20881,7 +20883,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
                   id="claim-nota-code-input"
                   data-testid="claim-nota-code-input"
                   type="text"
-                  autoFocus
+                  autoFocus={typeof window !== 'undefined' && window.innerWidth >= 768}
                   placeholder="Contoh: KASIR50K / KOSTKU500"
                   value={claimNotaCodeInput}
                   onChange={(e) => setClaimNotaCodeInput(e.target.value.toUpperCase())}
@@ -23517,7 +23519,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
             >
               <input
                 type="text"
-                autoFocus
+                autoFocus={typeof window !== 'undefined' && window.innerWidth >= 768}
                 data-testid="kasir-qr-scanner-manual-input"
                 placeholder="KOSTKU-MEMBER:081234567890"
                 value={kasirQrScanManual}
