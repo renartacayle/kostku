@@ -1043,6 +1043,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
   const [addMenuError, setAddMenuError] = useState('');
   const [savingMenu, setSavingMenu] = useState(false);
   const menuFileInputRef = useRef(null);
+  const menuCameraInputRef = useRef(null);
 
   // Dynamic Categories Isolated per Account (Owner & Staff):
   // 1. Base standard categories ('Makanan', 'Snack', 'Minuman')
@@ -1077,6 +1078,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
 
   const handleImageUpload = async (e) => {
     const file = e.target.files?.[0];
+    if (e.target) e.target.value = '';
     if (!file) return;
     try {
       setAddMenuError('');
@@ -1654,9 +1656,10 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
     } catch (_) {}
   };
 
-  const handleClaimNotaCode = async (e) => {
+  const handleClaimNotaCode = async (e, overrideCode = null) => {
     if (e) e.preventDefault();
-    const cleanCode = String(claimNotaCodeInput || '').trim().toUpperCase();
+    const cleanCode = String(overrideCode ?? claimNotaCodeInput ?? '').trim().toUpperCase();
+    if (overrideCode) setClaimNotaCodeInput(cleanCode);
     if (!cleanCode) {
       setClaimNotaFeedback({ type: 'error', message: 'Masukkan kode klaim saldo nota terlebih dahulu.' });
       return;
@@ -19735,7 +19738,15 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
                   </div>
                 )}
 
-                {/* Upload Button */}
+                {/* Upload Buttons: Direct Camera (capture="environment") + Gallery Picker */}
+                <input
+                  type="file"
+                  ref={menuCameraInputRef}
+                  accept="image/*"
+                  capture="environment"
+                  onChange={handleImageUpload}
+                  style={{ display: 'none' }}
+                />
                 <input
                   type="file"
                   ref={menuFileInputRef}
@@ -19743,29 +19754,54 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
                   onChange={handleImageUpload}
                   style={{ display: 'none' }}
                 />
-                <button
-                  type="button"
-                  onClick={() => menuFileInputRef.current && menuFileInputRef.current.click()}
-                  style={{
-                    width: '100%',
-                    padding: '10px 14px',
-                    borderRadius: '10px',
-                    border: '1.5px solid #2563eb',
-                    background: isLight ? '#eff6ff' : 'rgba(37, 99, 235, 0.15)',
-                    color: '#2563eb',
-                    fontSize: '0.8rem',
-                    fontWeight: 800,
-                    cursor: 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    gap: '6px',
-                    boxShadow: 'var(--shadow-sm)'
-                  }}
-                >
-                  <Upload size={15} />
-                  <span>{newMenuForm.image ? 'Unggah Foto Lain' : 'Ambil Foto Kamera / Galeri HP (Max 5MB)'}</span>
-                </button>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+                  <button
+                    type="button"
+                    onClick={() => menuCameraInputRef.current && menuCameraInputRef.current.click()}
+                    style={{
+                      width: '100%',
+                      padding: '10px 12px',
+                      borderRadius: '10px',
+                      border: '1.5px solid #059669',
+                      background: isLight ? '#ecfdf5' : 'rgba(16, 185, 129, 0.16)',
+                      color: isLight ? '#047857' : '#6ee7b7',
+                      fontSize: '0.78rem',
+                      fontWeight: 800,
+                      cursor: 'pointer',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: '6px',
+                      boxShadow: 'var(--shadow-sm)'
+                    }}
+                  >
+                    <Camera size={15} />
+                    <span>{newMenuForm.image ? 'Foto Ulang Kamera' : 'Buka Kamera'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => menuFileInputRef.current && menuFileInputRef.current.click()}
+                    style={{
+                      width: '100%',
+                      padding: '10px 12px',
+                      borderRadius: '10px',
+                      border: '1.5px solid #2563eb',
+                      background: isLight ? '#eff6ff' : 'rgba(37, 99, 235, 0.15)',
+                      color: isLight ? '#2563eb' : '#93c5fd',
+                      fontSize: '0.78rem',
+                      fontWeight: 800,
+                      cursor: 'pointer',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: '6px',
+                      boxShadow: 'var(--shadow-sm)'
+                    }}
+                  >
+                    <Upload size={15} />
+                    <span>{newMenuForm.image ? 'Pilih Galeri' : 'Pilih dari Galeri'}</span>
+                  </button>
+                </div>
               </div>
 
               {/* Per-Menu Extras & Custom Common Questions Editor */}
@@ -20804,9 +20840,34 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
                 border: `1px solid ${isLight ? '#fbcfe8' : 'rgba(236, 72, 153, 0.3)'}`,
                 fontSize: '0.75rem',
                 color: isLight ? '#9d174d' : '#f9a8d4',
-                lineHeight: 1.45
+                lineHeight: 1.45,
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '8px'
               }}>
-                Masukkan kode promo pembukaan warung, kode voucher owner, atau kode referral mitra KostKu untuk mengisi kuota nota gratis.
+                <div>
+                  <strong>Promo Pembukaan Kasir:</strong> Klaim saldo nota gratis <strong>Rp 50.000</strong> (hingga <strong>2.000 nota</strong>) langsung saat masuk kasir, atau masukkan kode promo/referral di bawah.
+                </div>
+                <button
+                  type="button"
+                  data-testid="claim-nota-50k-promo-btn"
+                  disabled={claimingNotaCode}
+                  onClick={() => handleClaimNotaCode(null, 'KASIR50K')}
+                  style={{
+                    width: '100%',
+                    padding: '9px 12px',
+                    borderRadius: '10px',
+                    border: 'none',
+                    background: claimingNotaCode ? '#94a3b8' : 'linear-gradient(135deg, #10b981 0%, #059669 100%)',
+                    color: '#ffffff',
+                    fontWeight: 800,
+                    fontSize: '0.8rem',
+                    cursor: claimingNotaCode ? 'wait' : 'pointer',
+                    boxShadow: '0 4px 10px rgba(16, 185, 129, 0.28)'
+                  }}
+                >
+                  {claimingNotaCode ? 'Memproses...' : 'Klaim Promo Rp 50.000 (KASIR50K)'}
+                </button>
               </div>
 
               <div>
@@ -20821,7 +20882,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
                   data-testid="claim-nota-code-input"
                   type="text"
                   autoFocus
-                  placeholder="Contoh: KOSTKU500"
+                  placeholder="Contoh: KASIR50K / KOSTKU500"
                   value={claimNotaCodeInput}
                   onChange={(e) => setClaimNotaCodeInput(e.target.value.toUpperCase())}
                   style={{
