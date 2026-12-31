@@ -184,7 +184,12 @@ function createRealEdgeState() {
     posInventory: [],
     posRecipes: {},
     posFoodPromos: [],
-    posRedeemCodes: [],
+    posRedeemCodes: [
+      { id: 'REDEEM-KASIR-2026', code: 'KOSTKU2026', type: 'KUOTA_NOTA', quotaNota: 500, saldoBonus: 50000, maxQuota: 100, usedCount: 0, usedBy: [], description: 'Kode Redeem Baru 500 Nota (Rp 50.000)', isActive: true, createdAt: new Date().toISOString() },
+      { id: 'REDEEM-KASIR-50', code: 'KASIRBONUS50', type: 'KUOTA_NOTA', quotaNota: 50, saldoBonus: 5000, maxQuota: 20, usedCount: 0, usedBy: [], description: 'Bonus 50 Kuota Nota Kasir (Rp 5.000)', isActive: true, createdAt: new Date().toISOString() },
+      { id: 'REDEEM-KASIR-100', code: 'KOSTKUMERDEKA', type: 'KUOTA_NOTA', quotaNota: 100, saldoBonus: 10000, maxQuota: 10, usedCount: 0, usedBy: [], description: 'Bonus Spesial 100 Kuota Nota Kasir (Rp 10.000)', isActive: true, createdAt: new Date().toISOString() },
+      { id: 'REDEEM-KASIR-VIP', code: 'VIPKASIR250', type: 'KUOTA_NOTA', quotaNota: 250, saldoBonus: 25000, maxQuota: 5, usedCount: 0, usedBy: [], description: 'Bonus Kuota Mitra Prioritas 250 Nota (Rp 25.000)', isActive: true, createdAt: new Date().toISOString() }
+    ],
     posOrders: [],
     merchantWallets: {},
     unifiedWallets: {},
@@ -422,6 +427,7 @@ function createDemoEdgeState() {
       { id: 'PROMO-FOOD-03', title: 'Super Kenyang Hemat Rp 5.000', code: 'KENYANG5K', scope: 'ALL', targetProductId: null, targetProductName: null, discountType: 'FIXED', discountValue: 5000, minOrder: 20000, limitType: 'BOTH', maxQuota: 50, usedCount: 8, startDate: todayStr, expiryDate: '2026-11-25', isActive: true, createdByRole: 'admin', description: 'Potongan Rp 5.000 untuk 50 porsi atau s/d 25 November 2026', createdAt: nowIso }
     ],
     posRedeemCodes: [
+      { id: 'REDEEM-KASIR-2026', code: 'KOSTKU2026', type: 'KUOTA_NOTA', quotaNota: 500, saldoBonus: 50000, maxQuota: 100, usedCount: 0, usedBy: [], description: 'Kode Redeem Baru 500 Nota (Rp 50.000)', isActive: true, createdAt: nowIso },
       { id: 'REDEEM-KASIR-50', code: 'KASIRBONUS50', type: 'KUOTA_NOTA', quotaNota: 50, saldoBonus: 5000, maxQuota: 20, usedCount: 0, usedBy: [], description: 'Bonus 50 Kuota Nota Kasir (Rp 5.000)', isActive: true, createdAt: nowIso },
       { id: 'REDEEM-KASIR-100', code: 'KOSTKUMERDEKA', type: 'KUOTA_NOTA', quotaNota: 100, saldoBonus: 10000, maxQuota: 10, usedCount: 0, usedBy: [], description: 'Bonus Spesial 100 Kuota Nota Kasir (Rp 10.000)', isActive: true, createdAt: nowIso },
       { id: 'REDEEM-KASIR-VIP', code: 'VIPKASIR250', type: 'KUOTA_NOTA', quotaNota: 250, saldoBonus: 25000, maxQuota: 5, usedCount: 0, usedBy: [], description: 'Bonus Kuota Mitra Prioritas 250 Nota (Rp 25.000)', isActive: true, createdAt: nowIso }
@@ -6487,6 +6493,9 @@ async function handlePosApi(request, path, method, url, state, env = null) {
     }
 
     const STARTER_PROMO_AMOUNTS = {
+      KASIR50K: 50000,
+      KOSTKU50K: 50000,
+      PROMO50K: 50000,
       KOSTKU500: 12500,
       KASIRBARU: 12500,
       WARUNG50: 5000
@@ -6796,29 +6805,50 @@ async function handlePosApi(request, path, method, url, state, env = null) {
   }
 
   if (path === '/redeem-codes') {
+    const loadRedeemCodes = async () => {
+      if (!state.isDemo && env?.KOSTKU_KV) {
+        const kvCodes = await kvGetJson(env, 'pos:redeem-codes');
+        if (Array.isArray(kvCodes) && kvCodes.length > 0) {
+          state.posRedeemCodes = kvCodes;
+          return kvCodes;
+        }
+      }
+      return state.posRedeemCodes || [];
+    };
     if (method === 'GET') {
-      return new Response(JSON.stringify(state.posRedeemCodes), { headers: corsHeaders });
+      const codes = await loadRedeemCodes();
+      return new Response(JSON.stringify(codes), { headers: corsHeaders });
     }
     if (method === 'POST') {
+      const codes = await loadRedeemCodes();
       const body = await request.json().catch(() => ({}));
       const code = (body.code || '').trim().toUpperCase();
       if (!code) {
         return new Response(JSON.stringify({ error: 'Kode redeem wajib diisi' }), { status: 400, headers: corsHeaders });
       }
+      if (codes.some(c => String(c?.code || '').toUpperCase() === code)) {
+        return new Response(JSON.stringify({ error: `Kode redeem '${code}' sudah terdaftar.` }), { status: 400, headers: corsHeaders });
+      }
+      const quotaNota = Math.max(1, Number(body.quotaNota) || 50);
+      const saldoBonus = Math.max(1, Number(body.saldoBonus) || (quotaNota * 100));
       const newRedeem = {
         id: 'REDEEM-' + Date.now(),
         code,
         type: 'KUOTA_NOTA',
-        quotaNota: Number(body.quotaNota) || 50,
-        saldoBonus: Number(body.saldoBonus) || 5000,
-        maxQuota: Number(body.maxQuota) || 10,
+        quotaNota,
+        saldoBonus,
+        maxQuota: Math.max(1, Number(body.maxQuota) || 10),
         usedCount: 0,
         usedBy: [],
-        description: body.description || `Bonus ${body.quotaNota || 50} Nota Kasir`,
+        description: body.description || `Bonus ${quotaNota} Nota Kasir`,
         isActive: true,
         createdAt: new Date().toISOString()
       };
-      state.posRedeemCodes.unshift(newRedeem);
+      codes.unshift(newRedeem);
+      state.posRedeemCodes = codes;
+      if (!state.isDemo && env?.KOSTKU_KV) {
+        await kvPutJson(env, 'pos:redeem-codes', codes);
+      }
       return new Response(JSON.stringify({
         success: true,
         message: 'Kode redeem kustom berhasil dibuat',
@@ -6830,23 +6860,109 @@ async function handlePosApi(request, path, method, url, state, env = null) {
   if (path === '/redeem-code/claim' && method === 'POST') {
     const body = await request.json().catch(() => ({}));
     const code = (body.code || '').trim().toUpperCase();
-    const item = state.posRedeemCodes.find(r => r.code === code && r.isActive);
-    if (!item) {
-      return new Response(JSON.stringify({ error: 'Kode redeem tidak valid atau sudah tidak aktif' }), { status: 400, headers: corsHeaders });
+    if (!code) {
+      return new Response(JSON.stringify({ error: 'Kode redeem wajib diisi' }), { status: 400, headers: corsHeaders });
     }
-    if (item.maxQuota && item.usedCount >= item.maxQuota) {
+    let codes = state.posRedeemCodes || [];
+    if (!state.isDemo && env?.KOSTKU_KV) {
+      const kvCodes = await kvGetJson(env, 'pos:redeem-codes');
+      if (Array.isArray(kvCodes) && kvCodes.length > 0) {
+        codes = kvCodes;
+        state.posRedeemCodes = kvCodes;
+      }
+    }
+    const item = codes.find(r => r && String(r.code || '').toUpperCase() === code && r.isActive !== false);
+    if (!item) {
+      return new Response(JSON.stringify({ error: `Kode redeem '${code}' tidak valid atau sudah tidak aktif` }), { status: 404, headers: corsHeaders });
+    }
+    if (item.maxQuota && (item.usedCount || 0) >= item.maxQuota) {
       return new Response(JSON.stringify({ error: 'Kuota penukaran kode redeem ini sudah habis' }), { status: 400, headers: corsHeaders });
     }
-    item.usedCount += 1;
-    state.posStore.kuotaNota += item.quotaNota;
-    state.posStore.saldoNota += item.saldoBonus;
+
+    const explicitId = String(body.storeId || body.merchantId || body.uid || '').trim();
+    const rawOwnerInput = String(body.ownerUserId || body.ownerId || request.headers.get('x-user-id') || '').trim();
+    const resolvedOwnerId = rawOwnerInput ? await resolvePosOwnerId(state, env, rawOwnerInput) : '';
+    const targetId = explicitId || (state.isDemo ? String(state.posStore.merchantId || state.posStore.id || '').trim() : '');
+    let targetM = targetId
+      ? (state.registeredMerchants || []).find(m => m && (String(m.id) === targetId || String(m.uid || '') === targetId))
+      : null;
+    if (!targetM && !state.isDemo && targetId && env?.KOSTKU_KV) {
+      targetM = await kvGetJson(env, `merchant:id:${targetId}`);
+      if (targetM?.id) {
+        state.registeredMerchants = state.registeredMerchants || [];
+        if (!state.registeredMerchants.some(x => x && String(x.id) === String(targetM.id))) {
+          state.registeredMerchants.push(targetM);
+        }
+      }
+    }
+    if (!targetM && resolvedOwnerId) {
+      const ownedList = (state.registeredMerchants || []).filter(m => m && String(m.ownerUserId || '') === resolvedOwnerId);
+      targetM = ownedList[0] || null;
+    }
+
+    if (targetM) {
+      item.usedBy = Array.isArray(item.usedBy) ? item.usedBy : [];
+      if (item.usedBy.some(u => String(u.storeId) === String(targetM.id))) {
+        return new Response(JSON.stringify({ error: `Toko '${targetM.storeName || targetM.name}' sudah pernah mengklaim kode '${code}' sebelumnya!` }), { status: 400, headers: corsHeaders });
+      }
+      item.usedBy.push({
+        storeId: targetM.id,
+        storeName: targetM.storeName || targetM.name || '',
+        ownerUserId: targetM.ownerUserId || resolvedOwnerId || '',
+        claimedAt: new Date().toISOString()
+      });
+    }
+
+    item.usedCount = (item.usedCount || 0) + 1;
+    const bonusSaldo = Math.max(0, Number(item.saldoBonus) || ((Number(item.quotaNota) || 50) * 100));
+    const tier = resolveEdgeStoreTier(state, targetM?.id || targetId);
+    const feePerNota = Math.max(1, Number(targetM?.notaFeePerNotaIdr ?? tier.notaFeePerNotaIdr ?? 25));
+
+    let nextSaldo = (Number(state.posStore.saldoNota) || 0) + bonusSaldo;
+    let addedQuota = Math.floor(bonusSaldo / feePerNota);
+    let nextQuota = Math.floor(nextSaldo / feePerNota);
+
+    if (targetM) {
+      nextSaldo = Math.max(0, Number(targetM.saldoNota ?? 0)) + bonusSaldo;
+      nextQuota = Math.floor(nextSaldo / feePerNota);
+      targetM.saldoNota = nextSaldo;
+      targetM.kuotaNota = nextQuota;
+      targetM.notaHistory = Array.isArray(targetM.notaHistory) ? targetM.notaHistory : [];
+      targetM.notaHistory.unshift({
+        id: 'REDEEM-HIST-' + Date.now(),
+        type: 'redeem_code',
+        amount: bonusSaldo,
+        addedNota: addedQuota,
+        code,
+        channel: 'Klaim Kode Redeem Kasir',
+        balanceAfter: nextSaldo,
+        date: new Date().toISOString()
+      });
+      syncEdgeStoreWallet(state, targetM.id, nextSaldo, nextQuota, feePerNota);
+    }
+
+    if (state.isDemo || !targetM || !state.posStore?.merchantId || String(state.posStore.merchantId) === String(targetM.id)) {
+      state.posStore.kuotaNota = nextQuota;
+      state.posStore.saldoNota = nextSaldo;
+    }
+
+    if (!state.isDemo && env?.KOSTKU_KV) {
+      const saveOps = [kvPutJson(env, 'pos:redeem-codes', codes)];
+      if (targetM) saveOps.push(saveMerchantToKv(env, targetM, true));
+      await Promise.all(saveOps);
+    }
+
     return new Response(JSON.stringify({
       success: true,
-      message: `Selamat! Anda mendapatkan tambahan ${item.quotaNota} Kuota Nota Kasir!`,
-      addedQuota: item.quotaNota,
-      addedSaldo: item.saldoBonus,
-      newQuotaNota: state.posStore.kuotaNota,
-      newSaldoNota: state.posStore.saldoNota
+      message: `Berhasil! Kode '${code}' diklaim (+Rp ${bonusSaldo.toLocaleString('id-ID')} / +${addedQuota} kuota nota).`,
+      addedQuota,
+      addedAmount: bonusSaldo,
+      addedSaldo: bonusSaldo,
+      saldoNota: nextSaldo,
+      kuotaNota: nextQuota,
+      newQuotaNota: nextQuota,
+      newSaldoNota: nextSaldo,
+      store: targetM ? { ...targetM, uid: targetM.uid || targetM.id, merchantId: targetM.id } : undefined
     }), { headers: corsHeaders });
   }
 
