@@ -11740,7 +11740,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
           style={{
             position: 'fixed',
             inset: 0,
-            zIndex: 100,
+            zIndex: 1100,
             background: 'rgba(0, 0, 0, 0.65)',
             backdropFilter: 'blur(5px)',
             display: 'flex',
@@ -15330,7 +15330,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
 
       {/* ── TAB 6: PROMO & DISKON MAKANAN (FULL PAGE) ── */}
       {activeTab === 'promo' && (
-        <main style={{ width: '100%', maxWidth: '100%', margin: '1rem auto 0', padding: '0 2% 2rem', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', gap: '14px' }}>
+        <main style={{ width: '100%', maxWidth: '100%', margin: '1rem auto 0', padding: '0 2% calc(110px + env(safe-area-inset-bottom, 0px))', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', gap: '14px' }}>
           {renderManajemenHeader(
             'Promo & Diskon Makanan',
             'Owner, Mitra, Kasir, atau Admin dapat membuat promo makanan berbasis Batas Kuota porsi atau Batas Tanggal kadaluarsa.',
@@ -22096,7 +22096,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
           style={{
             position: 'fixed',
             inset: 0,
-            zIndex: 150,
+            zIndex: 1200,
             background: 'rgba(0, 0, 0, 0.65)',
             backdropFilter: 'blur(6px)',
             display: 'flex',
@@ -22114,7 +22114,7 @@ export default function Kasir({ user, onLogout, onUpdateUser }) {
               background: bgCard,
               borderTop: `1px solid ${borderColor}`,
               borderRadius: '24px 24px 0 0',
-              maxHeight: '85vh',
+              maxHeight: '88svh',
               overflowY: 'auto',
               boxShadow: '0 -15px 40px rgba(0, 0, 0, 0.4)',
               display: 'flex',
